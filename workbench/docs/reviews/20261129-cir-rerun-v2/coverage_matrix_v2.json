@@ -1,0 +1,528 @@
+{
+  "schema_version": "2.0.0-rerun",
+  "e04_available": true,
+  "suite_coverage": {
+    "E01": {
+      "execution_status": "forward_recomputed_all_positives",
+      "scope": "16 models x 3 datasets (per-cat 3ckpt on limn/clvcnet FIQ)",
+      "v1_to_v2": "fixed pos_ids[:10] truncation"
+    },
+    "E02": {
+      "execution_status": "trained_3seed_caliper_matched",
+      "scope": "3 models x (7 EDIR arms + 4 PP arms) x 3 seeds = 99 runs",
+      "v1_to_v2": "caliper abs(SMD)<0.05 + 3 seeds + FWS_R@1 + PP corpus_full"
+    },
+    "E03": {
+      "execution_status": "forward_prefix_nested_oos_null",
+      "scope": "16 models x 3 datasets x 3 seeds",
+      "v1_to_v2": "strict prefix nesting + Null A & cross-fit OOS Null B"
+    },
+    "E04": {
+      "execution_status": "completed_dev_locked",
+      "scope": "16 models EDIR (7 tasks) + F09 pooling + 16 models FIQ V01 (5 attrs) + K=25 perm + BH-FDR",
+      "v1_to_v2": "dev-locked selection + paired-shuffled bootstrap + lexical/vision baselines"
+    },
+    "E05": {
+      "execution_status": "forward_recomputed_plus_v1_reanalysis",
+      "scope": "16 models x 3 datasets full test (1003/450/1337) + BLIP-2 compat MaxSim + shortlist K=10/50/100",
+      "v1_to_v2": "full test sets + verified negs + rescue/harm vs dev score_add + V03 + V07"
+    },
+    "E06": {
+      "execution_status": "forward_verified_valid_sets",
+      "scope": "16 models FIQ disjoint 1-step ladder (120) + F20 (105) + F03 (14 unified, 40)",
+      "v1_to_v2": "non-overlapping forced-flip ladder + 1/4 vs 3/4 baselines + limn/clvcnet F03 explicit skip"
+    },
+    "E07": {
+      "execution_status": "forward_v01_verified_pairs",
+      "scope": "16 models EDIR (97) + FIQ (272) + PP (53 neg)",
+      "v1_to_v2": "verified has_X/absent_X + Design A vs B split"
+    },
+    "E08": {
+      "execution_status": "forward_v04_plus_v1_reanalysis",
+      "scope": "16 models EDIR (139 test) + FIQ 4-state dedup (88) + V04 mean/min/soft-min (raw & z)",
+      "v1_to_v2": "ALL vs ANY + candidate truth tables + V04 raw/z heldout"
+    },
+    "E09": {
+      "execution_status": "forward_v02_same_ref_and_f26",
+      "scope": "16 models FIQ (32) + PP (88)",
+      "v1_to_v2": "same neutral shared ref + 4-state PP metadata preserve"
+    },
+    "E10": {
+      "execution_status": "forward_multisham_and_f21",
+      "scope": "16 models EDIR F24 (45) + FIQ F21 (75) + FIQ F22 (120)",
+      "v1_to_v2": "border-neutralized F21 + 3-rand & saliency shams"
+    },
+    "E11": {
+      "execution_status": "forward_verified_336px_and_gaze",
+      "scope": "16 models EDIR (157 unique across 5 tags; 13 336-verified, 3 fixed-grid)",
+      "v1_to_v2": "exact [3,336,336] tensor check + curated F23 genuine gaze (n=5)"
+    },
+    "E12": {
+      "execution_status": "forward_official_paraphrase_f25_plus_v1_f13_reuse",
+      "scope": "16 models PP (266 groups, 120 rewrites) + EDIR F25 (59) + FIQ F25 (106)",
+      "v1_to_v2": "official paraphrase groups + true vs near homophones; PP F13 reused from v1"
+    },
+    "E13": {
+      "execution_status": "forward_size_matched_and_nonoracle",
+      "scope": "14 unified models FIQ + 16 models PP (limn/clvcnet FIQ 3ckpt N/A)",
+      "v1_to_v2": "size-matched random shrink control + non-oracle CLIP gallery predictor"
+    },
+    "E14": {
+      "execution_status": "forward_nontransductive_hubness",
+      "scope": "16 models x 3 datasets (FIQ tagged transductive_val_gallery)",
+      "v1_to_v2": "judged_pos/explicit_neg/unjudged + fixed dev-hub"
+    },
+    "E15": {
+      "execution_status": "forward_two_questions_finite_pools",
+      "scope": "16 models x 3 datasets Part A full + Part B finite fully-judged (400/240/400 pairs, pools 6/12/16) @ dev-90%TPR",
+      "v1_to_v2": "eliminated full-gallery FNs confound + frozen dev threshold"
+    },
+    "E16": {
+      "execution_status": "trained_3seed_pcgrad_multibatch_plus_v1_fairness_reanalysis",
+      "scope": "3 models x (12-batch grad CI + 2 arms x 3 seeds = 18 runs on corpus_test 8,609) + 16-model PP fairness reanalysis",
+      "v1_to_v2": "grad cosine CIs + 3-seed balanced vs PCGrad + common-support non-causal disclaimer"
+    },
+    "E17": {
+      "execution_status": "reused_v1_16_histories_plus_v06_3seed_trajectories",
+      "scope": "16-model epoch logs + 3 models x 7 arms x 3 seeds init/ep1/mid/best-dev/final",
+      "v1_to_v2": "multi-seed dev-selected trajectories + ForcedWithinScene_R@1"
+    },
+    "E18": {
+      "execution_status": "blind_pack_ready_awaiting_human",
+      "scope": "181 blind items (130 prob + 51 case), zero_leak_passed=True (184 files), 0 human ratings",
+      "v1_to_v2": "removed all visual/CSV leaks; two-stage scorer dry-run verified"
+    },
+    "V01": {
+      "execution_status": "completed_e07_plus_completed_dev_locked",
+      "scope": "16 models FIQ V01 pairs (272) + EDIR (97) + paired FIQ E04",
+      "v1_to_v2": "verified attribute pairs + matched E04 cohort"
+    },
+    "V02": {
+      "execution_status": "forward_recomputed",
+      "scope": "16 models E08/E09/F26 truth-table & l1_interest audit",
+      "v1_to_v2": "explicit provenance & 4-state tables"
+    },
+    "V03": {
+      "execution_status": "forward_full_gallery_interventions",
+      "scope": "16 models EDIR test_v03 (n=120, 28,645 gallery)",
+      "v1_to_v2": "full-gallery R@1/mAP changes + noop/vis_zero/sham sanity checks"
+    },
+    "V04": {
+      "execution_status": "forward_dev_calibrated_combiners",
+      "scope": "16 models EDIR & FIQ raw + z-cal dev-locked & heldout + V07 GME",
+      "v1_to_v2": "isolated aggregation rule (mean vs min/soft-min) under identical clause scores"
+    },
+    "V05": {
+      "execution_status": "trained_3seed_zero_leak_unseen_combos",
+      "scope": "2 backbones x 3 seeds (seen vs unseen combos, 0 overlap)",
+      "v1_to_v2": "new controlled unseen-combination benchmark"
+    },
+    "V06": {
+      "execution_status": "trained_3seed_caliper_matched",
+      "scope": "N=322/3500 Mahalanobis caliper (abs(SMD)<0.05) + 63 EDIR + 36 PP E02 runs",
+      "v1_to_v2": "matched sibling vs other difficulty + FWS_R@1"
+    },
+    "V07": {
+      "execution_status": "evaluated_frozen_generalist",
+      "scope": "Alibaba-NLP/gme-Qwen2-VL-2B-Instruct (9cfa6413f704) on EDIR (28,645), FIQ (600), PP (corpus_test 8,609)",
+      "v1_to_v2": "external MLLM generalist control (PP on corpus_test only)"
+    },
+    "V08": {
+      "execution_status": "blind_pack_ready_awaiting_human",
+      "scope": "0 human ratings received; scorer self-test Kappa=0.8184",
+      "v1_to_v2": "honest awaiting_human status"
+    }
+  },
+  "failure_coverage_29": [
+    {
+      "id": "F01",
+      "name": "Negation Inversion",
+      "suites": [
+        "E07",
+        "E04",
+        "V01"
+      ],
+      "execution_status": "completed_reanalyzed_and_forward",
+      "evidence_level": "CAUSAL_CONFIRMED",
+      "empirical_basis": "EDIR V01 bidir med=1.03%; FIQ with/without med=47.98%",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "strengthened_with_verified_pairs"
+    },
+    {
+      "id": "F02",
+      "name": "Reference-Copy",
+      "suites": [
+        "E02",
+        "E17",
+        "E01",
+        "V06"
+      ],
+      "execution_status": "completed_trained_3seed",
+      "evidence_level": "MIXED_OR_MODEL_DEPENDENT",
+      "empirical_basis": "PinPoint RefCopy@1 drops under pp_ref_negative but doubles+ F26 viol_cat; EDIR RefBeatsPos rises during training.",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "refined_mechanism_tradeoff"
+    },
+    {
+      "id": "F03",
+      "name": "Modality Imbalance",
+      "suites": [
+        "E05",
+        "E06",
+        "V07"
+      ],
+      "execution_status": "completed_forward",
+      "evidence_level": "CORRELATIONAL_SUPPORTED",
+      "empirical_basis": "FIQ E06 dual-trap both_dir med=47.50% (14 unified); E05 unimodal controls show text/img shortcuts vary by dataset.",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "strengthened_with_controls"
+    },
+    {
+      "id": "F04",
+      "name": "Multi-Constraint Interference",
+      "suites": [
+        "E08",
+        "V04",
+        "V05",
+        "E04"
+      ],
+      "execution_status": "completed_reanalyzed_and_forward",
+      "evidence_level": "CAUSAL_CONFIRMED",
+      "empirical_basis": "EDIR ALL-drop med=0.00% (vs v1 ANY 29.34%); FIQ 4-state drop_any med=38.03%; V04 FIQ raw min>=mean on 10/10 BLIP-2 (7W/3T, EDIR raw 11/16 min>mean vs z-cal 8/16); V05 joint>atomic on unseen combos.",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "refined_edir_reversed_fiq_v04_raw_vs_z_and_v05"
+    },
+    {
+      "id": "F05",
+      "name": "Attribute Misbinding",
+      "suites": [
+        "E09",
+        "V02",
+        "E04"
+      ],
+      "execution_status": "completed_reanalyzed_and_forward",
+      "evidence_level": "CORRELATIONAL_SUPPORTED",
+      "empirical_basis": "FIQ V02 same-neutral shared-ref strict both med=46.88% (worse than v1 mixed-ref); V07 GME=46.88%.",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "strengthened_same_ref_control"
+    },
+    {
+      "id": "F06",
+      "name": "Caption Primacy Bias",
+      "suites": [
+        "E08",
+        "E12"
+      ],
+      "execution_status": "completed_forward_plus_v1_reanalysis",
+      "evidence_level": "FALSIFIED_OR_NOT_SUPPORTED",
+      "empirical_basis": "FIQ directional primacy delta(first-second) med=+0.28 pp (~0 systematic positional primacy bias).",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "falsified_systematic_primacy"
+    },
+    {
+      "id": "F07",
+      "name": "Pseudo-Relative Reasoning",
+      "suites": [
+        "E06",
+        "E01"
+      ],
+      "execution_status": "completed_forward",
+      "evidence_level": "CAUSAL_CONFIRMED",
+      "empirical_basis": "FIQ disjoint 1-step ladder forced-flip 80 vs 40 med=7.50% vs 6.25% 4-level forced-choice chance.",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "sharpened_from_32pct_to_near_chance"
+    },
+    {
+      "id": "F08",
+      "name": "Geometric Blindness",
+      "suites": [
+        "E04",
+        "E11"
+      ],
+      "execution_status": "completed_reanalyzed_and_forward",
+      "evidence_level": "CORRELATIONAL_SUPPORTED",
+      "empirical_basis": "E11 F08_geom (n=40) WithinScene R@1 med=22.50% across 16 models; E04 F08_geom_vs_color lex=94.34% vs nat med=92.13%.",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "refined_with_336_and_devlocked_e04"
+    },
+    {
+      "id": "F09",
+      "name": "Cardinality Blindness",
+      "suites": [
+        "E04",
+        "E11"
+      ],
+      "execution_status": "completed_reanalyzed_and_forward",
+      "evidence_level": "MIXED_OR_MODEL_DEPENDENT",
+      "empirical_basis": "E11 F09_cardinality (n=35) WithinScene R@1 med=24.29%; E04 F09 paired MAE(post-pre) med=-0.1660 (only 3/16 worsen post-pool: clvcnet/dcnet/qure; lex MAE=0.4235).",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "reversed_universal_pooling_loss_claim_only_3of16_worsen"
+    },
+    {
+      "id": "F10",
+      "name": "Fine-Grained Blindness",
+      "suites": [
+        "E11",
+        "E04"
+      ],
+      "execution_status": "completed_reanalyzed_and_forward",
+      "evidence_level": "CORRELATIONAL_SUPPORTED",
+      "empirical_basis": "E11 F10_ocr (n=55) behavioral WithinScene R@1 med=28.18%; verified 336px tensor gives +0.00 pp med gain & ROI-sham=-9.09 pp (remedy falsified while behavioral difficulty remains).",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "behavioral_confirmed_336_and_crop_remedies_ineffective"
+    },
+    {
+      "id": "F11",
+      "name": "Paraphrase Brittleness",
+      "suites": [
+        "E12",
+        "E04"
+      ],
+      "execution_status": "completed_reanalyzed_and_forward",
+      "evidence_level": "CORRELATIONAL_SUPPORTED",
+      "empirical_basis": "PinPoint 266 official paraphrase groups top1_flip_rate med=63.53%; length-matched non-identity rewrites verified.",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "strengthened_official_paraphrases"
+    },
+    {
+      "id": "F12",
+      "name": "Cross-Category Lock",
+      "suites": [
+        "E13",
+        "E01"
+      ],
+      "execution_status": "completed_forward",
+      "evidence_level": "CORRELATIONAL_SUPPORTED",
+      "empirical_basis": "FIQ top10_fraction_same_cat med=87.60% (n=14 unified); size-matched control separates pool shrinking from category routing.",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "refined_by_size_matched_control"
+    },
+    {
+      "id": "F13",
+      "name": "Pragmatic Intent Blindness",
+      "suites": [
+        "E13",
+        "E12"
+      ],
+      "execution_status": "completed_forward_plus_v1_f13_reuse",
+      "evidence_level": "FALSIFIED_OR_NOT_SUPPORTED",
+      "empirical_basis": "E13 semantic_routing_gain_over_size_shrink med=-0.3131 mAP@10 on PP (0/16 >0) and -12.40 pp on FIQ (0/14 >0); non-oracle CLIP < full.",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "reversed_pool_shrink_explains_oracle_gain"
+    },
+    {
+      "id": "F14",
+      "name": "Same-Scene Lock",
+      "suites": [
+        "E02",
+        "E17",
+        "V06"
+      ],
+      "execution_status": "completed_trained_3seed_caliper_matched",
+      "evidence_level": "MIXED_OR_MODEL_DEPENDENT",
+      "empirical_basis": "Caliper N=322/3500 (9.20%): helps conesep (39.12% vs oth 37.62%), hurts sprc (34.63% vs 36.36%) via Scene@1 collapse; PP exp_neg helps 2/3 on corpus_test but hurts 3/3 on corpus_full.",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "refined_caliper_scope_and_sprc_reversal"
+    },
+    {
+      "id": "F15",
+      "name": "Large-Scale Retrieval Degradation",
+      "suites": [
+        "E03",
+        "E14"
+      ],
+      "execution_status": "completed_forward",
+      "evidence_level": "CORRELATIONAL_SUPPORTED",
+      "empirical_basis": "Prefix-nested EDIR 28,645 ZeroPos@10 med=3.29%; cross-fit OOS Null B predicts scaling accurately.",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "strengthened_strict_nesting_oos_null"
+    },
+    {
+      "id": "F16",
+      "name": "Embedding Hubness",
+      "suites": [
+        "E14",
+        "E03"
+      ],
+      "execution_status": "completed_forward",
+      "evidence_level": "CAUSAL_CONFIRMED",
+      "empirical_basis": "Non-transductive CSLS cuts fixed dev-hub share & improves FIQ R@10 (med=+0.34 pp, 14/16 models) & PP (+0.0026, 13/16) while centering/ZCA hurt.",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "confirmed_nontransductive_csls"
+    },
+    {
+      "id": "F17",
+      "name": "Uncertainty Blindness",
+      "suites": [
+        "E15"
+      ],
+      "execution_status": "completed_forward",
+      "evidence_level": "MIXED_OR_MODEL_DEPENDENT",
+      "empirical_basis": "EDIR finite same-scene absent AUROC med=0.5143 / frozen FAR med=90.25% (catastrophic); FIQ contradicting absent AUROC med=0.9251 / FAR=25.62%.",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "refined_dataset_dependent_separation"
+    },
+    {
+      "id": "F18",
+      "name": "Negative Transfer & Domain Disparity",
+      "suites": [
+        "E16",
+        "E17",
+        "V06"
+      ],
+      "execution_status": "completed_trained_3seed_plus_v1_reanalysis",
+      "evidence_level": "MIXED_OR_MODEL_DEPENDENT",
+      "empirical_basis": "PCGrad 3-seed delta vs balanced in [-0.0032, +0.0011] mAP@10 across 3 models (grad cos CI near 0); observational fairness disparities remain non-causal (61.41% missing, n=18 DARKEST in common support).",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "pcgrad_null_and_fairness_noncausal_disclaimer"
+    },
+    {
+      "id": "F19",
+      "name": "Annotation Noise & False Negative",
+      "suites": [
+        "E18",
+        "V08"
+      ],
+      "execution_status": "blind_pack_ready_awaiting_human",
+      "evidence_level": "AWAITING_HUMAN",
+      "empirical_basis": "181 zero-leak items ready; 0 human ratings received.",
+      "v1_status": "partial",
+      "v1_to_v2_delta": "unchanged_awaiting_human_reblinded"
+    },
+    {
+      "id": "F20",
+      "name": "Open-Ended Difference",
+      "suites": [
+        "E06",
+        "E07"
+      ],
+      "execution_status": "completed_forward",
+      "evidence_level": "CAUSAL_CONFIRMED",
+      "empirical_basis": "'another color' (3/4 random) gain_over_random med=-10.71 pp (picks same red).",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "confirmed_with_proper_baseline"
+    },
+    {
+      "id": "F21",
+      "name": "Photo-Presentation Gravity",
+      "suites": [
+        "E10"
+      ],
+      "execution_status": "completed_forward",
+      "evidence_level": "LOW_POWER_EXPLORATORY",
+      "empirical_basis": "FIQ N=75 proxy cross-format raw win=78.00% (sham=74.00%); queued in E18 for SKU verify.",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "scoped_to_proxy_pending_e18"
+    },
+    {
+      "id": "F22",
+      "name": "Co-Occurring Object Leakage",
+      "suites": [
+        "E10",
+        "E05"
+      ],
+      "execution_status": "completed_forward",
+      "evidence_level": "CORRELATIONAL_SUPPORTED",
+      "empirical_basis": "FIQ secondary-mask minus 3-sham delta margin med=-0.00231 (minor vs primary mask).",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "confirmed_minor_effect"
+    },
+    {
+      "id": "F23",
+      "name": "Gaze Direction Blindness",
+      "suites": [
+        "E04",
+        "E11"
+      ],
+      "execution_status": "completed_reanalyzed_and_forward",
+      "evidence_level": "LOW_POWER_EXPLORATORY",
+      "empirical_basis": "Only n=5 strict genuine subject-gaze queries remain after filtering camera-angle false positives; E04 F23 passes FDR on 11/16 models (lex=89.95% vs nat med=69.85%); underpowered.",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "downgraded_to_low_power_n5"
+    },
+    {
+      "id": "F24",
+      "name": "Limb Pose Blindness",
+      "suites": [
+        "E04",
+        "E10"
+      ],
+      "execution_status": "completed_reanalyzed_and_forward",
+      "evidence_level": "FALSIFIED_OR_NOT_SUPPORTED",
+      "empirical_basis": "EDIR F24 ROI minus 3-rand sham delta margin med=-0.00135 (~0 specific effect); E04 F24_is_pose_text tagged text_tag_only.",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "confirmed_null_causal_effect"
+    },
+    {
+      "id": "F25",
+      "name": "Homophone Hijack",
+      "suites": [
+        "E12",
+        "E04"
+      ],
+      "execution_status": "completed_reanalyzed_and_forward",
+      "evidence_level": "CAUSAL_CONFIRMED",
+      "empirical_basis": "FIQ true_homophone extra penalty over typo med=-0.0265 across 73 queries / 13 words.",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "strengthened_true_vs_near_homophone"
+    },
+    {
+      "id": "F26",
+      "name": "Gender/Category Preservation Drop",
+      "suites": [
+        "E09",
+        "E08",
+        "E02",
+        "V02"
+      ],
+      "execution_status": "completed_forward_and_trained",
+      "evidence_level": "CORRELATIONAL_SUPPORTED",
+      "empirical_basis": "Scoped strictly to l1_interest category metadata (gender uninferred): baseline edit_only_viol_cat med=6.82%; pp_ref_negative more than doubles F26 violation.",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "scoped_to_l1_cat_and_linked_to_f02"
+    },
+    {
+      "id": "F27",
+      "name": "Visual Edit-Distance Cliff",
+      "suites": [
+        "E01",
+        "E03"
+      ],
+      "execution_status": "completed_forward",
+      "evidence_level": "CORRELATIONAL_SUPPORTED",
+      "empirical_basis": "100%-pos EDIR macro mean tangent cos med=0.2372 (mostly orthogonal + over-normed); monotonic observational R@1 cliff across Q1..Q4.",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "strengthened_2d_angle_x_mag"
+    },
+    {
+      "id": "F28",
+      "name": "BLIP-2 Blind Spot",
+      "suites": [
+        "E04",
+        "E11",
+        "E05",
+        "V03"
+      ],
+      "execution_status": "completed_reanalyzed_and_forward",
+      "evidence_level": "CAUSAL_CONFIRMED",
+      "empirical_basis": "V03 vis_zero improves mean_delta_margin on 10/10 BLIP-2 models & raises FWS_R@1 on 8/10 while destroying Scene@1; ROI drop does not beat sham on full-gallery R@1.",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "refined_vis_zero_vs_roi_drop"
+    },
+    {
+      "id": "F29",
+      "name": "Pure Fusion Failure",
+      "suites": [
+        "E05",
+        "V03",
+        "V07",
+        "E04"
+      ],
+      "execution_status": "completed_reanalyzed_and_forward",
+      "evidence_level": "CAUSAL_CONFIRMED",
+      "empirical_basis": "EDIR 14/16 models (10/10 BLIP-2) lose to dev score_add on full 28,645 gallery; F29 cond med=7.55%; GME-Qwen2-VL-2B beats score_add_dev on 3/3 benchmarks (PP evaluated on corpus_test 8,609).",
+      "v1_status": "measured",
+      "v1_to_v2_delta": "confirmed_full_gallery_and_v07_counterexample"
+    }
+  ]
+}

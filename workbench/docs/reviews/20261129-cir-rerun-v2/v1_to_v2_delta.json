@@ -1,0 +1,771 @@
+{
+  "schema_version": "2.0.0-rerun",
+  "baseline_v1_commit": "e1638a9b55654b1ff890939162858c0f105d6290",
+  "generated_utc": "2026-11-30T17:10:43Z",
+  "deltas": [
+    {
+      "id": "E01_geometry",
+      "v1_bug": "Truncated `pos_ids[:10]` before choosing best positive; lacked 2D angle x mag_ratio table & MaxSim token stability.",
+      "v2_fix": "Recomputed across 100% of positives with macro-by-query + 2D angle x mag_ratio + active-token stability.",
+      "v1_summary": {
+        "edir_mean_tangent_cos_med": {
+          "n": 16,
+          "median": 0.1456525043025409,
+          "min": -0.08543104271700931,
+          "max": 0.2049599650213507,
+          "mean": 0.13406704044180065
+        }
+      },
+      "v2_summary": {
+        "edir_macro_tangent_cos_med": {
+          "n": 15,
+          "median": 0.23717215493064783,
+          "min": -0.08543102794842088,
+          "max": 0.36849888014686316,
+          "mean": 0.21403124043425462
+        },
+        "pp_maxsim_same_token_rate_blip2": {
+          "n": 10,
+          "median": 0.026037428803905614,
+          "min": 0.012205044751830757,
+          "max": 0.03742880390561432,
+          "mean": 0.025142392188771356
+        }
+      },
+      "verdict_shift": "strengthened_precision"
+    },
+    {
+      "id": "E02_V06_EDIR_samescene",
+      "v1_bug": "Single seed (42), unmatched difficulty (CLIP sim_ref 0.7553 vs 0.5346), lacked caliper balance & ForcedWithinScene_R@1.",
+      "v2_fix": "2D Mahalanobis caliper (N=322/3500=9.2%, abs(SMD)<0.05), 3 seeds (42/43/44), 7 arms, init/ep1/mid/best-dev/final + FWS_R@1.",
+      "v1_summary": {
+        "clip4cir": {
+          "v1_base_R1": 0.17746759720837488,
+          "v1_ss25_R1": 0.32103688933200397,
+          "v1_oth25_R1": 0.18245264207377868
+        },
+        "conesep": {
+          "v1_base_R1": 0.30807577268195413,
+          "v1_ss25_R1": 0.47357926221335994,
+          "v1_oth25_R1": 0.38384845463609174
+        },
+        "sprc": {
+          "v1_base_R1": 0.3190428713858425,
+          "v1_ss25_R1": 0.4127617148554337,
+          "v1_oth25_R1": 0.39282153539381853
+        }
+      },
+      "v2_summary": {
+        "caliper_post_smd_sim_ref": 0.04954351813354351,
+        "caliper_post_smd_edit_margin": 0.0010853078886283128,
+        "by_model_25pct": {
+          "clip4cir": {
+            "r1_ss_25": 0.25689597873047526,
+            "r1_oth_25": 0.2555666334330342,
+            "r1_base_0": 0.26021934197407776,
+            "scene1_ss_25": 0.9494848786972416,
+            "scene1_base_0": 0.9544699235626454,
+            "fws_ss_25": 0.2718511133266866,
+            "fws_base_0": 0.27151877700232635
+          },
+          "conesep": {
+            "r1_ss_25": 0.3911598537720173,
+            "r1_oth_25": 0.37620471917580595,
+            "r1_base_0": 0.34529744101030246,
+            "scene1_ss_25": 0.9401794616151545,
+            "scene1_base_0": 0.9767364572947823,
+            "fws_ss_25": 0.4227318045862413,
+            "fws_base_0": 0.35626453971419075
+          },
+          "sprc": {
+            "r1_ss_25": 0.34629444998338316,
+            "r1_oth_25": 0.3635759388501163,
+            "r1_base_0": 0.3599202392821535,
+            "scene1_ss_25": 0.7776669990029911,
+            "scene1_base_0": 0.8567630442007311,
+            "fws_ss_25": 0.46161515453639085,
+            "fws_base_0": 0.43104021269524756
+          }
+        }
+      },
+      "verdict_shift": "refined_and_partially_reversed_on_sprc"
+    },
+    {
+      "id": "E02_V06_PinPoint",
+      "v1_bug": "Only evaluated on corpus_test (8,609), missing corpus_full (109,598), seeds 43/44, and F26 preservation check.",
+      "v2_fix": "Completed 4 arms x 3 models x 3 seeds (36 runs) on BOTH corpus_test (8,609) & corpus_full (109,598) + F26 4-state.",
+      "v1_summary": {
+        "clip4cir": {
+          "test_raw_mAP_base": 0.17598506577622045,
+          "test_raw_mAP_expneg": 0.19007239374599671
+        },
+        "conesep": {
+          "test_raw_mAP_base": 0.30488118982322426,
+          "test_raw_mAP_expneg": 0.3276330454063118
+        },
+        "sprc": {
+          "test_raw_mAP_base": 0.3019622535570643,
+          "test_raw_mAP_expneg": 0.30222421704353086
+        }
+      },
+      "v2_summary": {
+        "clip4cir": {
+          "test_raw_mAP_base": 0.17404765277164544,
+          "test_raw_mAP_expneg": 0.1889398627743848,
+          "full_raw_mAP_base": 0.08906683597148657,
+          "full_raw_mAP_expneg": 0.08465228605085072,
+          "full_raw_mAP_refneg": 0.04743240570510964,
+          "full_f26_viol_cat_base": 0.08712121212121211,
+          "full_f26_viol_cat_refneg": 0.13636363636363635
+        },
+        "conesep": {
+          "test_raw_mAP_base": 0.2881418195735223,
+          "test_raw_mAP_expneg": 0.3182323778888731,
+          "full_raw_mAP_base": 0.1667510539563065,
+          "full_raw_mAP_expneg": 0.1460782020754967,
+          "full_raw_mAP_refneg": 0.086059384108039,
+          "full_f26_viol_cat_base": 0.04545454545454545,
+          "full_f26_viol_cat_refneg": 0.12878787878787878
+        },
+        "sprc": {
+          "test_raw_mAP_base": 0.30145434793075654,
+          "test_raw_mAP_expneg": 0.29813920586332915,
+          "full_raw_mAP_base": 0.15954539195845838,
+          "full_raw_mAP_expneg": 0.12720265965652908,
+          "full_raw_mAP_refneg": 0.08100962809567717,
+          "full_f26_viol_cat_base": 0.04545454545454545,
+          "full_f26_viol_cat_refneg": 0.14393939393939395
+        }
+      },
+      "verdict_shift": "divergent_test_vs_full_and_f26_tradeoff_confirmed"
+    },
+    {
+      "id": "E03_scaling_and_null",
+      "v1_bug": "Random/mixed offset depended on size K (non-nested); empirical null estimated parameters on full ranking.",
+      "v2_fix": "Strictly prefix-nested permutations (verified 48/48) + Null A exact finite-pop + Null B out-of-sample cross-fit.",
+      "v1_summary": {
+        "edir_28k_zp10_med": {
+          "n": 16,
+          "median": 0.03290129611166501,
+          "min": 0.015952143569292122,
+          "max": 0.3300099700897308,
+          "mean": 0.06418245264207378
+        }
+      },
+      "v2_summary": {
+        "edir_28k_zp10_med": {
+          "n": 16,
+          "median": 0.03290129611166501,
+          "min": 0.015952143569292122,
+          "max": 0.3300099700897308,
+          "mean": 0.06418245264207378
+        },
+        "edir_nulla_gap_med": {
+          "n": 16,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0
+        },
+        "edir_nullb_oos_abs_err_med": {
+          "n": 16,
+          "median": 0.01452487977748705,
+          "min": 0.009508318795755165,
+          "max": 0.04858081520020464,
+          "mean": 0.017466504310925047
+        }
+      },
+      "verdict_shift": "strengthened_oos_null"
+    },
+    {
+      "id": "E04_probes",
+      "v1_bug": "Layer selection touched test_acc/test_auroc; SE used native CI instead of paired-shuffled; missing limn/clvcnet FIQ; unstratified F23 gaze; F09 lacked paired pooling.",
+      "v2_fix": "Strict dev-locked (layer, PCA, C), K=25 same-budget permutations, TF-IDF & ViT vision-only baselines, paired F09 pre/post pooling, 16/16 FIQ V01 incl. limn/clvcnet, BH-FDR.",
+      "v1_summary": {
+        "edir_f01_acc": {
+          "n": 16,
+          "median": 0.9336989032901296,
+          "min": 0.8514456630109671,
+          "max": 0.9501495513459621,
+          "mean": 0.9214855433698903
+        },
+        "fiq_sleeves_acc": {
+          "n": 14,
+          "median": 0.9736842105263158,
+          "min": 0.881578947368421,
+          "max": 0.9736842105263158,
+          "mean": 0.9577067669172933
+        }
+      },
+      "v2_summary": {
+        "n_fdr_tests": 212,
+        "n_fdr_rejected": 201,
+        "edir_f01_bal_acc": {
+          "n": 16,
+          "median": 0.9105937921727396,
+          "min": 0.8346055443094916,
+          "max": 0.9442019511920827,
+          "mean": 0.9037295198633604
+        },
+        "fiq_sleeves_bal_acc": {
+          "n": 16,
+          "median": 0.9694704657055072,
+          "min": 0.886088462534335,
+          "max": 0.9758064516129032,
+          "mean": 0.9642960151068701
+        }
+      },
+      "verdict_shift": "verified_dev_locked"
+    },
+    {
+      "id": "E05_V03_V07_fusion",
+      "v1_bug": "No tie tolerance; FIQ used unjudged neg; N=300 subset; lacked dev-tuned score_add, full-gallery R@1/R@10/mAP, scorer-compat BLIP-2 MaxSim, shortlist vs rerank, V03 full-gallery interventions, or generalist V07.",
+      "v2_fix": "Full test sets (1003/450/1337), verified negs, tol sweep, BLIP-2 compat MaxSim, shortlist K=10/50/100 rerank, V03 ROI vs sham vs vis_zero, frozen V07 GME-Qwen2-VL-2B.",
+      "v1_summary": {
+        "edir_n300_f29_cond_med": {
+          "n": 16,
+          "median": 0.08295194508009153,
+          "min": 0.0,
+          "max": 0.15476190476190477,
+          "mean": 0.0772315261301136
+        },
+        "reanalysis_edir_f29_cond_med": 0.08295194508009153,
+        "reanalysis_edir_net_acc_delta_med": -0.04000000000000001
+      },
+      "v2_summary": {
+        "edir_f29_cond_med": {
+          "n": 16,
+          "median": 0.07549775042664322,
+          "min": 0.0,
+          "max": 0.11864406779661017,
+          "mean": 0.06886118360453435
+        },
+        "edir_pair_delta_adddev_med": {
+          "n": 16,
+          "median": -0.08973080757726815,
+          "min": -0.1595214356929212,
+          "max": 0.015952143569292143,
+          "mean": -0.07705813608166429
+        },
+        "edir_n_models_fusion_beats_adddev": 2,
+        "fiq_f29_cond_med": {
+          "n": 16,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.006779661016949152,
+          "mean": 0.0008807452565467209
+        },
+        "fiq_n_models_fusion_beats_adddev": 15,
+        "pp_f29_cond_med": {
+          "n": 16,
+          "median": 0.014327619630649933,
+          "min": 0.0,
+          "max": 0.13817330210772832,
+          "mean": 0.02601660053441542
+        },
+        "pp_n_models_fusion_beats_adddev": 6,
+        "v07_gme_edir_r1": 0.38384845463609174,
+        "v07_gme_edir_adddev_r1": 0.3240279162512463
+      },
+      "verdict_shift": "confirmed_and_quantified_at_full_gallery_with_mllm_counterexample"
+    },
+    {
+      "id": "E06_relative_reasoning",
+      "v1_bug": "Natural 'darker' allowed overlapping valid sets; F20 lacked 1/4 vs 3/4 baselines; F03 lacked dual-trap pool.",
+      "v2_fix": "Strict disjoint 1-step luminance ladder (80->60->40->20->40) with forced-flip check, verified valid-sets, F20 gains vs random, dual-trap F03.",
+      "v1_summary": {
+        "v1_darker_both_flip_med": {
+          "n": 14,
+          "median": 0.3,
+          "min": 0.15833333333333333,
+          "max": 0.43333333333333335,
+          "mean": 0.28035714285714286
+        }
+      },
+      "v2_summary": {
+        "v2_forced_flip_80_vs_40_med": {
+          "n": 16,
+          "median": 0.075,
+          "min": 0.041666666666666664,
+          "max": 0.10833333333333334,
+          "mean": 0.07395833333333333
+        },
+        "random_baseline": 0.0625
+      },
+      "verdict_shift": "sharpened_near_chance_collapse"
+    },
+    {
+      "id": "E07_V01_negation",
+      "v1_bug": "Collar/sleeveless mismatch & unverified negative_ids[0]; mixed add/remove with vacuous single ref.",
+      "v2_fix": "Verified has_X/absent_X pairs on FIQ & EDIR, separated Design A (with/without) vs Design B (dual-ref add/remove).",
+      "v1_summary": {
+        "edir_bidir_med": {
+          "n": 16,
+          "median": 0.025210084033613446,
+          "min": 0.0,
+          "max": 0.08403361344537816,
+          "mean": 0.02888655462184874
+        },
+        "fiq_ww_bidir_med": {
+          "n": 14,
+          "median": 0.3743961352657005,
+          "min": 0.30917874396135264,
+          "max": 0.4975845410628019,
+          "mean": 0.3764665286404417
+        }
+      },
+      "v2_summary": {
+        "edir_bidir_med": {
+          "n": 16,
+          "median": 0.010309278350515464,
+          "min": 0.0,
+          "max": 0.08247422680412371,
+          "mean": 0.01804123711340206
+        },
+        "fiq_ww_bidir_med": {
+          "n": 16,
+          "median": 0.47977941176470584,
+          "min": 0.2536764705882353,
+          "max": 0.5698529411764706,
+          "mean": 0.46277573529411764
+        }
+      },
+      "verdict_shift": "confirmed_on_verified_cohorts"
+    },
+    {
+      "id": "E08_V04_V05_multiconstraint",
+      "v1_bug": "EDIR 29.34% used ANY(clause_ranks==1); FIQ 00/10/01/11 lacked dedup, directional F06 primacy, V04 mean/min/soft-min, or V05 unseen combos.",
+      "v2_fix": "Separated ANY vs ALL on EDIR + candidate truth tables + V04 raw/z + heldout tau + V05 zero-leak unseen-combination 3-seed evaluation.",
+      "v1_summary": {
+        "edir_v1_any_drop_med": 0.29338549075391185,
+        "edir_reanalysis_all_drop_med": 0.0
+      },
+      "v2_summary": {
+        "edir_v2_any_drop_med": {
+          "n": 16,
+          "median": 0.34282422646477945,
+          "min": 0.125,
+          "max": 0.4909090909090909,
+          "mean": 0.32369855867500846
+        },
+        "edir_v2_all_drop_med": {
+          "n": 16,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.16666666666666666,
+          "mean": 0.03417585784313726
+        },
+        "fiq_v2_exact11_on_D_med": {
+          "n": 16,
+          "median": 0.6196540880503145,
+          "min": 0.5,
+          "max": 0.7142857142857143,
+          "mean": 0.6030105999221306
+        },
+        "fiq_v2_drop_any_med": {
+          "n": 16,
+          "median": 0.3803459119496856,
+          "min": 0.2857142857142857,
+          "max": 0.5,
+          "mean": 0.3969894000778694
+        },
+        "fiq_v2_primacy_delta_med": {
+          "n": 16,
+          "median": 0.0028409090909090606,
+          "min": -0.045454545454545484,
+          "max": 0.09659090909090907,
+          "mean": 0.0039062499999999965
+        },
+        "fiq_v04_min_minus_mean_all16_med": {
+          "n": 16,
+          "median": 0.04545454545454544,
+          "min": 0.0,
+          "max": 0.1363636363636364,
+          "mean": 0.053267045454545456
+        },
+        "fiq_v04_min_minus_mean_blip2_med": {
+          "n": 10,
+          "median": 0.056818181818181795,
+          "min": 0.0,
+          "max": 0.1363636363636364,
+          "mean": 0.05454545454545454
+        },
+        "v05_clip4cir_unseen_joint": 0.6541666666666667,
+        "v05_conesep_unseen_joint": 0.7125
+      },
+      "verdict_shift": "edir_any_metric_reversed_while_fiq_v04_v05_confirmed"
+    },
+    {
+      "id": "E09_V02_binding_preserve",
+      "v1_bug": "FIQ paired different queries reusing ref #1; PP F26 conflated l1_interest category vs text preserve.",
+      "v2_fix": "FIQ same neutral shared ref + dual-ref swaps + cand attr/sham mask; PP 4-state l1 category metadata vs explicit text clause subset.",
+      "v1_summary": {
+        "fiq_bind_bidir_med": {
+          "n": 14,
+          "median": 0.5,
+          "min": 0.3125,
+          "max": 0.8125,
+          "mean": 0.5066964285714286
+        },
+        "pp_preserve_drop_med": {
+          "n": 16,
+          "median": 0.12280701754385964,
+          "min": 0.08771929824561403,
+          "max": 0.37719298245614036,
+          "mean": 0.1524122807017544
+        }
+      },
+      "v2_summary": {
+        "fiq_shared_ref_both_med": {
+          "n": 16,
+          "median": 0.46875,
+          "min": 0.3125,
+          "max": 0.78125,
+          "mean": 0.48828125
+        },
+        "pp_edit_only_viol_cat_med": {
+          "n": 16,
+          "median": 0.06818181818181818,
+          "min": 0.022727272727272728,
+          "max": 0.2727272727272727,
+          "mean": 0.08238636363636363
+        }
+      },
+      "verdict_shift": "binding_worse_under_shared_ref_pp_scoped_to_l1_cat"
+    },
+    {
+      "id": "E10_distractors_pose",
+      "v1_bug": "F21 N=25 unverified same-SKU pairs; F22/F24 single sham.",
+      "v2_fix": "F21 N=75 + border-neutralized + sham queued for E18; F22 & F24 3-rand + saliency shams.",
+      "v1_summary": {
+        "n_models": 16
+      },
+      "v2_summary": {
+        "f21_raw_win_med": {
+          "n": 16,
+          "median": 0.78,
+          "min": 0.64,
+          "max": 0.8666666666666667,
+          "mean": 0.765
+        },
+        "f21_sham_win_med": {
+          "n": 16,
+          "median": 0.74,
+          "min": 0.56,
+          "max": 0.8666666666666667,
+          "mean": 0.7225
+        },
+        "f24_edir_roi_minus_3sham_med": {
+          "n": 16,
+          "median": -0.0013458867867787681,
+          "min": -0.2839333543071039,
+          "max": 0.009122049698123226,
+          "mean": -0.018347010050934767
+        }
+      },
+      "verdict_shift": "confirmed_minimal_pose_and_bg_effect"
+    },
+    {
+      "id": "E11_resolution_gaze",
+      "v1_bug": "No post-preprocess 336px tensor check; F23 gaze n=8 noisy camera angles.",
+      "v2_fix": "Verified exact [3,336,336] post-preprocess tensor on 13 supported models (3 flagged fixed-grid); expanded curated F23_genuine_gaze (n=5 strict).",
+      "v1_summary": {
+        "n_supported": 13
+      },
+      "v2_summary": {
+        "f10_ocr_delta_336_med": {
+          "n": 13,
+          "median": 0.0,
+          "min": -0.054545454545454536,
+          "max": 0.054545454545454564,
+          "mean": -0.0027972027972027894
+        },
+        "f10_ocr_roi_minus_sham_acc": {
+          "n": 16,
+          "median": -0.09090909090909091,
+          "min": -0.2545454545454545,
+          "max": -0.036363636363636376,
+          "mean": -0.12386363636363636
+        },
+        "f23_gaze_n": 5
+      },
+      "verdict_shift": "falsified_336_and_crop_cure_gaze_low_power"
+    },
+    {
+      "id": "E12_paraphrase_homophone",
+      "v1_bug": "Lacked 266 official PP paraphrase groups; controlled rewrites mixed identities; F25 needed true vs near homophone & hijack pull.",
+      "v2_fix": "266 official PP paraphrase groups + 120 non-identity rewrites; true vs near homophone + BPE len + hijack pull.",
+      "v1_summary": {
+        "n_edir_f25": 18,
+        "n_fiq_f25": 110
+      },
+      "v2_summary": {
+        "pp_official_top1_flip_med": {
+          "n": 16,
+          "median": 0.6353383458646616,
+          "min": 0.3233082706766917,
+          "max": 0.9210526315789473,
+          "mean": 0.6292293233082706
+        },
+        "fiq_true_hom_extra_pen_med": {
+          "n": 16,
+          "median": -0.026452493943171958,
+          "min": -0.33420739958353507,
+          "max": -0.002788017057392695,
+          "mean": -0.04488518417577493
+        },
+        "edir_true_hom_extra_pen_med": {
+          "n": 16,
+          "median": -0.004504963755607605,
+          "min": -0.012116793129179213,
+          "max": 0.0005878483045509913,
+          "mean": -0.004883140150943493
+        }
+      },
+      "verdict_shift": "confirmed_robustness_gap_and_homophone_hijack"
+    },
+    {
+      "id": "E13_category_routing",
+      "v1_bug": "Oracle target-cat gain confounded semantic routing with mere gallery pool shrinking.",
+      "v2_fix": "Added size-matched random pool preserving positives + non-oracle CLIP gallery top-1/top-3 predictor.",
+      "v1_summary": {
+        "pp_oracle_minus_full_ap10_med": {
+          "n": 16,
+          "median": 0.21320753657082103,
+          "min": 0.05128671804465158,
+          "max": 0.23693883463521423,
+          "mean": 0.18917443792491095
+        }
+      },
+      "v2_summary": {
+        "fiq_semantic_routing_gain_med": {
+          "n": 14,
+          "median": -0.12400265957446807,
+          "min": -0.13530585106382978,
+          "max": -0.09674202127659574,
+          "mean": -0.1211174962006079
+        },
+        "pp_semantic_routing_gain_med": {
+          "n": 16,
+          "median": -0.3130717022778252,
+          "min": -0.3698264784597458,
+          "max": -0.16264579732832216,
+          "mean": -0.30316791083001526
+        },
+        "pp_non_oracle_clip_top1_delta_med": {
+          "n": 16,
+          "median": -0.054235834684021815,
+          "min": -0.07083749399092026,
+          "max": 0.00020909701175131964,
+          "mean": -0.04596263398881534
+        }
+      },
+      "verdict_shift": "falsified_semantic_routing_benefit_pool_shrink_explains_gt100pct"
+    },
+    {
+      "id": "E14_hubness_nontransductive",
+      "v1_bug": "Unseparated unjudged vs explicit_neg in hub FP; lacked fixed dev-hub vs reidentified top1% hub exposure.",
+      "v2_fix": "Strict disjoint train/cal fit (FIQ explicitly tagged transductive_val_gallery), split judged_pos / explicit_neg / unjudged, fixed dev-hub exposure.",
+      "v1_summary": {
+        "n_models": 16
+      },
+      "v2_summary": {
+        "edir_csls_delta_r1_med": {
+          "n": 16,
+          "median": 0.0004985044865403743,
+          "min": -0.014955134596211395,
+          "max": 0.00897308075772682,
+          "mean": -0.001121635094715856
+        },
+        "fiq_csls_delta_r10_med": {
+          "n": 16,
+          "median": 0.0033581194531062397,
+          "min": -0.005756776205324998,
+          "max": 0.026864955624850084,
+          "mean": 0.005292036459582629
+        },
+        "pp_csls_delta_map10_med": {
+          "n": 16,
+          "median": 0.002567353868886256,
+          "min": -0.0099404136498778,
+          "max": 0.02532164241080792,
+          "mean": 0.004234307452325926
+        },
+        "pp_csls_delta_fixed_hub_med": {
+          "n": 16,
+          "median": -0.01824981301421092,
+          "min": -0.10837696335078534,
+          "max": -0.00837696335078534,
+          "mean": -0.02455590875093493
+        }
+      },
+      "verdict_shift": "confirmed_csls_vs_zca_under_strict_nontransductive_scope"
+    },
+    {
+      "id": "E15_uncertainty_no_target",
+      "v1_bug": "Full-gallery target deletion confounded unjudged FNs with absent target; reported oracle test ROC FAR@90TPR.",
+      "v2_fix": "Separated Part A full-gallery hit/miss vs Part B finite fully-judged paired pools (EDIR=6, FIQ=12, PP=16) at frozen dev-90%TPR threshold.",
+      "v1_summary": {
+        "edir_oracle_far90_med": {
+          "n": 16,
+          "median": 0.872255489021956,
+          "min": 0.812375249500998,
+          "max": 0.9041916167664671,
+          "mean": 0.8688872255489022
+        }
+      },
+      "v2_summary": {
+        "edir_partb_auroc_med": {
+          "n": 16,
+          "median": 0.514340625,
+          "min": 0.4986625,
+          "max": 0.5538625,
+          "mean": 0.518016015625
+        },
+        "edir_partb_frozen_far_med": {
+          "n": 16,
+          "median": 0.9025000000000001,
+          "min": 0.82,
+          "max": 0.94,
+          "mean": 0.89671875
+        },
+        "fiq_partb_auroc_med": {
+          "n": 16,
+          "median": 0.9250651041666667,
+          "min": 0.7982986111111111,
+          "max": 0.949296875,
+          "mean": 0.9083989800347222
+        },
+        "fiq_partb_frozen_far_med": {
+          "n": 16,
+          "median": 0.25625,
+          "min": 0.16666666666666666,
+          "max": 0.6625,
+          "mean": 0.30963541666666666
+        },
+        "pp_partb_auroc_med": {
+          "n": 16,
+          "median": 0.7170171875,
+          "min": 0.47756875,
+          "max": 0.774084375,
+          "mean": 0.68907265625
+        },
+        "pp_partb_frozen_far_med": {
+          "n": 16,
+          "median": 0.645,
+          "min": 0.57,
+          "max": 0.9625,
+          "mean": 0.70390625
+        }
+      },
+      "verdict_shift": "refined_edir_same_scene_collapse_persists_while_fiq_contradicting_separates"
+    },
+    {
+      "id": "E16_pcgrad_fairness",
+      "v1_bug": "Single seed (42) balanced vs PCGrad; point estimate grad cosine without CI; OLS causal skin-tone claim with 61.4% missingness.",
+      "v2_fix": "12-batch grad cosine CIs + 3-seed balanced vs PCGrad (18 runs) + ref-clustered common-support fairness with non-causal disclaimer.",
+      "v1_summary": {
+        "pcgrad_delta_seed42": {
+          "clip4cir": 0.0005803725130042181,
+          "conesep": 0.002698519406100275,
+          "sprc": -0.0004769534479350246
+        },
+        "v1_ols_darkest_beta": -0.09646269307458152
+      },
+      "v2_summary": {
+        "e16_3seed": {
+          "clip4cir": {
+            "v1_seed42_pcgrad_minus_bal": 0.0005803725130042181,
+            "v2_3seed_bal_mean": 0.16801342977101455,
+            "v2_3seed_pcgrad_mean": 0.16480951975007754,
+            "v2_3seed_pcgrad_minus_bal": -0.0032039100209370064,
+            "v2_grad_cos_best_mean": 0.008977903865840941,
+            "v2_grad_ci_strict_neg_pairs": 1
+          },
+          "conesep": {
+            "v1_seed42_pcgrad_minus_bal": 0.002698519406100275,
+            "v2_3seed_bal_mean": 0.2928564621343334,
+            "v2_3seed_pcgrad_mean": 0.2939411890433708,
+            "v2_3seed_pcgrad_minus_bal": 0.0010847269090373812,
+            "v2_grad_cos_best_mean": -3.555648021663675e-05,
+            "v2_grad_ci_strict_neg_pairs": 2
+          },
+          "sprc": {
+            "v1_seed42_pcgrad_minus_bal": -0.0004769534479350246,
+            "v2_3seed_bal_mean": 0.27774104132035743,
+            "v2_3seed_pcgrad_mean": 0.27621400735562235,
+            "v2_3seed_pcgrad_minus_bal": -0.0015270339647350806,
+            "v2_grad_cos_best_mean": 0.02178572448642154,
+            "v2_grad_ci_strict_neg_pairs": 0
+          }
+        },
+        "fairness_missing_rate": 0.6140613313388182,
+        "fairness_cs_darkest": {
+          "n_queries": 18,
+          "n_unique_refs": 3,
+          "mean_n_pos": 4.0,
+          "mean_16model_mAP10_ref_clustered": {
+            "mean": 0.014626506466784246,
+            "ci_low": 0.0019675925925925924,
+            "ci_high": 0.039307760141093474,
+            "n": 18,
+            "n_clusters": 3
+          }
+        },
+        "fairness_cs_lightest": {
+          "n_queries": 52,
+          "n_unique_refs": 11,
+          "mean_n_pos": 14.403846153846153,
+          "mean_16model_mAP10_ref_clustered": {
+            "mean": 0.1011886349981588,
+            "ci_low": 0.04212376640255586,
+            "ci_high": 0.1749403783083098,
+            "n": 52,
+            "n_clusters": 11
+          }
+        }
+      },
+      "verdict_shift": "pcgrad_advantage_not_replicated_and_fairness_observational_only"
+    },
+    {
+      "id": "E17_training_dynamics",
+      "v1_bug": "Single seed E02 trajectories lacking ForcedWithinScene_R@1.",
+      "v2_fix": "Reused 16-model history curves + 3-seed x 7-arm init/ep1/mid/best-dev/final trajectories with ForcedWithinScene_R@1 & RefBeatsPos.",
+      "v1_summary": {
+        "n_history_models": 16
+      },
+      "v2_summary": {
+        "conesep_base_fws_init_ep1_best": {
+          "init": 0.3968095712861415,
+          "ep1": 0.41409106015287467,
+          "best_dev": 0.35626453971419075
+        },
+        "conesep_base_scene1_init_ep1_best": {
+          "init": 0.3818544366899302,
+          "ep1": 0.7932868062479229,
+          "best_dev": 0.9767364572947823
+        }
+      },
+      "verdict_shift": "confirmed_epoch1_scene_lock_and_within_scene_pareto_tradeoff"
+    },
+    {
+      "id": "E18_V08_blind_audit",
+      "v1_bug": "Stratum leaked in ID, 'GT Positive'/'Retrieved #1' printed in contact sheets, full metadata next to CSV.",
+      "v2_fix": "Zero-leak AUD-0001..AUD-0181 blind pack (0/184 leaks), two-stage unblinding scorer verified on dry-run (Kappa=0.8184); human ratings intentionally NOT fabricated.",
+      "v1_summary": {
+        "v1_items": 220,
+        "status": "partial_blind_pack_ready_awaiting_human_annotators"
+      },
+      "v2_summary": {
+        "status": "awaiting_human",
+        "human_ratings_received": 0,
+        "n_total_blind_items": 181,
+        "n_probability_sample_items": 130,
+        "n_case_study_items": 51,
+        "zero_leak_files_scanned": 184,
+        "scorer_dry_run_kappa": 0.8183722040273812
+      },
+      "verdict_shift": "zero_leak_ready_still_awaiting_human"
+    }
+  ]
+}

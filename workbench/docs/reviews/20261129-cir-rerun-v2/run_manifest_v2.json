@@ -1,0 +1,1018 @@
+{
+  "code_version": "2.0.0-rerun",
+  "baseline_v1_commit": "e1638a9b55654b1ff890939162858c0f105d6290",
+  "current_git_head": "e1638a9b55654b1ff890939162858c0f105d6290",
+  "git_branch": "research/cir-failure-workbench",
+  "created_utc": "2026-11-29T03:49:38Z",
+  "seeds_inference_scaling": [
+    42,
+    43,
+    44
+  ],
+  "seeds_training_e02_e16_v05": [
+    42,
+    43,
+    44
+  ],
+  "tie_tolerance_primary": 1e-05,
+  "tie_tolerance_sensitivity": [
+    0.0,
+    1e-05,
+    0.0001
+  ],
+  "bootstrap_B": 2000,
+  "bh_fdr_alpha": 0.05,
+  "practical_effect_thresholds": {
+    "F29_net_gallery_gain_min": 0.01,
+    "F04_cond_drop_min": 0.05,
+    "F04_v04_min_over_mean_gain_min": 0.02,
+    "F14_same_scene_vs_matched_other_min": 0.02,
+    "V03_full_gallery_delta_min": 0.005
+  },
+  "provenance_classification": {
+    "v1_same_test_reanalysis": "Any test-split hypothesis first noticed on v1 test split (EDIR/PinPoint/FashionIQ) and re-measured on the same test split -> tagged `reanalysis`.",
+    "newly_constructed_independent": "Newly constructed V05 unseen-combination split, newly evaluated V07 generalist retriever, held-out V03 split, and newly trained 3-seed V06 arms evaluated on untouched test -> tagged `independent_confirmation`.",
+    "checkpoint_exposure": {
+      "edir_16_models": "Trained on EDIR 70_10_20_seed42/train, selected on val, test held out.",
+      "pinpoint_16_models": "Trained on PinPoint 70_10_20_seed42/train, selected on val, test held out.",
+      "fashioniq_15_indomain": "Upstream author checkpoints trained on FashionIQ train, evaluated on FashionIQ val.",
+      "fashioniq_mtst_ptha": "CIRR-trained checkpoint evaluated zero-shot transfer on FashionIQ val.",
+      "v07_gme_qwen2_vl_2b": "Public generalist checkpoint evaluated strictly frozen/zero-shot."
+    }
+  },
+  "excluded_registry_models": [
+    {
+      "key": "pair",
+      "reason": "No completed EDIR/PinPoint/FashionIQ native checkpoint in workbench."
+    },
+    {
+      "key": "combiner_rn50x4_noft",
+      "reason": "Frozen-CLIP ablation of clip4cir on FashionIQ only; excluded from 16-model panel."
+    }
+  ],
+  "protocols_and_split_hygiene": {
+    "edir": {
+      "split_tag": "70_10_20_seed42",
+      "protocol_note": "Workbench custom 70/10/20 split (1,003 test queries, 28,645 corpus_full; paper Section 3.5 adds 150k distractors -> 178,645 total).",
+      "n_train": 3500,
+      "n_val": 497,
+      "n_test": 1003,
+      "n_corpus_full": 28645,
+      "corpus_ids_sha256": "e7598ffa2e42cba73caa4535dad82bd2b32523a81fed41ab2149576e091405f1",
+      "test_qids_sha256": "d932f0d1a8025db8cfcf430a2224a21f137a943dc65f648ed74764f00ea488c2",
+      "missing_corpus_images": 0,
+      "test_pos_equals_ref_count": 0,
+      "ref_in_corpus_count": 0,
+      "scene_overlap_train_val": 0,
+      "scene_overlap_train_test": 0,
+      "scene_overlap_val_test": 0,
+      "n_unique_parsed_scenes": 4784,
+      "startswith_prefix_collisions": 0,
+      "sample_prefix_collisions": [],
+      "dhash_near_dup_train_vs_test_refs": {
+        "n_checked_a": 500,
+        "n_checked_b": 500,
+        "hamming_threshold": 4,
+        "n_exact_dhash0_diff_id": 2,
+        "n_near_dup_pairs_sampled": 25,
+        "sample_pairs": [
+          {
+            "id_a": "532_007789178.jpg",
+            "id_b": "551_008055541.jpg",
+            "dhash_hamming": 4
+          },
+          {
+            "id_a": "537_007850260.jpg",
+            "id_b": "540_007902419.jpg",
+            "dhash_hamming": 3
+          },
+          {
+            "id_a": "537_007850260.jpg",
+            "id_b": "564_008236341.jpg",
+            "dhash_hamming": 1
+          },
+          {
+            "id_a": "537_007850260.jpg",
+            "id_b": "541_007913818.jpg",
+            "dhash_hamming": 0
+          },
+          {
+            "id_a": "537_007850260.jpg",
+            "id_b": "551_008057533.jpg",
+            "dhash_hamming": 4
+          },
+          {
+            "id_a": "537_007850260.jpg",
+            "id_b": "566_008261814.jpg",
+            "dhash_hamming": 2
+          },
+          {
+            "id_a": "546_007993877.jpg",
+            "id_b": "564_008236341.jpg",
+            "dhash_hamming": 4
+          },
+          {
+            "id_a": "546_007993877.jpg",
+            "id_b": "541_007913818.jpg",
+            "dhash_hamming": 3
+          },
+          {
+            "id_a": "546_007993877.jpg",
+            "id_b": "510_007470050.jpg",
+            "dhash_hamming": 3
+          },
+          {
+            "id_a": "546_007993877.jpg",
+            "id_b": "566_008261814.jpg",
+            "dhash_hamming": 3
+          }
+        ]
+      }
+    },
+    "pinpoint": {
+      "split_tag": "70_10_20_seed42",
+      "protocol_note": "Official full corpus (109,598 images) vs test-only split corpus (8,609 images); both raw and ref-excluded tracked explicitly.",
+      "n_train": 4724,
+      "n_val": 679,
+      "n_test": 1337,
+      "n_corpus_full": 109598,
+      "n_corpus_test": 8609,
+      "corpus_full_ids_sha256": "2a0922d92debda53c82af7866fd83363cb867b82adcc80aff89ea23e2e89b83f",
+      "test_qids_sha256": "663a1e70d02546a1ac502442c51914937e8ab553635ce549efde06ceece7ee54",
+      "test_pos_equals_ref_count": 11,
+      "ref_in_corpus_full_count": 1337,
+      "ref_overlap_train_val": 0,
+      "ref_overlap_train_test": 0,
+      "ref_overlap_val_test": 0,
+      "dhash_near_dup_train_vs_test_refs": {
+        "n_checked_a": 500,
+        "n_checked_b": 500,
+        "hamming_threshold": 4,
+        "n_exact_dhash0_diff_id": 0,
+        "n_near_dup_pairs_sampled": 6,
+        "sample_pairs": [
+          {
+            "id_a": "b4e1f7bb41cf729cf49dfe35926dfa49",
+            "id_b": "1b3f7b128db0a28102e778256033fb14",
+            "dhash_hamming": 4
+          },
+          {
+            "id_a": "b4e1f7bb41cf729cf49dfe35926dfa49",
+            "id_b": "1b3f7b128db0a28102e778256033fb14",
+            "dhash_hamming": 4
+          },
+          {
+            "id_a": "b4e1f7bb41cf729cf49dfe35926dfa49",
+            "id_b": "1b3f7b128db0a28102e778256033fb14",
+            "dhash_hamming": 4
+          },
+          {
+            "id_a": "b4e1f7bb41cf729cf49dfe35926dfa49",
+            "id_b": "1b3f7b128db0a28102e778256033fb14",
+            "dhash_hamming": 4
+          },
+          {
+            "id_a": "ae1c055db7d82f02bd918b2fed3685d5",
+            "id_b": "ef7c043420b3a4986a89409c29ac4741",
+            "dhash_hamming": 4
+          },
+          {
+            "id_a": "ae1c055db7d82f02bd918b2fed3685d5",
+            "id_b": "ef7c043420b3a4986a89409c29ac4741",
+            "dhash_hamming": 4
+          }
+        ]
+      }
+    },
+    "fashioniq": {
+      "categories": {
+        "dress": {
+          "n_train_queries": 5985,
+          "n_val_queries": 2017,
+          "n_train_images": 11452,
+          "n_val_images": 3817,
+          "img_overlap_train_val": 0,
+          "val_pos_equals_ref_count": 0,
+          "missing_val_images": 0,
+          "val_split_sha256": "d193f087d5e18d640fb9f371d53842ed48eb32f773f9945b732c77f1e0fc5702"
+        },
+        "shirt": {
+          "n_train_queries": 5988,
+          "n_val_queries": 2038,
+          "n_train_images": 19036,
+          "n_val_images": 6346,
+          "img_overlap_train_val": 0,
+          "val_pos_equals_ref_count": 0,
+          "missing_val_images": 0,
+          "val_split_sha256": "2c2a2382d9be4c9c8895bd1b4a6668f9b5e263432f38a72bd4b2d4c8030f5e2d"
+        },
+        "toptee": {
+          "n_train_queries": 6027,
+          "n_val_queries": 1961,
+          "n_train_images": 16121,
+          "n_val_images": 5373,
+          "img_overlap_train_val": 0,
+          "val_pos_equals_ref_count": 0,
+          "missing_val_images": 0,
+          "val_split_sha256": "cae7b6f089482f39a85247aebca4ec255e0db25f9c21e2a6bff87d5574f95d51"
+        }
+      },
+      "total_val_queries": 6016,
+      "total_val_images_unique": 15415,
+      "cross_cat_overlap_train_val_imgs": 811,
+      "dhash_near_dup_train_vs_val_imgs": {
+        "n_checked_a": 450,
+        "n_checked_b": 450,
+        "hamming_threshold": 4,
+        "n_exact_dhash0_diff_id": 194,
+        "n_near_dup_pairs_sampled": 25,
+        "sample_pairs": [
+          {
+            "id_a": "B008KZR6WM",
+            "id_b": "B007HNF4QI",
+            "dhash_hamming": 4
+          },
+          {
+            "id_a": "B008KZR6WM",
+            "id_b": "B004KHOPDW",
+            "dhash_hamming": 4
+          },
+          {
+            "id_a": "B008KZR6WM",
+            "id_b": "B0091PLEKA",
+            "dhash_hamming": 2
+          },
+          {
+            "id_a": "B008KZR6WM",
+            "id_b": "B007M8PCAQ",
+            "dhash_hamming": 3
+          },
+          {
+            "id_a": "B008KZR6WM",
+            "id_b": "B00CAGQSLC",
+            "dhash_hamming": 4
+          },
+          {
+            "id_a": "B008KZR6WM",
+            "id_b": "B002NX11VE",
+            "dhash_hamming": 2
+          },
+          {
+            "id_a": "B008KZR6WM",
+            "id_b": "B00A0I6GSC",
+            "dhash_hamming": 2
+          },
+          {
+            "id_a": "B008KZR6WM",
+            "id_b": "B004JU0AF2",
+            "dhash_hamming": 1
+          },
+          {
+            "id_a": "B008KZR6WM",
+            "id_b": "B009OJFHGA",
+            "dhash_hamming": 4
+          },
+          {
+            "id_a": "B008KZR6WM",
+            "id_b": "B003ZUWZ3M",
+            "dhash_hamming": 2
+          }
+        ]
+      },
+      "protocol_note": "Official FashionIQ val split evaluated per-category (raw & ref-excluded tracked separately); 15 in-domain author ckpts + mtst_ptha CIRR-transfer tagged explicitly; limn/clvcnet per-category 3 ckpts."
+    }
+  },
+  "checkpoint_digests": {
+    "clip4cir": {
+      "edir": {
+        "protocol": "in_domain",
+        "variant": "edir_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/edir/70_10_20_seed42/clip4cir_rn50x4/best_stage1_clip.pt",
+            "fast_sha256": "6a3f734cfdef722548622cf96211e38dff1c8335a956e56337fcf5c73d72901c"
+          },
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/edir/70_10_20_seed42/clip4cir_rn50x4/best_stage2_combiner.pt",
+            "fast_sha256": "6417ab6aa06e41e30f36604e3411bb223e8d0697144d1bda77d19e9aa288a4e1"
+          }
+        ]
+      },
+      "pinpoint": {
+        "protocol": "in_domain",
+        "variant": "pinpoint_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/pinpoint/70_10_20_seed42/clip4cir_rn50x4/best_stage1_clip.pt",
+            "fast_sha256": "f3d64961eafaf213e6a545c0a073f0d3ce8250a28dd5d727def743b680455237"
+          },
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/pinpoint/70_10_20_seed42/clip4cir_rn50x4/best_stage2_combiner.pt",
+            "fast_sha256": "2f50518a3dae486cd75c78d6be13d63ef53c881fb40c12b9a97999482fd6586a"
+          }
+        ]
+      },
+      "fashioniq": {
+        "protocol": "in_domain",
+        "variant": "fiq_clean",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/checkpoints/clip4cir/FashionIQ/RN50x4_fullft/fiq_clip_RN50x4_fullft.pt",
+            "fast_sha256": "d8bc716db496665962c1a43db5fa9454702bf4cca68017367f3c638b2c0ced02"
+          },
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/checkpoints/clip4cir/FashionIQ/RN50x4_fullft/fiq_comb_RN50x4_fullft.pt",
+            "fast_sha256": "bb5e537ec263a1368c170516d6347eb1b380e983f4258720f83c472388f74cb0"
+          }
+        ]
+      }
+    },
+    "encoder": {
+      "edir": {
+        "protocol": "in_domain",
+        "variant": "edir_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/edir/70_10_20_seed42/encoder_vitb32/best_encoder.pt",
+            "fast_sha256": "71974dabe8c02b1d10740312d0ebe47e85367c034e892a9fabdeb21b4cad16a8"
+          }
+        ]
+      },
+      "pinpoint": {
+        "protocol": "in_domain",
+        "variant": "pinpoint_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/pinpoint/70_10_20_seed42/encoder_vitb32/best_encoder.pt",
+            "fast_sha256": "9617ed0d3e5b16d58dba7cbc6bb7743f4ef631d0139d0bf00dda4d6f17d52869"
+          }
+        ]
+      },
+      "fashioniq": {
+        "protocol": "in_domain",
+        "variant": "fiq_clean",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/cohort/downloads/encoder/fashioniq.pt",
+            "fast_sha256": "b9da8d8c9b681fee72b1138ef160e01bc76b5e836729f29705383b579bf01cf8"
+          }
+        ]
+      }
+    },
+    "tgcir": {
+      "edir": {
+        "protocol": "in_domain",
+        "variant": "edir_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/edir/70_10_20_seed42/tgcir_vitb16/best_tgcir.pt",
+            "fast_sha256": "e9c3c4c484599df842c59ded4bafa8622ad6e6e849d9c645632e779f4cb3e0a9"
+          }
+        ]
+      },
+      "pinpoint": {
+        "protocol": "in_domain",
+        "variant": "pinpoint_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/pinpoint/70_10_20_seed42/tgcir_vitb16/best_tgcir.pt",
+            "fast_sha256": "dab3cc4532e53c0c9fe33eb8baac9292642b6fae8f00e58fb41f692cdbdc2b5e"
+          }
+        ]
+      },
+      "fashioniq": {
+        "protocol": "in_domain",
+        "variant": "fiq_clean",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/downloads/tgcir/x/checkpoints/Fashioniq.pt",
+            "fast_sha256": "c51e954f5e9586fb3e320940a1c53b78dcd6cbf0b1032ac2b0b990768303bbda"
+          }
+        ]
+      }
+    },
+    "limn": {
+      "edir": {
+        "protocol": "in_domain",
+        "variant": "edir_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/edir/70_10_20_seed42/limn_vitl14/best_limn.pt",
+            "fast_sha256": "bb6f730886a4c496a45308cc9647b3e1d818f0a66529d0762475a5d7a58ae9f8"
+          }
+        ]
+      },
+      "pinpoint": {
+        "protocol": "in_domain",
+        "variant": "pinpoint_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/pinpoint/70_10_20_seed42/limn_vitl14/best_limn.pt",
+            "fast_sha256": "233e5f78013bcf937d62993866e2b2c8b731fdc9baf72612bb88f464647a166e"
+          }
+        ]
+      },
+      "fashioniq": {
+        "protocol": "in_domain",
+        "variant": "fiq_3head_per_cat",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/cohort/downloads/limn/0_dress_best_model.pt",
+            "fast_sha256": "2b7ab4df35cd97657106e89b4b7f6327c934476454f2a7ccd45252bef67afe85"
+          },
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/cohort/downloads/limn/0_shirt_best_model.pt",
+            "fast_sha256": "0c46489724c04fac43335e242aa115360f6d48c51ddc75a4a63076b79284e276"
+          },
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/cohort/downloads/limn/0_toptee_best_model.pt",
+            "fast_sha256": "5d39bb32d4746e1e0b1727add2f3d635271d5f9c9135c6a090eb8b942d658163"
+          }
+        ]
+      }
+    },
+    "clvcnet": {
+      "edir": {
+        "protocol": "in_domain",
+        "variant": "edir_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/edir/70_10_20_seed42/clvcnet_resnet50/best_clvcnet.pt",
+            "fast_sha256": "0e2692027018d7f9aaa7a2968786e7781ca3620265b38dbbfa3807c8cb015566"
+          }
+        ]
+      },
+      "pinpoint": {
+        "protocol": "in_domain",
+        "variant": "pinpoint_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/pinpoint/70_10_20_seed42/clvcnet_resnet50/best_clvcnet.pt",
+            "fast_sha256": "be018ef699b40ee1540986d802942b694ca75fd50aa5faebe18f350807689091"
+          }
+        ]
+      },
+      "fashioniq": {
+        "protocol": "in_domain",
+        "variant": "fiq_3head_per_cat",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/checkpoints/clvc/dress_local_model.pt",
+            "fast_sha256": "489c3df3c35770b74f4086d82bcc3f462ceda411dbf662230e9b923204f12619"
+          },
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/checkpoints/clvc/dress_global_model.pt",
+            "fast_sha256": "2b9e7360bcce8d3087398041d8afccde3e68faa722e5e7d468dbfa70ac051f8b"
+          },
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/checkpoints/clvc/shirt_local_model.pt",
+            "fast_sha256": "4ea83fc0f550238b69fadc1fab386663eb017addff04d4119de34730f1390a6f"
+          },
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/checkpoints/clvc/shirt_global_model.pt",
+            "fast_sha256": "b7a8b7839552b50cf4d79704183366fa744333ca31ae2040d0c361a8bc981aff"
+          },
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/checkpoints/clvc/toptee_local_model.pt",
+            "fast_sha256": "4cfd869935b392238ee94d693b0c3b1e68ff33638b8ccca26e442266d09e0196"
+          },
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/checkpoints/clvc/toptee_global_model.pt",
+            "fast_sha256": "388ba33eb62be60d0544b18c5820fa577a84c0c81f0f5394f8b134b0b97a97c5"
+          }
+        ]
+      }
+    },
+    "dcnet": {
+      "edir": {
+        "protocol": "in_domain",
+        "variant": "edir_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/edir/70_10_20_seed42/dcnet_resnet50/best_dcnet.pt",
+            "fast_sha256": "f19ed4b13332ca9832868dfb1593910161bc67bf32f82c07a9b7286eec647125"
+          }
+        ]
+      },
+      "pinpoint": {
+        "protocol": "in_domain",
+        "variant": "pinpoint_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/pinpoint/70_10_20_seed42/dcnet_resnet50/best_dcnet.pt",
+            "fast_sha256": "0d24eaf48178eceb50940edbdfd66434f3d278f5ab9e08ccd4421d16a3feda4c"
+          }
+        ]
+      },
+      "fashioniq": {
+        "protocol": "in_domain",
+        "variant": "fiq_clean",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/checkpoints/dcnet/trained_model.pth",
+            "fast_sha256": "ea2afe81e96b239d4c7a7939719e524f4ef33b49c18d9651a4123537169cea00"
+          }
+        ]
+      }
+    },
+    "qure": {
+      "edir": {
+        "protocol": "in_domain",
+        "variant": "edir_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/edir/70_10_20_seed42/qure_vitl/best_qure.pt",
+            "fast_sha256": "95415ef013ae3edefd46b2bffd4177056011463c12449efc22bc31cad7f32722"
+          }
+        ]
+      },
+      "pinpoint": {
+        "protocol": "in_domain",
+        "variant": "pinpoint_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/pinpoint/70_10_20_seed42/qure_vitl/best_qure.pt",
+            "fast_sha256": "020b97e214ea15e22e83c0ef590cf12e7c5cc7cd53aae3a0922bbfb4779010ef"
+          }
+        ]
+      },
+      "fashioniq": {
+        "protocol": "in_domain",
+        "variant": "fiq_vitl_repro",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/qure_checkpoints/fashioniq/best_model.pth",
+            "fast_sha256": "d981d18294d404b27d98e8ded47fe722face0ceb0224ff7f6287e0f4f35d8f9d"
+          }
+        ]
+      }
+    },
+    "sprc": {
+      "edir": {
+        "protocol": "in_domain",
+        "variant": "edir_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/edir/70_10_20_seed42/sprc_pretrain/best_sprc.pt",
+            "fast_sha256": "840b7a8ef23b2eb43f246ba0a238ee18137ccd5aa7a24188433e2bae3d70bcfa"
+          }
+        ]
+      },
+      "pinpoint": {
+        "protocol": "in_domain",
+        "variant": "pinpoint_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/pinpoint/70_10_20_seed42/sprc_pretrain/best_sprc.pt",
+            "fast_sha256": "7ec6da91d7b0b46211c30efce2099ae49c68eaa727b93bb24058964f66440e23"
+          }
+        ]
+      },
+      "fashioniq": {
+        "protocol": "in_domain",
+        "variant": "fiq_vitl_clean",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/checkpoints/sprc/sprc_fiq_vitl.pt",
+            "fast_sha256": "34b2c54bc2f03c00a6e2185d28c22493193ef6d949d18a400e6ffa1916331302"
+          }
+        ]
+      }
+    },
+    "mtst_ptha": {
+      "edir": {
+        "protocol": "in_domain",
+        "variant": "edir_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/edir/70_10_20_seed42/mtst_ptha_blip2/best_mtst_ptha.pt",
+            "fast_sha256": "e84e172b33a14216f897d94ca0731dea08bc6b64f3a6175163cf68ad91f5e45c"
+          }
+        ]
+      },
+      "pinpoint": {
+        "protocol": "in_domain",
+        "variant": "pinpoint_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/pinpoint/70_10_20_seed42/mtst_ptha_blip2/best_mtst_ptha.pt",
+            "fast_sha256": "4bc3547e60fb81b083f8cb5532535c9aaac966a1327826c31c94d06296fbc844"
+          }
+        ]
+      },
+      "fashioniq": {
+        "protocol": "cirr_to_fiq_transfer_only",
+        "variant": "cirr_transfer",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/cirr_checkpoints/mtst_ptha/tuned_mtst_cirr.pt",
+            "fast_sha256": "1f58c8a7a6b924c90f1186208fc4af1dc46c6d2d89a678df22e720e392246ee4"
+          }
+        ]
+      }
+    },
+    "csmcir": {
+      "edir": {
+        "protocol": "in_domain",
+        "variant": "edir_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/edir/70_10_20_seed42/csmcir_blip2/best_csmcir.pt",
+            "fast_sha256": "dfbd47a6c50166fe4457bc50060941e4853543a90cfd787d95737e43c630b957"
+          }
+        ]
+      },
+      "pinpoint": {
+        "protocol": "in_domain",
+        "variant": "pinpoint_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/pinpoint/70_10_20_seed42/csmcir_blip2/best_csmcir.pt",
+            "fast_sha256": "842065998a7d7b47a77ec15beea8bb9405808776b7094aa47139f2bc6fc9f627"
+          }
+        ]
+      },
+      "fashioniq": {
+        "protocol": "in_domain",
+        "variant": "fiq_clean",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/cohort/downloads/csmcir/fashioniq_tuned_clip_best.pt",
+            "fast_sha256": "e539116cf2ec1502e458911721e5b6fd432bc722e00bb844c88d92b3a6cf1bf5"
+          }
+        ]
+      }
+    },
+    "hint": {
+      "edir": {
+        "protocol": "in_domain",
+        "variant": "edir_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/edir/70_10_20_seed42/hint_blip2/best_hint.pt",
+            "fast_sha256": "026ebea939cce2bcad88360c78f320eec97fd9cd8aa1737b55b3ec2c19c3fd00"
+          }
+        ]
+      },
+      "pinpoint": {
+        "protocol": "in_domain",
+        "variant": "pinpoint_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/pinpoint/70_10_20_seed42/hint_blip2/best_hint.pt",
+            "fast_sha256": "72d6244f55031a28971728b7b9335c319b69c56f0ba75f9002233613e12449e9"
+          }
+        ]
+      },
+      "fashioniq": {
+        "protocol": "in_domain",
+        "variant": "fiq_clean",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/cohort/downloads/hint/fashioniq.pt",
+            "fast_sha256": "020a06619dde5ef74c505c9590d4c17cfe3137c6ed170e5bbb9d75c8d9bbcd60"
+          }
+        ]
+      }
+    },
+    "habit": {
+      "edir": {
+        "protocol": "in_domain",
+        "variant": "edir_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/edir/70_10_20_seed42/habit_blip2/best_habit.pt",
+            "fast_sha256": "63a7a18ff789c62c14ac1aae81dad5e41fd20890147e3d3998420ee13db1d8ed"
+          }
+        ]
+      },
+      "pinpoint": {
+        "protocol": "in_domain",
+        "variant": "pinpoint_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/pinpoint/70_10_20_seed42/habit_blip2/best_habit.pt",
+            "fast_sha256": "bd41e5428e97528a411e2fd40d77378578cb6c948baaded62b07b890da678b8e"
+          }
+        ]
+      },
+      "fashioniq": {
+        "protocol": "in_domain_noisy_20pct",
+        "variant": "fiq_n02",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/cohort/downloads/habit/HABIT-FIQ_N0.2.pt",
+            "fast_sha256": "c661c7798957cec33fbcd9585a01500a7293f9762a8c7fc4723d5faef5307209"
+          }
+        ]
+      }
+    },
+    "intent": {
+      "edir": {
+        "protocol": "in_domain",
+        "variant": "edir_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/edir/70_10_20_seed42/intent_blip2/best_intent.pt",
+            "fast_sha256": "e64773b0c1e341cc85522454b0a996a38584f240579f132528ff9d1be1e2a6d0"
+          }
+        ]
+      },
+      "pinpoint": {
+        "protocol": "in_domain",
+        "variant": "pinpoint_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/pinpoint/70_10_20_seed42/intent_blip2/best_intent.pt",
+            "fast_sha256": "ecd6711894488c326c13e57e75d26d69d58838b268182148d5f6c25618caffb9"
+          }
+        ]
+      },
+      "fashioniq": {
+        "protocol": "in_domain_noisy_20pct",
+        "variant": "fiq_n02",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/cohort/downloads/intent/intent_fiq_0.2.pt",
+            "fast_sha256": "b397b81dd34c5d54f38b060d2b395740b1708026fe4e2057992acb3ef5972f22"
+          }
+        ]
+      }
+    },
+    "conesep": {
+      "edir": {
+        "protocol": "in_domain",
+        "variant": "edir_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/edir/70_10_20_seed42/conesep_blip2/best_conesep.pt",
+            "fast_sha256": "ffd9e750911fb5888da1136de87be8a6a4a5761fd84a77534702f21a5d835e4a"
+          }
+        ]
+      },
+      "pinpoint": {
+        "protocol": "in_domain",
+        "variant": "pinpoint_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/pinpoint/70_10_20_seed42/conesep_blip2/best_conesep.pt",
+            "fast_sha256": "c88f2f94c0f5f048b7e35122a3b29b61ee67f1d2def1b405bea2ba8e90833ef5"
+          }
+        ]
+      },
+      "fashioniq": {
+        "protocol": "in_domain_noisy_20pct",
+        "variant": "fiq_n02",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/cohort/downloads/conesep/ConeSep-FIQ-N0.2.pt",
+            "fast_sha256": "31c6ab1547e21a2588525aad2673e0222dd7bccfc5b1bf304163053e8dafc301"
+          }
+        ]
+      }
+    },
+    "airknow": {
+      "edir": {
+        "protocol": "in_domain",
+        "variant": "edir_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/edir/70_10_20_seed42/airknow_blip2/best_airknow.pt",
+            "fast_sha256": "54e93e405d70326027a76a1b8ca11273ece1873b60b3860d6757f13b3974d8c1"
+          }
+        ]
+      },
+      "pinpoint": {
+        "protocol": "in_domain",
+        "variant": "pinpoint_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/pinpoint/70_10_20_seed42/airknow_blip2/best_airknow.pt",
+            "fast_sha256": "69f55ad328ce079e86f7ca1719d1e853a46335b1b78edbdded8857d791ac148b"
+          }
+        ]
+      },
+      "fashioniq": {
+        "protocol": "in_domain_noisy_50pct",
+        "variant": "fiq_n05",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/checkpoints/airknow/airknow_fiq_0.5.pt",
+            "fast_sha256": "e0f20b5f10bc6f1f9bc731cd3ad50154bcdc0d6e0faf62bb72fe42602b81fddd"
+          }
+        ]
+      }
+    },
+    "tme": {
+      "edir": {
+        "protocol": "in_domain",
+        "variant": "edir_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/edir/70_10_20_seed42/tme_blip2/best_tme.pt",
+            "fast_sha256": "8f00f76cd33da9738a2186f605516427eea71c0376444e098a3f545928d24110"
+          }
+        ]
+      },
+      "pinpoint": {
+        "protocol": "in_domain",
+        "variant": "pinpoint_id_best",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/benchmark_runs/pinpoint/70_10_20_seed42/tme_blip2/best_tme.pt",
+            "fast_sha256": "0d52416133a43522fac31a0fd11fc4622b4fb2a9ab510866c0d32132008cc30d"
+          }
+        ]
+      },
+      "fashioniq": {
+        "protocol": "in_domain",
+        "variant": "fiq_clean",
+        "all_exist": true,
+        "files": [
+          {
+            "path": "/home/heheboiz/data/cir/workbench/artifacts/checkpoint_selection/20261106T002617+0700/cohort/ckpt/tme/fashioniq_0_best_model.pth",
+            "fast_sha256": "860cee914473a49a1be586135cce93c97aee42e456b0cfcd20b91b6012bddcb7"
+          }
+        ]
+      }
+    }
+  },
+  "report_generated_utc": "2026-11-30T17:10:43Z",
+  "current_git_head_live": "e1638a9b55654b1ff890939162858c0f105d6290",
+  "v1_untouched_verified": {
+    "v1_doc_clean": true,
+    "v1_art_clean": true
+  },
+  "e04_status": "completed",
+  "e04_artifact_path": "workbench/artifacts/probe_runs/20261129_rerun_v2/aggregated/e04_probes_v2.json",
+  "reuse_manifest_summary": {
+    "total_cells": 620,
+    "suites": [
+      "E01",
+      "E02",
+      "E03",
+      "E04",
+      "E05",
+      "E06",
+      "E07",
+      "E08",
+      "E09",
+      "E10",
+      "E11",
+      "E12",
+      "E13",
+      "E14",
+      "E15",
+      "E16",
+      "E17",
+      "E18",
+      "V07"
+    ]
+  },
+  "v07_gme_generalist": {
+    "status": "ok",
+    "model": "Alibaba-NLP/gme-Qwen2-VL-2B-Instruct",
+    "hf_revision": "9cfa6413f704a7c1cf5064d240748e10c876b286",
+    "gme_config": {
+      "min_image_tokens": 64,
+      "max_image_tokens": 64,
+      "image_resolution": "224x224",
+      "dtype": "bfloat16",
+      "attn_implementation": "sdpa",
+      "instructions": {
+        "cir": "Find an image that matches the given reference image and modification text.",
+        "img": "Find an image visually similar to the given image.",
+        "txt": "Find an image that matches the given text description."
+      }
+    },
+    "datasets": [
+      "edir",
+      "fashioniq",
+      "pinpoint"
+    ]
+  },
+  "e18_v08_status": {
+    "suite": "E18_V08_v2",
+    "code_version": "2.0.0-rerun",
+    "status": "awaiting_human",
+    "human_ratings_received": 0,
+    "n_total_blind_items": 181,
+    "n_probability_sample_items": 130,
+    "n_probability_sample_by_dataset": {
+      "edir": 50,
+      "fashioniq": 30,
+      "pinpoint": 50
+    },
+    "n_case_study_items": 51,
+    "strata_counts": {
+      "edir_prob_hit": 20,
+      "fiq_prob_sample": 30,
+      "case_study_e08_4state": 14,
+      "case_study_e10_f21_sku_verify": 15,
+      "pp_prob_hit10": 20,
+      "case_study_e07_collar_fixed": 10,
+      "case_study_e09_binding": 10,
+      "pp_prob_miss10": 30,
+      "edir_prob_miss": 30,
+      "case_study_e08_4state_pin": 1,
+      "case_study_e05_q1665_regression": 1
+    },
+    "pinned_e08_4s_black_long_sleeves_dress_0_opaque_id": "AUD-0074",
+    "pinned_e05_q1665_opaque_id": "AUD-0140",
+    "blind_release_dir": "workbench/artifacts/probe_runs/20261129_rerun_v2/e18_v2_blind_audit/blind_release",
+    "sealed_admin_dir": "workbench/artifacts/probe_runs/20261129_rerun_v2/e18_v2_blind_audit/sealed_admin",
+    "score_command": "workbench/envs/ctl312h/bin/python -m workbench.probes_v2.e18_v2 score --out-dir workbench/artifacts/probe_runs/20261129_rerun_v2 --ratings <rater1.csv> <rater2.csv>",
+    "elapsed_sec": 8.65
+  },
+  "e18_self_test": {
+    "zero_leak_scan_passed": true,
+    "n_files_scanned": 184,
+    "scorer_dry_run_passed": true,
+    "scorer_dry_run_summary": {
+      "n_items": 115,
+      "duplicate_rater_blocked": 1,
+      "n_unresolved_ties": 12,
+      "raw_agreement_rate": 0.8782608695652174,
+      "cohens_kappa_mean_pairwise": 0.8183722040273812,
+      "per_dataset_n_rated": {
+        "edir": 30,
+        "pinpoint": 32,
+        "fashioniq": 20
+      },
+      "per_dataset_candidate_rates_verified": true
+    },
+    "v08_real_status_unchanged": "awaiting_human"
+  },
+  "independent_e05_reducer_cross_check": {
+    "cells_matched": 52,
+    "cells_mismatched": 0
+  },
+  "artifact_sha256_digests": {
+    "manifest/run_manifest_v2.json": "39e322b73b912883f3ea503d5c704fe61c42f07aeab60afd24967395aec3ba14",
+    "manifest/reuse_manifest_v2.json": "a87bbb4d77e8d0abe20c4003a7ca7d6b1033acba5b11a19cc4f22eeb7e575207",
+    "manifest/unit_test_results.json": "5e3c2b605d921082f63047f5c7d44da7ad752fd4a8545ff2be6affebccbc09a9",
+    "manifest/cohorts_v2.json": "c35c151caeb370d58470c756d36edd18fa6df5c2f52e23ae7576fce3b3bc71e0",
+    "v05_compositional/v05_clip4cir.json": "b57fd333de38a3fb4d317dcdfe3ca61e892a1a0e5e2e7ecbd64ac60c3f1c1a12",
+    "v05_compositional/v05_conesep.json": "3fd6c97216d23e684712d08cdc0e108a7bcf3779a5b71cfb9c9acc9be08563e7",
+    "v06_training/v06_edir_caliper_match.json": "946f105e8f0cac6fec631c01410de4483abb218b234c4bc2af88b4441f82ce85",
+    "v07_gme_generalist/DONE.json": "a194566aa8ec7f62c9cb2491f20d9a9654fead4c29bef0ae9c94d82836db45dc",
+    "v07_gme_generalist/v07_gme_edir.json": "43873492ec75185510f84d3dda994613854daddfd94253c91468c71cf27f50ed",
+    "v07_gme_generalist/v07_gme_fashioniq.json": "3dc18f376b95f1824460176abaf11e3d46e6cab213a927b0751e0c7db0a80529",
+    "v07_gme_generalist/v07_gme_pinpoint.json": "cd75cf4b30482f4eb3f9ad7687e4ac7e73c1e37dec9f8e79b3a31567e6ca165b",
+    "e18_v2_blind_audit/sealed_admin/v08_status.json": "41b33cfe1f1bc1f96a633d3d25afff78d68a69b8d8aac89c0268ba3ca678de37",
+    "e18_v2_blind_audit/sealed_admin/self_test_audit.json": "60d168529b735c30545e70f94e780073f0aa331d4b8f1292008be355ea40293b",
+    "e18_v2_blind_audit/blind_release/rating_sheet_template.csv": "5ff6ec133a472c7cedeac1b7f8968be3f08d02ab71453faa608d4ffef9847513",
+    "v1_reanalysis/v1_e05_reanalysis.json": "1691e32a49f69f87a3ff760e9848679c8c670eb487f069e22415ff234d4e3dbd",
+    "v1_reanalysis/v1_e08_reanalysis.json": "f783c28b4afc82d38ae49809a3c58b8e6520dd03809a3979f664ab03ead91736",
+    "v1_reanalysis/v1_e16_fairness_reanalysis.json": "5eea23cf2c341741c0178c8a6af92b66907338cb5eb5771911278de332c46330",
+    "v1_reanalysis/v1_e17_history_reanalysis.json": "8a67dfe07bc20f99e7c00fef1a776d00f63a6024ff6786d1023237a25d4d0706",
+    "aggregated/e04_probes_v2.json": "30d8d6d0d46ce0bde1d20669a178836b40edc57793601a2b1c6d01b3e7229456"
+  }
+}

@@ -78,7 +78,7 @@ MODEL_SPECS: List[ModelSpec] = [
         in_original_15_bench=True,
         in_fiq_15_indomain=True,
         result_field="final_encoder_test",
-        supports_res_interp=True,
+        supports_res_interp=False,  # Backbone weight_chanelImg/weight_chanelImg_t/cross_t2i/cross_i2t hardcode 7x7=49 spatial tokens
         native_resolution=224,
         notes="OpenCLIP ViT-B/32 + Entity/Action BindingDecoder.",
     ),

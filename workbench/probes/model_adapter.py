@@ -604,7 +604,8 @@ class ModelHandle:
                 else:
                     from data_utils import targetpad_transform
                     self.preprocess = targetpad_transform(1.25, target_res)
-            elif k in ("encoder", "limn"):
+            elif k == "limn":
+                # Note: encoder uses supports_res_interp=False (Backbone hardcodes 7x7=49 linear projections)
                 vis = self.model.backbone.clip.visual
                 patch_sz = int(vis.conv1.kernel_size[0])
                 new_g = target_res // patch_sz

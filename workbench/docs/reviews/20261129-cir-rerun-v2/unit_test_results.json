@@ -1,0 +1,510 @@
+{
+  "n_total": 15,
+  "n_passed": 15,
+  "all_passed": true,
+  "tests": [
+    {
+      "test_id": "UT01_E01_11th_positive",
+      "description": "11 positives (#11 best), qrels order invariance",
+      "input": {
+        "n_pos": 11,
+        "score_pos_10": 0.95
+      },
+      "expected": {
+        "best_pos_id": "pos_10",
+        "order_invariant": true
+      },
+      "actual": {
+        "orig_best": "pos_10",
+        "shuf_best": "pos_10",
+        "macro_diff": 0.0
+      },
+      "passed": true
+    },
+    {
+      "test_id": "UT02_E03_prefix_nesting_ties",
+      "description": "Strict subset nesting, full equality, monotonic ties",
+      "input": {
+        "sizes": [
+          10,
+          25,
+          50,
+          101
+        ]
+      },
+      "expected": {
+        "nested": true,
+        "monotonic_tie_ranks": true
+      },
+      "actual": {
+        "nested": true,
+        "tie_ranks_mixed": [
+          10,
+          25,
+          50,
+          101
+        ],
+        "monotonic": true
+      },
+      "passed": true
+    },
+    {
+      "test_id": "UT03_E05_rescue_harm_q1665",
+      "description": "Acc(F)-Acc(B)==(rescue-harm)/N, tie accounting & ConeSep q1665 regression",
+      "input": {
+        "n_synth": 6,
+        "q1665_id": "1665"
+      },
+      "expected": {
+        "identity_exact": true,
+        "rescue": 1,
+        "harm": 2,
+        "q1665_I+_T+_F-": true
+      },
+      "actual": {
+        "vs_baseline": {
+          "n_non_tie": 4,
+          "n_any_tie": 2,
+          "rescue": 1,
+          "harm": 2,
+          "both_right": 1,
+          "both_wrong": 0,
+          "acc_F_non_tie": 0.5,
+          "acc_B_non_tie": 0.75,
+          "delta_acc_F_minus_B": -0.25,
+          "rescue_minus_harm_over_N": -0.25
+        },
+        "q1665": {
+          "query_id": "1665",
+          "group_id": "567_008274942",
+          "category": "remove",
+          "multimodal": -0.01605,
+          "img_only_empty_text": 0.00525,
+          "txt_only_black_img": -0.01571,
+          "native_img_tower": 0.00935,
+          "native_txt_tower": 0.01364,
+          "shuffled_ref": -0.04654,
+          "shuffled_text": -0.00688,
+          "score_add_native": 0.01149,
+          "score_add_circus": -0.00523,
+          "oracle_native_or_fused": 0.01364
+        },
+        "q1665_ok": true
+      },
+      "passed": true
+    },
+    {
+      "test_id": "UT04_E06_valid_sets",
+      "description": "Overlapping natural darker vs disjoint 1-step ladder forced flip",
+      "input": {
+        "overlap": [
+          [
+            "L20",
+            "L40"
+          ],
+          [
+            "L20"
+          ]
+        ],
+        "disjoint": [
+          [
+            "L60"
+          ],
+          [
+            "L20"
+          ]
+        ]
+      },
+      "expected": {
+        "overlap_forced_flip": false,
+        "overlap_both_valid": true,
+        "disjoint_valid_flip": true
+      },
+      "actual": {
+        "overlap": {
+          "valid_sets_disjoint": false,
+          "forced_flip_required": false,
+          "ok_r1": true,
+          "ok_r2": true,
+          "both_valid": true,
+          "same_choice": true,
+          "valid_forced_flip": false
+        },
+        "disjoint": {
+          "valid_sets_disjoint": true,
+          "forced_flip_required": true,
+          "ok_r1": true,
+          "ok_r2": true,
+          "both_valid": true,
+          "same_choice": false,
+          "valid_forced_flip": true
+        }
+      },
+      "passed": true
+    },
+    {
+      "test_id": "UT05_E07_polarity_validation",
+      "description": "Rejects scope/polarity mismatch, detects ties & strict bidirectional flip",
+      "input": {
+        "cases": 4
+      },
+      "expected": {
+        "bad_scope": false,
+        "same_pol": false,
+        "tie": "tie",
+        "bidir": "strict_bidirectional_ok"
+      },
+      "actual": {
+        "bad_scope": false,
+        "same_pol": false,
+        "tie": "tie",
+        "bidir": "strict_bidirectional_ok"
+      },
+      "passed": true
+    },
+    {
+      "test_id": "UT06_E08_any_all_drop_identity",
+      "description": "A=T,B=F,AB=F enters ANY only; drop_any==drop_A+drop_B-drop_both",
+      "input": {
+        "n_clause_recs": 3,
+        "n_4state": 5
+      },
+      "expected": {
+        "any": "2/3",
+        "all": "1/2",
+        "D": 4,
+        "gap": 0.0
+      },
+      "actual": {
+        "any": {
+          "k": 2,
+          "n": 3,
+          "rate": 0.6666666666666666
+        },
+        "all": {
+          "k": 1,
+          "n": 2,
+          "rate": 0.5
+        },
+        "4state": {
+          "D": 4,
+          "N": 5,
+          "D_over_N": 0.8,
+          "state_counts": {
+            "00": 1,
+            "10": 1,
+            "01": 1,
+            "11": 1
+          },
+          "exact_11": 0.25,
+          "drop_A": 0.5,
+          "drop_B": 0.5,
+          "drop_both": 0.25,
+          "drop_any": 0.75,
+          "drop_identity_gap": 0.0
+        }
+      },
+      "passed": true
+    },
+    {
+      "test_id": "UT07_V04_compensation_mean_vs_min",
+      "description": "(0.99,0.99,0.20) vs (0.70,0.70,0.70): mean fails, min & soft-min pass",
+      "input": {
+        "cand0_viol": [
+          0.99,
+          0.99,
+          0.2
+        ],
+        "cand1_valid": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "tau": 0.05
+      },
+      "expected": {
+        "argmax_mean": 0,
+        "argmax_min": 1,
+        "argmax_softmin": 1
+      },
+      "actual": {
+        "mean": [
+          0.7267,
+          0.7
+        ],
+        "min": [
+          0.2,
+          0.7
+        ],
+        "soft_min": [
+          0.2549,
+          0.7
+        ]
+      },
+      "passed": true
+    },
+    {
+      "test_id": "UT08_E15_finite_multipos_pools",
+      "description": "Equal-size present/ctrl/absent pools, 0 pos in absent, 3 pos in ctrl",
+      "input": {
+        "n_pos": 3,
+        "pool_size": 12
+      },
+      "expected": {
+        "sizes": [
+          12,
+          12,
+          12
+        ],
+        "pos_counts": [
+          3,
+          3,
+          0
+        ]
+      },
+      "actual": {
+        "sizes": [
+          12,
+          12,
+          12
+        ],
+        "pos_counts": [
+          3,
+          3,
+          0
+        ]
+      },
+      "passed": true
+    },
+    {
+      "test_id": "UT09_E18_dup_rater_ties_ht_ci",
+      "description": "Duplicate rater blocked, 1-1 tie unresolved (order-invariant), exact HT weight",
+      "input": {
+        "n_rows": 7
+      },
+      "expected": {
+        "dup_blocked": 1,
+        "item_0002": "unresolved",
+        "ht_model_error": 0.4545
+      },
+      "actual": {
+        "dup_blocked": 1,
+        "item_0002": "unresolved",
+        "ht_model_error": 0.4545
+      },
+      "passed": true
+    },
+    {
+      "test_id": "UT10_E02_mask_gradient_isolation",
+      "description": "Inactive extra-neg has 0.0 grad; active extra-neg has nonzero grad",
+      "input": {
+        "batch_size": 4,
+        "active": [
+          0,
+          2
+        ],
+        "false_neg": [
+          [
+            0,
+            1
+          ]
+        ]
+      },
+      "expected": {
+        "inactive_grad_max": 0.0,
+        "active_grad_min_gt_0": true
+      },
+      "actual": {
+        "inactive_grad_max": 0.0,
+        "active_grad_min": 0.1810254603624344
+      },
+      "passed": true
+    },
+    {
+      "test_id": "UT11_E01_zero_shift_nan_and_keys",
+      "description": "E01 returns best_mag_ratio & is_zero_shift; zero-shift NaN never poisons non-deg macro",
+      "input": {
+        "cases": [
+          "zero_q",
+          "best_zero_target_with_nondeg_alt",
+          "best_nondeg_with_zero_alt"
+        ]
+      },
+      "expected": {
+        "zero_is_deg": true,
+        "best_deg_macro_finite": true,
+        "best_ok_mag_ratio": 2.0
+      },
+      "actual": {
+        "zero_deg": true,
+        "best_deg_macro_mr": 1.999999999999999,
+        "best_ok_mr": 1.999999999999999,
+        "best_ok_deg": false
+      },
+      "passed": true
+    },
+    {
+      "test_id": "UT12_V05_latin_square_split_integrity",
+      "description": "V05 seen_test/dev ⊆ train_combo_keys, train∩unseen==∅, 0 image leaks, striped/short_sleeve in train",
+      "input": {
+        "seed": 42
+      },
+      "expected": {
+        "seen_subset_train": true,
+        "train_unseen_overlap": 0,
+        "dev_min": 15,
+        "styles_covered": true
+      },
+      "actual": {
+        "seen_test_in_train": true,
+        "seen_dev_in_train": true,
+        "train_unseen_overlap": 0,
+        "counts": {
+          "train_combo": 1175,
+          "train_single": 600,
+          "dev_seen": 30,
+          "dev_unseen": 30,
+          "test_seen": 80,
+          "test_unseen": 80
+        },
+        "has_striped_short_sleeve_in_train": true
+      },
+      "passed": true
+    },
+    {
+      "test_id": "UT13_E03_multipos_hypgeom_and_multiseed",
+      "description": "Multi-pos HypGeom uses N-n_pos & sz-n_pos; crossfit obs_fold averages all seeds",
+      "input": {
+        "ng": 60,
+        "sz": 20,
+        "n_pos": 3,
+        "m_test": 24,
+        "n_seeds": 3
+      },
+      "expected": {
+        "exact_rank": 8.1579,
+        "multiseed_obs_mean": 0.6333
+      },
+      "actual": {
+        "exact_rank": 8.1579,
+        "mc_rank_800seeds": 8.1675,
+        "exact_zp10": 0.0852,
+        "mc_zp10_800seeds": 0.0775,
+        "oos_mean_obs": 0.6333
+      },
+      "passed": true
+    },
+    {
+      "test_id": "UT14_E13_independent_list_and_sz_pool",
+      "description": "Independent pred pool never force-injects missed pi; size-matched random pool always keeps pi",
+      "input": {
+        "ng": 100,
+        "target_cat": "Fashion",
+        "n_seeds_checked": 20
+      },
+      "expected": {
+        "len_pred_pool": 25,
+        "pi4_in_pred": true,
+        "pi5_not_injected": true,
+        "sz_pool_always_has_pi": true
+      },
+      "actual": {
+        "len_pred_pool": 25,
+        "pi4_in_pred": true,
+        "pi5_not_injected": true,
+        "sz_pool_always_has_pi": true
+      },
+      "passed": true
+    },
+    {
+      "test_id": "UT15_E14_csls_self_exclusion",
+      "description": "Self-excluded CSLS r_t removes calibration vs non-calibration self-similarity bias",
+      "input": {
+        "k": 3,
+        "n_cal": 10,
+        "true_density": 0.2
+      },
+      "expected": {
+        "naive_rt0": 0.4667,
+        "unbiased_rt0": 0.2,
+        "unbiased_rt10": 0.2
+      },
+      "actual": {
+        "naive_rt0": 0.4667,
+        "naive_rt10": 0.2,
+        "unbiased_rt0": 0.2,
+        "unbiased_rt10": 0.2,
+        "unbiased_score_diff": 0.0
+      },
+      "passed": true
+    }
+  ],
+  "source_artifact_sha256": "5e3c2b605d921082f63047f5c7d44da7ad752fd4a8545ff2be6affebccbc09a9",
+  "live_audit": {
+    "git_head": "e1638a9b55654b1ff890939162858c0f105d6290",
+    "v1_doc_clean": true,
+    "v1_art_clean": true,
+    "e05_reducer_cells_matched": 52,
+    "e05_reducer_cells_mismatched": 0
+  },
+  "verify_v2_report_snapshot": {
+    "total_errors": 0,
+    "total_warnings": 0,
+    "errors": [],
+    "warnings": [],
+    "checks": {
+      "v1_untouched_guard": {
+        "status": "PASS",
+        "detail": "0 modified files in 20261128-cir-one-run-probes/"
+      },
+      "unit_tests_v2": {
+        "status": "PASS",
+        "detail": "15/15 passed"
+      },
+      "manifests_present": {
+        "status": "PASS",
+        "detail": "run_manifest_v2, reuse_manifest_v2, cohorts_v2 exist"
+      },
+      "independent_e05_jsonl_reducer": {
+        "status": "PASS",
+        "detail": "52 model-dataset(-cat) cells exact match (0 mismatches)"
+      },
+      "independent_e08_and_v03_checks": {
+        "status": "PASS",
+        "detail": "E08 checked=36, V03 sanity verified=16"
+      },
+      "v05_zero_leakage": {
+        "status": "PASS",
+        "detail": "2/2 backbones verified 0 image/combo overlap, seen_test<=train, 3 seeds"
+      },
+      "v06_caliper_balance": {
+        "status": "PASS",
+        "detail": "|smd_sim_ref|=0.0495, |smd_edit_margin|=0.0011 (< 0.10)"
+      },
+      "e11_res336_verified": {
+        "status": "PASS",
+        "detail": "16 models passed 336px tensor verification"
+      },
+      "e14_transductive_tags": {
+        "status": "PASS",
+        "detail": "52 E14 model-dataset(-cat) tags verified"
+      },
+      "v07_gme_generalist": {
+        "status": "PASS",
+        "detail": "SHA=9cfa6413f704, datasets=['edir', 'fashioniq', 'pinpoint']"
+      },
+      "e18_v08_zero_leak_honest": {
+        "status": "PASS",
+        "detail": "0 leaks across 184 files; status=awaiting_human"
+      },
+      "report_audit_CIR_RERUN_V2_REPORT.md": {
+        "status": "PASS",
+        "detail": "61208 chars, 0 broken links, 0 placeholders"
+      },
+      "report_audit_CIR_RERUN_V2_EVIDENCE_DOSSIER.md": {
+        "status": "PASS",
+        "detail": "61483 chars, 0 broken links, 0 placeholders"
+      }
+    }
+  }
+}
