@@ -1,0 +1,1954 @@
+{
+  "schema_version": "v3.0",
+  "run_id": "20261201_repair_v3",
+  "code_version": "3.0.0-repair",
+  "generated_utc": "2026-12-02T00:45:52Z",
+  "git_branch": "research/cir-failure-workbench",
+  "git_head": "41394d8f96431fac84a7f9814826fbec254196d8",
+  "baseline_v1_commit": "e1638a9b55654b1ff890939162858c0f105d6290",
+  "v2_pipeline_commit": "e38caf1ecc0bcf7bfedfc381e596fd2757d328c4",
+  "human_labels_imported": false,
+  "protocol_and_thresholds": {
+    "tie_tolerance_primary": 1e-05,
+    "tie_tolerance_sensitivity": [
+      0.0,
+      1e-05,
+      0.0001
+    ],
+    "practical_effect_thresholds": {
+      "F29_net_gallery_gain_min": 0.01,
+      "F04_cond_drop_min": 0.05,
+      "F04_v04_min_over_mean_gain_min": 0.02,
+      "F14_same_scene_vs_matched_other_min": 0.02,
+      "V03_full_gallery_delta_min": 0.005
+    },
+    "v03_holdout_seed": 20261201,
+    "v03_holdout_n_queries": 120,
+    "v03_holdout_disjoint_pool_scenes": 710,
+    "blind_pack_total_items": 822,
+    "blind_pack_total_slots": 4688,
+    "e04_family1_B": 999,
+    "e04_family2_B": 99
+  },
+  "base_checkpoints_58_digest_note": {
+    "n_files": 58,
+    "total_bytes": 66483503606,
+    "note": "To\u00e0n b\u1ed9 58/58 checkpoint n\u1ec1n \u0111\u00e3 c\u00f3 full_sha256 t\u00e1ch bi\u1ec7t kh\u1ecfi fast_fingerprint_2mib_sha256 trong artifact_inventory_v3.json."
+  },
+  "executed_stages_from_log": [
+    {
+      "timestamp_utc": "2026-12-01T18:47:26Z",
+      "stage": "run_tests",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage run_tests,build_blind_pack",
+      "filters": {
+        "models": [
+          "clip4cir",
+          "encoder",
+          "tgcir",
+          "limn",
+          "clvcnet",
+          "dcnet",
+          "qure",
+          "sprc",
+          "mtst_ptha",
+          "csmcir",
+          "hint",
+          "habit",
+          "intent",
+          "conesep",
+          "airknow",
+          "tme"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "41394d8f96431fac84a7f9814826fbec254196d8",
+      "exit_code": 0,
+      "duration_sec": 5.651,
+      "status": "completed",
+      "outputs_count": 0,
+      "output_files": [],
+      "superseded_outputs_count": 2,
+      "superseded_output_files_at_run": [
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/manifest/test_v3_results.json",
+          "historical_sha256": "c9b1e5a2d37149dc043c6b037b6978ee14cac836ee01169c5782d8b44dffc676",
+          "size_bytes": 17752,
+          "superseded_by_log_index": 16
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/stamps/run_tests.json",
+          "historical_sha256": "296170b72ee052d10a1bfabf8f276f3de50abc0f256b8e556e88c3dcc386c04b",
+          "size_bytes": 684,
+          "superseded_by_log_index": 16
+        }
+      ]
+    },
+    {
+      "timestamp_utc": "2026-12-01T18:47:33Z",
+      "stage": "build_blind_pack",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage run_tests,build_blind_pack",
+      "filters": {
+        "models": [
+          "clip4cir",
+          "encoder",
+          "tgcir",
+          "limn",
+          "clvcnet",
+          "dcnet",
+          "qure",
+          "sprc",
+          "mtst_ptha",
+          "csmcir",
+          "hint",
+          "habit",
+          "intent",
+          "conesep",
+          "airknow",
+          "tme"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "41394d8f96431fac84a7f9814826fbec254196d8",
+      "exit_code": 0,
+      "duration_sec": 7.054,
+      "status": "completed",
+      "outputs_count": 4,
+      "output_files": [
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/blind_labeling_pack_v3/items_blind.jsonl",
+          "full_sha256": "6c2b008f74c4fc6e931eebd81e20a3aa40b75d38476912ce78e7a530a3a13a4c",
+          "size_bytes": 640755
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/blind_labeling_pack_v3/manifest_blind.json",
+          "full_sha256": "b37282a70e323d43e69432fdfc5f75ad96efcfd430c6f1326aa5ea8397570460",
+          "size_bytes": 436
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/private_unblind_keys_v3/unblind_key_v3.json",
+          "full_sha256": "ff62cb29b136f3d3b7b9f51bd8bf5be8b0b4eae2b343134ff89ad197d7f515e9",
+          "size_bytes": 1330513
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/stamps/build_blind_pack.json",
+          "full_sha256": "75aa6c93afbd5c47215c38d431c368e7afda4f8db47d19c07e2b150ab1b1a25b",
+          "size_bytes": 1813
+        }
+      ]
+    },
+    {
+      "timestamp_utc": "2026-12-01T19:08:30Z",
+      "stage": "v03_mechanism_and_holdout",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage v03_mechanism_and_holdout",
+      "filters": {
+        "models": [
+          "sprc",
+          "conesep",
+          "clip4cir"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "41394d8f96431fac84a7f9814826fbec254196d8",
+      "exit_code": 0,
+      "duration_sec": 815.974,
+      "status": "completed",
+      "outputs_count": 12,
+      "output_files": [
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v03_mechanism/v03_mechanism_and_holdout_summary.json",
+          "full_sha256": "dda4b0bc65b4186c17a93cfb891f4f34848bcb69f2b4e4d0fbb7f41cd9390c6d",
+          "size_bytes": 719073
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v03_mechanism/edir_v03_holdout_manifest.json",
+          "full_sha256": "3df9ec501d78f06e9976cb220464fd10319e5b00aaaf1ad92bad28a4adbdd5ff",
+          "size_bytes": 126502
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v03_mechanism/v03_clip4cir_summary.json",
+          "full_sha256": "82a86d17f25bda813b1ee193c373ad8d348abb642c6783051138094c9e438f07",
+          "size_bytes": 163829
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v03_mechanism/v03_conesep_summary.json",
+          "full_sha256": "af30f45112dce94c1f40b740fa177d97980298e289db4af7e78fe139b7c43548",
+          "size_bytes": 237715
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v03_mechanism/v03_sprc_summary.json",
+          "full_sha256": "8115f7bac7fcc4132bc64bc9478918c9fa3be7781b997251aaf91350c1b7b8f6",
+          "size_bytes": 240925
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v03_mechanism/v03_clip4cir_edir_v03_holdout_per_query.jsonl",
+          "full_sha256": "5ee1fe6222a8a613f6b629ade0ecc29324f859940fb7a0ddab0375ba5bbb8778",
+          "size_bytes": 554652
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v03_mechanism/v03_clip4cir_test_v03_per_query.jsonl",
+          "full_sha256": "6f59e8c38ca4a54fc6949d374e827584d72629fe09974a23450cd0f64cb2a512",
+          "size_bytes": 544930
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v03_mechanism/v03_conesep_edir_v03_holdout_per_query.jsonl",
+          "full_sha256": "0822761731e7169212048a13ee28cee622774e0a0d3a14d2ce294414121d598e",
+          "size_bytes": 777946
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v03_mechanism/v03_conesep_test_v03_per_query.jsonl",
+          "full_sha256": "1a94414af02f99b5ec14c0119c6e5a16da8167e2cac5e390a3e61653f477b58a",
+          "size_bytes": 764528
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v03_mechanism/v03_sprc_edir_v03_holdout_per_query.jsonl",
+          "full_sha256": "b43dc77b780c88ff47dd98acb7f4d9a2c922820664bc5a6feda1d8957437d22e",
+          "size_bytes": 773203
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v03_mechanism/v03_sprc_test_v03_per_query.jsonl",
+          "full_sha256": "cc1a1a0e83f5b8f873e930f69cd8a252983fff4981d07d73a9300ce1b910699a",
+          "size_bytes": 759989
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/stamps/v03_mechanism_and_holdout.json",
+          "full_sha256": "04907c7c8d83594e4d172a21e7f38701e6fe513667eb2cc9da769de280ad4c91",
+          "size_bytes": 3369
+        }
+      ]
+    },
+    {
+      "timestamp_utc": "2026-12-01T19:27:09Z",
+      "stage": "e05_minimal_shortlist",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage e05_minimal_shortlist",
+      "filters": {
+        "models": [
+          "clip4cir",
+          "conesep",
+          "sprc"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "41394d8f96431fac84a7f9814826fbec254196d8",
+      "exit_code": 0,
+      "duration_sec": 1107.329,
+      "status": "completed",
+      "outputs_count": 8,
+      "output_files": [
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/e05_shortlist_k50/e05_minimal_shortlist_k50_summary.json",
+          "full_sha256": "ceb5c7e55bdfca68e94a4123390d37e3690c84b18c19da5372d7315bc66b5597",
+          "size_bytes": 88349
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/e05_shortlist_k50/e05_shortlist_k50_clip4cir_edir_summary.json",
+          "full_sha256": "68e489d79cd60f14ee0644579b0bfffee522d8484f3c360ab96fd8b297340feb",
+          "size_bytes": 22472
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/e05_shortlist_k50/e05_shortlist_k50_conesep_edir_summary.json",
+          "full_sha256": "e0029d49d49a9a392789a48582694b4017ff6c6ed1e077ebffcd7456a1a792e0",
+          "size_bytes": 27925
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/e05_shortlist_k50/e05_shortlist_k50_sprc_edir_summary.json",
+          "full_sha256": "ffdcbdc096e2f10643999a1af4664f375f975c304bb7c1b6c30223e94a1e8f4f",
+          "size_bytes": 28041
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/e05_shortlist_k50/e05_shortlist_k50_clip4cir_edir_per_query.jsonl",
+          "full_sha256": "6c48abbfdf2ada2fd64a37d1fec3f63f844cc81eb0551ca1433f9bf40281cd61",
+          "size_bytes": 2192015
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/e05_shortlist_k50/e05_shortlist_k50_conesep_edir_per_query.jsonl",
+          "full_sha256": "75d3e294d26452ae17f7ec6c909dc29df8e16c2d938a884361038255a152bbe1",
+          "size_bytes": 2483610
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/e05_shortlist_k50/e05_shortlist_k50_sprc_edir_per_query.jsonl",
+          "full_sha256": "892c2a29c6d1fa90ab09f7321beb0c26a9fce871aea61429e8a2d596fe736cf6",
+          "size_bytes": 2480082
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/stamps/e05_minimal_shortlist.json",
+          "full_sha256": "26c44433ad32563a336eedebc5c11fdcb7ddbaebe03e1aa787b2359a7dc5d0f0",
+          "size_bytes": 2415
+        }
+      ]
+    },
+    {
+      "timestamp_utc": "2026-12-01T21:11:19Z",
+      "stage": "locked_candidate_banks",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage locked_candidate_banks",
+      "filters": {
+        "models": [
+          "clip4cir",
+          "encoder",
+          "tgcir",
+          "limn",
+          "clvcnet",
+          "dcnet",
+          "qure",
+          "sprc",
+          "mtst_ptha",
+          "csmcir",
+          "hint",
+          "habit",
+          "intent",
+          "conesep",
+          "airknow",
+          "tme"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "41394d8f96431fac84a7f9814826fbec254196d8",
+      "exit_code": 0,
+      "duration_sec": 6235.815,
+      "status": "completed",
+      "outputs_count": 147,
+      "output_files": [
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/locked_candidate_banks_summary.json",
+          "full_sha256": "a04acc581c92f6894088538f023f5903b3c959c7f7d89baa85be23d37b51f425",
+          "size_bytes": 35115
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/e08_fiq_4state_stratified_split.json",
+          "full_sha256": "cbce6cf7bb66e7229f51b19a878a8a1391a9a2ed8a7426b2607aba525bb4ddbb",
+          "size_bytes": 8523
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/airknow_e08_edir_meta.json",
+          "full_sha256": "4fa98bf616c70a3f7180e8deb73a3a2e797c77f4f877542072932c2367a11b04",
+          "size_bytes": 619
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/clip4cir_e08_edir_meta.json",
+          "full_sha256": "632569d49f9e37b4881f2b7031f383ceca8f1b30f6932114d0cc66fdc2db3ad5",
+          "size_bytes": 622
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/clvcnet_e08_edir_meta.json",
+          "full_sha256": "5077c929b96cde1b31ae0d094ebfd446f550da030bf3452a46f432c077488b3c",
+          "size_bytes": 619
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/conesep_e08_edir_meta.json",
+          "full_sha256": "1fd547b5985be2a9fa0aa09094f5359177533be50c223fc4723cb8bad4bc58d2",
+          "size_bytes": 619
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/csmcir_e08_edir_meta.json",
+          "full_sha256": "0a1db8593a6f41d92fc3687d7b703c7c5c76a0a1420795c37577bffa3c86a61a",
+          "size_bytes": 616
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/dcnet_e08_edir_meta.json",
+          "full_sha256": "e7edb70b35521c475892cc0481de9f20ae28c4de67973770338676034f6fa79b",
+          "size_bytes": 612
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/encoder_e08_edir_meta.json",
+          "full_sha256": "559c3feab8e96b4a0f15e898116b1333cf13946ae800724d85e14b2fc3d0db88",
+          "size_bytes": 619
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/habit_e08_edir_meta.json",
+          "full_sha256": "29d272df22fb0b3a442ea96601fdfd12b52585388951a7f3fec74f8f4b49293d",
+          "size_bytes": 613
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/hint_e08_edir_meta.json",
+          "full_sha256": "a8567ed2e811d6c9a78294ea1e1cb5824eb6239b890c5c2a829d798b836e64e3",
+          "size_bytes": 610
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/intent_e08_edir_meta.json",
+          "full_sha256": "b8c43ae9816257aa0b3d9dbfd2601acec72289d1f97be4a96212f54f02134c4d",
+          "size_bytes": 616
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/limn_e08_edir_meta.json",
+          "full_sha256": "b501199d862051afb30e15aa0a1c70a694cebb97dd0d56cb64691182496f6b46",
+          "size_bytes": 610
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/mtst_ptha_e08_edir_meta.json",
+          "full_sha256": "c84a36bdc4a80ebe7876261e4d9708158929bc1e46bcf86a87c49d720f6da906",
+          "size_bytes": 625
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/qure_e08_edir_meta.json",
+          "full_sha256": "fadc775029edb8dd0b0cf3c81eafacd64c41b6e733639f7a68a49b4eb1c345f5",
+          "size_bytes": 610
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/sprc_e08_edir_meta.json",
+          "full_sha256": "b3d04b744cb85846670c652cd6f63815c2f8c1934f524a93c46b492bd32fa84c",
+          "size_bytes": 610
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/tgcir_e08_edir_meta.json",
+          "full_sha256": "7ad0f1065e88095d48065d0fb12609e363ca99ae6f5e41489fe7dfd1edea8d0a",
+          "size_bytes": 613
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/tme_e08_edir_meta.json",
+          "full_sha256": "6049fb5657638b61fcba99e0ff820a31f71599ca101e411dab862ced5f9d0e07",
+          "size_bytes": 607
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/airknow_e08_fiq_meta.json",
+          "full_sha256": "13a5eef3d15e3e33d80adbe5a42859081238883ca2fc0867d5f9dc98625a283e",
+          "size_bytes": 632
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/clip4cir_e08_fiq_meta.json",
+          "full_sha256": "8f028e4898a4ae18b3b368abeee740f5b3d9b64b1f3e0564385bdaf282fe25bf",
+          "size_bytes": 634
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/clvcnet_e08_fiq_meta.json",
+          "full_sha256": "b0c4f0cbf049093762e085bb9d3a6001bd04d5288fc93a248cec331baffc8ade",
+          "size_bytes": 630
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/conesep_e08_fiq_meta.json",
+          "full_sha256": "73ca1bce55c5da06f576ab9ff0f9ed468c899859c368020b689298166ef0bc7a",
+          "size_bytes": 632
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/csmcir_e08_fiq_meta.json",
+          "full_sha256": "5ccca1bdee2bb229de06cfe101b918a32c7e020ad85a7f1f39649b2a00e1801a",
+          "size_bytes": 629
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/dcnet_e08_fiq_meta.json",
+          "full_sha256": "3a399d010a351910ee8c14cb2f3ce06105a2390abec6dd872456af51a39fdf2a",
+          "size_bytes": 625
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/encoder_e08_fiq_meta.json",
+          "full_sha256": "a638754fa6b87433ebcac47064c5d89ee990df6c870223ea30dbb64725619f66",
+          "size_bytes": 631
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/habit_e08_fiq_meta.json",
+          "full_sha256": "d0942344f0cfe47762e93df667497e19db6d15a466208cf533082c2f30842bc0",
+          "size_bytes": 626
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/hint_e08_fiq_meta.json",
+          "full_sha256": "dad72107a9468c96a6646655d063316ceed5f3627a9e89cf1fde447513c4013b",
+          "size_bytes": 623
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/intent_e08_fiq_meta.json",
+          "full_sha256": "114f86dd230b5f05dad1b808ceb724d7665eaa01b9bc92b11b9aaab83883c4a5",
+          "size_bytes": 629
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/limn_e08_fiq_meta.json",
+          "full_sha256": "5305f7ab806b51895e19e79697c0c46b7476e2286a3990eeda3e86ebe4398dbb",
+          "size_bytes": 621
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/mtst_ptha_e08_fiq_meta.json",
+          "full_sha256": "31fd48b250a8a551c9ec743dba9fc9449fbc18a8ac109fd97357b459fc832237",
+          "size_bytes": 638
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/qure_e08_fiq_meta.json",
+          "full_sha256": "f459bd0621c5ae4fc62fc7e9d361c030f1234f6b2f294c3c69cfccadd66033d3",
+          "size_bytes": 622
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/sprc_e08_fiq_meta.json",
+          "full_sha256": "a2d1698271598cad8612d915a01398b62ded28c07c0d04c3c1a70bc8655f9c6f",
+          "size_bytes": 622
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/tgcir_e08_fiq_meta.json",
+          "full_sha256": "04f64dc32c81aa797026f1449e6437cb596b680a04ff45f474c0f211b287b719",
+          "size_bytes": 625
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/tme_e08_fiq_meta.json",
+          "full_sha256": "8636caebc65e648e535e219c247b7ddefea60e97b5821f437d9b76ba3c3a3ca4",
+          "size_bytes": 620
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/airknow_e09_f26_meta.json",
+          "full_sha256": "0359987b446086d99a2998c11193fdb1056d6d8642a5f247716096a650a869df",
+          "size_bytes": 602
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/clip4cir_e09_f26_meta.json",
+          "full_sha256": "f16cf5fa9b637cbab4c29d105cdde0349692ef553d824f4cdd22d1a381eaee1e",
+          "size_bytes": 602
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/clvcnet_e09_f26_meta.json",
+          "full_sha256": "92944fcf50f94a12cd130c5a60388400ebcf71ceffdca6f903697711b1292161",
+          "size_bytes": 599
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/conesep_e09_f26_meta.json",
+          "full_sha256": "40b30cf76006571840be02f455cd2444819d1d3ef6fd5a307a031702090d330d",
+          "size_bytes": 602
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/csmcir_e09_f26_meta.json",
+          "full_sha256": "7cf0216ea81ef31e53ab16b34b8fe02e3b4baf85f006e6a0b1c4543765e3617f",
+          "size_bytes": 599
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/dcnet_e09_f26_meta.json",
+          "full_sha256": "53b6365c049681398f99244aed5288f8b9cbd41d31a7ce7e0b9aabcaa9f730ed",
+          "size_bytes": 595
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/encoder_e09_f26_meta.json",
+          "full_sha256": "56ea159150e424e2883f8f6b61ee3ce8909cfa771930327cd8253d7ec7a9d707",
+          "size_bytes": 599
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/habit_e09_f26_meta.json",
+          "full_sha256": "b53d0d5b465aa41a10df67aaf0dadda18f6de8b43b91db152835b1d3f1c80eb3",
+          "size_bytes": 595
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/hint_e09_f26_meta.json",
+          "full_sha256": "0207b97d0a3511de42cf23ecf98aad63351c63dec596ff6ebb0ae996ead89d7c",
+          "size_bytes": 593
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/intent_e09_f26_meta.json",
+          "full_sha256": "995dae144f52d604d810cb9ac4e95992f3ffb1edd78ec6bcbc4316820deb2ad3",
+          "size_bytes": 599
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/limn_e09_f26_meta.json",
+          "full_sha256": "b3508ddff99a72b41e7c588cc4a5931b9d2bfae7bbfce38375733ddc8646fcd0",
+          "size_bytes": 590
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/mtst_ptha_e09_f26_meta.json",
+          "full_sha256": "ba8eccfecec3ee0ec4d731a6de7246e8c7641f3fccc93e0f18cc487655ceb641",
+          "size_bytes": 608
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/qure_e09_f26_meta.json",
+          "full_sha256": "774161fcf631a0e4c640cbebfadec544d2e947cc8d2c228caa4bdbc0e5a02899",
+          "size_bytes": 593
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/sprc_e09_f26_meta.json",
+          "full_sha256": "ed27a95b7ca27d957c92002cf76bc64ed598e93bcb3b715402b9b6e23e814bf9",
+          "size_bytes": 593
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/tgcir_e09_f26_meta.json",
+          "full_sha256": "138bc69fc06202ea170e223488f62ca41baabb7115dbd2f075f5616c3d49ac32",
+          "size_bytes": 593
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/tme_e09_f26_meta.json",
+          "full_sha256": "beea15c06324eebdd6f5bc3c084159f6f0b6fedc74ac8a25160ef51f3e7b045a",
+          "size_bytes": 590
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/airknow_e08_edir_scores.jsonl",
+          "full_sha256": "be9701c9c7404ff263f226e8ca73476630eb70ba8533f389f9b6d4e6f31f8bf3",
+          "size_bytes": 310109
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/clip4cir_e08_edir_scores.jsonl",
+          "full_sha256": "39ec56ae46b2f9ed6a1fe1c22b9d154a8cbc99a4dab6e86429066798f96cdf56",
+          "size_bytes": 310140
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/clvcnet_e08_edir_scores.jsonl",
+          "full_sha256": "5cc03cd45cd24ef59b389f577c0a7e75b97a6d8a07e93346a7e970cc7cd545c5",
+          "size_bytes": 310992
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/conesep_e08_edir_scores.jsonl",
+          "full_sha256": "7d808a242c147b77de7665f5ffeac65e5e95f42210f4af063bee48d791af9c02",
+          "size_bytes": 310662
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/csmcir_e08_edir_scores.jsonl",
+          "full_sha256": "b4c6108bf6c00ebb675187482cdd42105f6cbb76836d3268fb7ff12932b9de99",
+          "size_bytes": 310476
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/dcnet_e08_edir_scores.jsonl",
+          "full_sha256": "b4fe07f7b3eca2ee9b382bec1cce7ea8651777cf9ae73f633e9a8c38cd1f4149",
+          "size_bytes": 312537
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/encoder_e08_edir_scores.jsonl",
+          "full_sha256": "fe1a3d9ffe0e571665af8e2d132c74be8b2b1fb101b1923d80a1e00eb4c3b8ba",
+          "size_bytes": 312301
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/habit_e08_edir_scores.jsonl",
+          "full_sha256": "e504413c9f85438527660401d64e1ec05f4149dade5e1c0b7dc80906d7cefb92",
+          "size_bytes": 311922
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/hint_e08_edir_scores.jsonl",
+          "full_sha256": "487dd3bf5de3fd76847b31c34302eb485f686d8196e0d3aa21de4543b236c282",
+          "size_bytes": 309422
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/intent_e08_edir_scores.jsonl",
+          "full_sha256": "e72402b74f052cf016603c2c4dc8c6a8f71c46633e673d6063a8be5724a5d708",
+          "size_bytes": 311265
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/limn_e08_edir_scores.jsonl",
+          "full_sha256": "03ce064627d482459807c7ebfd7c32aff64d5c47ce238b4dd47fbd204924f949",
+          "size_bytes": 309544
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/mtst_ptha_e08_edir_scores.jsonl",
+          "full_sha256": "9ae8fe2b1ce467010af0c71d67bf40d2c91b3ec496444228074c19f7fac3ee02",
+          "size_bytes": 311625
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/qure_e08_edir_scores.jsonl",
+          "full_sha256": "2949529d97aed24a809bf1f518b11c06e272d50c60a0702130838c74bc976307",
+          "size_bytes": 310044
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/sprc_e08_edir_scores.jsonl",
+          "full_sha256": "39737d0c53af0d92c585292747e982c3d85ea6223016850858f6f10f78025515",
+          "size_bytes": 309872
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/tgcir_e08_edir_scores.jsonl",
+          "full_sha256": "b8d5267e35050c177f461cf32b8aea330dafc1f05646df8f9eb2b33b36551abc",
+          "size_bytes": 309409
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/edir/tme_e08_edir_scores.jsonl",
+          "full_sha256": "8a0bac07459d64d58ffec467150a1a9c0935ccbb9feb06b4e0ea876d5a242529",
+          "size_bytes": 311845
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/airknow_e08_fiq_scores.jsonl",
+          "full_sha256": "3f7de696010013b7e46d537c8e44f8af14c038002e83b5c2e181d1beae49edc2",
+          "size_bytes": 97984
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/clip4cir_e08_fiq_scores.jsonl",
+          "full_sha256": "9c9157b206f609a945ad48a985c0d4924433779b55a240942fb2342a25de841b",
+          "size_bytes": 97094
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/clvcnet_e08_fiq_scores.jsonl",
+          "full_sha256": "a0a7d63f0d2464dbe9d0c668646732718db8e890d9516da6ece5862d9b35a215",
+          "size_bytes": 97930
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/conesep_e08_fiq_scores.jsonl",
+          "full_sha256": "3d08a4feadea9c247292c62766a46a569e44ea89eb52c8b5b88efbc955675c66",
+          "size_bytes": 97782
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/csmcir_e08_fiq_scores.jsonl",
+          "full_sha256": "49ab2541478588cb40d712fcf48cf436a0619243605f5380d4f46201e28ce483",
+          "size_bytes": 96277
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/dcnet_e08_fiq_scores.jsonl",
+          "full_sha256": "bd0d748327a63d7f16a280974e48a5727845ee1aca6a2445017e2617d84fc3bc",
+          "size_bytes": 96739
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/encoder_e08_fiq_scores.jsonl",
+          "full_sha256": "35447178f6c72469c25b292a583cc35f9df6f7e9005faad50218cc379a8d0737",
+          "size_bytes": 97549
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/habit_e08_fiq_scores.jsonl",
+          "full_sha256": "fc412d8cb88afeed3df8882165b34753f0e957d86159a281542e90fab0fbf685",
+          "size_bytes": 97267
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/hint_e08_fiq_scores.jsonl",
+          "full_sha256": "2d93c7d09dca8bfd08e377ce5f63e5cf8d4417e3709f849ab938d08760cd1886",
+          "size_bytes": 96988
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/intent_e08_fiq_scores.jsonl",
+          "full_sha256": "e5e07b1091a2aeee1ffdba990d9ecd643cbc329b8c1bd3c007a17521448a8e1d",
+          "size_bytes": 97505
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/limn_e08_fiq_scores.jsonl",
+          "full_sha256": "f7283b0758e8a47a220424ad5b6a02c3973cd57b3df3af17d2f71b76a3d86b65",
+          "size_bytes": 97746
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/mtst_ptha_e08_fiq_scores.jsonl",
+          "full_sha256": "1b029500cfff2d006ca0cca8c5a7b5befacafdc3d180e379df74587248ee9ac1",
+          "size_bytes": 97230
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/qure_e08_fiq_scores.jsonl",
+          "full_sha256": "6ff423ce372eb94c7d6a81d4be9e91324a0af0d8b1682383da944a29dad4da42",
+          "size_bytes": 97563
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/sprc_e08_fiq_scores.jsonl",
+          "full_sha256": "5ad37911c198e0244dbdf5e34223098313e0d8786d65ba7e8665c713966689cf",
+          "size_bytes": 97018
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/tgcir_e08_fiq_scores.jsonl",
+          "full_sha256": "cc192e2c45f8c7e91dd97f55e083d6330673dedae900b13fb920f16f5d858530",
+          "size_bytes": 97802
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/fashioniq/tme_e08_fiq_scores.jsonl",
+          "full_sha256": "c07c2813bb6b5224e1b1d5bf43804dda4d6c66826e9961f57dc5ca5d539dbd38",
+          "size_bytes": 97102
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/airknow_e09_f26_scores.jsonl",
+          "full_sha256": "236b22718869dbfbba07b5448ae13c658d5892692883c33b91dcfc44c8f6c30a",
+          "size_bytes": 113413
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/clip4cir_e09_f26_scores.jsonl",
+          "full_sha256": "ebbef418cd6930f179052de50f0f63f249897d6ae9a6c02016bfa5cbb76e5d92",
+          "size_bytes": 95470
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/clvcnet_e09_f26_scores.jsonl",
+          "full_sha256": "8cfd709e1ac3e5f793b2ce5078563daa133006348ce66fc6def0ff9b320f9568",
+          "size_bytes": 95908
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/conesep_e09_f26_scores.jsonl",
+          "full_sha256": "c962fd7bd82dcd9cec1d92081e177f89d771684127c125ff0bd80be303e283c9",
+          "size_bytes": 113246
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/csmcir_e09_f26_scores.jsonl",
+          "full_sha256": "f69ecaf0019984b242fe4c3d111dbd82e68b0ea2b1012e0da7e53a0bc2731eb0",
+          "size_bytes": 112013
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/dcnet_e09_f26_scores.jsonl",
+          "full_sha256": "5bc681a4f2d0dd3a1fde0e45cf345099de19510e6993147a5a914501e7389791",
+          "size_bytes": 94682
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/encoder_e09_f26_scores.jsonl",
+          "full_sha256": "6e21223b1b2025d80b43629b36a62d54edcbb3f6c279b88cbe711b4916ad233b",
+          "size_bytes": 96155
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/habit_e09_f26_scores.jsonl",
+          "full_sha256": "beaddc8e9ec8c2b21ef6cc93794f41cb817295b73be4265e4c34c8bcf8394c32",
+          "size_bytes": 112614
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/hint_e09_f26_scores.jsonl",
+          "full_sha256": "3247ea7934dffed8529ad11b8fbdd01bf48f9800a3189104abc473b0540d5dba",
+          "size_bytes": 112641
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/intent_e09_f26_scores.jsonl",
+          "full_sha256": "321e205de931e695d3ede4565bc40289d8d098cdaa33033b8eabc53ab8b3d0f8",
+          "size_bytes": 113007
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/limn_e09_f26_scores.jsonl",
+          "full_sha256": "9906994d4ccb78819e7277b510d5ccd7fd3a7578db475d2424a881f985c5bad5",
+          "size_bytes": 95806
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/mtst_ptha_e09_f26_scores.jsonl",
+          "full_sha256": "b5a514cbedb193ae3e3782e6a726f01fabdfcaea30f3986a25981b0003d0858d",
+          "size_bytes": 113274
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/qure_e09_f26_scores.jsonl",
+          "full_sha256": "6a9221795ad2133f5a01b644943823a16ae97e9bf96fc46815b1480feda1a750",
+          "size_bytes": 112300
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/sprc_e09_f26_scores.jsonl",
+          "full_sha256": "89b6be24096d6182ac91adaacd878840861be1d571456144432136f5eae465df",
+          "size_bytes": 112888
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/tgcir_e09_f26_scores.jsonl",
+          "full_sha256": "346eeaa9def3d2bc4aa0fc5ae3f6b1cf9a2932089988c4b9c9bd65790fe2bc26",
+          "size_bytes": 95861
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/pinpoint/tme_e09_f26_scores.jsonl",
+          "full_sha256": "4dff70b390edc4bbb448943124007e6e0cace1cb2de3876a6a363089114f4675",
+          "size_bytes": 112740
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__airknow__e08_edir_scores.jsonl",
+          "full_sha256": "be9701c9c7404ff263f226e8ca73476630eb70ba8533f389f9b6d4e6f31f8bf3",
+          "size_bytes": 310109
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__clip4cir__e08_edir_scores.jsonl",
+          "full_sha256": "39ec56ae46b2f9ed6a1fe1c22b9d154a8cbc99a4dab6e86429066798f96cdf56",
+          "size_bytes": 310140
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__clvcnet__e08_edir_scores.jsonl",
+          "full_sha256": "5cc03cd45cd24ef59b389f577c0a7e75b97a6d8a07e93346a7e970cc7cd545c5",
+          "size_bytes": 310992
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__conesep__e08_edir_scores.jsonl",
+          "full_sha256": "7d808a242c147b77de7665f5ffeac65e5e95f42210f4af063bee48d791af9c02",
+          "size_bytes": 310662
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__csmcir__e08_edir_scores.jsonl",
+          "full_sha256": "b4c6108bf6c00ebb675187482cdd42105f6cbb76836d3268fb7ff12932b9de99",
+          "size_bytes": 310476
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__dcnet__e08_edir_scores.jsonl",
+          "full_sha256": "b4fe07f7b3eca2ee9b382bec1cce7ea8651777cf9ae73f633e9a8c38cd1f4149",
+          "size_bytes": 312537
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__encoder__e08_edir_scores.jsonl",
+          "full_sha256": "fe1a3d9ffe0e571665af8e2d132c74be8b2b1fb101b1923d80a1e00eb4c3b8ba",
+          "size_bytes": 312301
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__habit__e08_edir_scores.jsonl",
+          "full_sha256": "e504413c9f85438527660401d64e1ec05f4149dade5e1c0b7dc80906d7cefb92",
+          "size_bytes": 311922
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__hint__e08_edir_scores.jsonl",
+          "full_sha256": "487dd3bf5de3fd76847b31c34302eb485f686d8196e0d3aa21de4543b236c282",
+          "size_bytes": 309422
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__intent__e08_edir_scores.jsonl",
+          "full_sha256": "e72402b74f052cf016603c2c4dc8c6a8f71c46633e673d6063a8be5724a5d708",
+          "size_bytes": 311265
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__limn__e08_edir_scores.jsonl",
+          "full_sha256": "03ce064627d482459807c7ebfd7c32aff64d5c47ce238b4dd47fbd204924f949",
+          "size_bytes": 309544
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__mtst_ptha__e08_edir_scores.jsonl",
+          "full_sha256": "9ae8fe2b1ce467010af0c71d67bf40d2c91b3ec496444228074c19f7fac3ee02",
+          "size_bytes": 311625
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__qure__e08_edir_scores.jsonl",
+          "full_sha256": "2949529d97aed24a809bf1f518b11c06e272d50c60a0702130838c74bc976307",
+          "size_bytes": 310044
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__sprc__e08_edir_scores.jsonl",
+          "full_sha256": "39737d0c53af0d92c585292747e982c3d85ea6223016850858f6f10f78025515",
+          "size_bytes": 309872
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__tgcir__e08_edir_scores.jsonl",
+          "full_sha256": "b8d5267e35050c177f461cf32b8aea330dafc1f05646df8f9eb2b33b36551abc",
+          "size_bytes": 309409
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__tme__e08_edir_scores.jsonl",
+          "full_sha256": "8a0bac07459d64d58ffec467150a1a9c0935ccbb9feb06b4e0ea876d5a242529",
+          "size_bytes": 311845
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__airknow__e08_fiq_scores.jsonl",
+          "full_sha256": "3f7de696010013b7e46d537c8e44f8af14c038002e83b5c2e181d1beae49edc2",
+          "size_bytes": 97984
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__clip4cir__e08_fiq_scores.jsonl",
+          "full_sha256": "9c9157b206f609a945ad48a985c0d4924433779b55a240942fb2342a25de841b",
+          "size_bytes": 97094
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__clvcnet__e08_fiq_scores.jsonl",
+          "full_sha256": "a0a7d63f0d2464dbe9d0c668646732718db8e890d9516da6ece5862d9b35a215",
+          "size_bytes": 97930
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__conesep__e08_fiq_scores.jsonl",
+          "full_sha256": "3d08a4feadea9c247292c62766a46a569e44ea89eb52c8b5b88efbc955675c66",
+          "size_bytes": 97782
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__csmcir__e08_fiq_scores.jsonl",
+          "full_sha256": "49ab2541478588cb40d712fcf48cf436a0619243605f5380d4f46201e28ce483",
+          "size_bytes": 96277
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__dcnet__e08_fiq_scores.jsonl",
+          "full_sha256": "bd0d748327a63d7f16a280974e48a5727845ee1aca6a2445017e2617d84fc3bc",
+          "size_bytes": 96739
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__encoder__e08_fiq_scores.jsonl",
+          "full_sha256": "35447178f6c72469c25b292a583cc35f9df6f7e9005faad50218cc379a8d0737",
+          "size_bytes": 97549
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__habit__e08_fiq_scores.jsonl",
+          "full_sha256": "fc412d8cb88afeed3df8882165b34753f0e957d86159a281542e90fab0fbf685",
+          "size_bytes": 97267
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__hint__e08_fiq_scores.jsonl",
+          "full_sha256": "2d93c7d09dca8bfd08e377ce5f63e5cf8d4417e3709f849ab938d08760cd1886",
+          "size_bytes": 96988
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__intent__e08_fiq_scores.jsonl",
+          "full_sha256": "e5e07b1091a2aeee1ffdba990d9ecd643cbc329b8c1bd3c007a17521448a8e1d",
+          "size_bytes": 97505
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__limn__e08_fiq_scores.jsonl",
+          "full_sha256": "f7283b0758e8a47a220424ad5b6a02c3973cd57b3df3af17d2f71b76a3d86b65",
+          "size_bytes": 97746
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__mtst_ptha__e08_fiq_scores.jsonl",
+          "full_sha256": "1b029500cfff2d006ca0cca8c5a7b5befacafdc3d180e379df74587248ee9ac1",
+          "size_bytes": 97230
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__qure__e08_fiq_scores.jsonl",
+          "full_sha256": "6ff423ce372eb94c7d6a81d4be9e91324a0af0d8b1682383da944a29dad4da42",
+          "size_bytes": 97563
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__sprc__e08_fiq_scores.jsonl",
+          "full_sha256": "5ad37911c198e0244dbdf5e34223098313e0d8786d65ba7e8665c713966689cf",
+          "size_bytes": 97018
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__tgcir__e08_fiq_scores.jsonl",
+          "full_sha256": "cc192e2c45f8c7e91dd97f55e083d6330673dedae900b13fb920f16f5d858530",
+          "size_bytes": 97802
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__tme__e08_fiq_scores.jsonl",
+          "full_sha256": "c07c2813bb6b5224e1b1d5bf43804dda4d6c66826e9961f57dc5ca5d539dbd38",
+          "size_bytes": 97102
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__airknow__e09_f26_scores.jsonl",
+          "full_sha256": "236b22718869dbfbba07b5448ae13c658d5892692883c33b91dcfc44c8f6c30a",
+          "size_bytes": 113413
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__clip4cir__e09_f26_scores.jsonl",
+          "full_sha256": "ebbef418cd6930f179052de50f0f63f249897d6ae9a6c02016bfa5cbb76e5d92",
+          "size_bytes": 95470
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__clvcnet__e09_f26_scores.jsonl",
+          "full_sha256": "8cfd709e1ac3e5f793b2ce5078563daa133006348ce66fc6def0ff9b320f9568",
+          "size_bytes": 95908
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__conesep__e09_f26_scores.jsonl",
+          "full_sha256": "c962fd7bd82dcd9cec1d92081e177f89d771684127c125ff0bd80be303e283c9",
+          "size_bytes": 113246
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__csmcir__e09_f26_scores.jsonl",
+          "full_sha256": "f69ecaf0019984b242fe4c3d111dbd82e68b0ea2b1012e0da7e53a0bc2731eb0",
+          "size_bytes": 112013
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__dcnet__e09_f26_scores.jsonl",
+          "full_sha256": "5bc681a4f2d0dd3a1fde0e45cf345099de19510e6993147a5a914501e7389791",
+          "size_bytes": 94682
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__encoder__e09_f26_scores.jsonl",
+          "full_sha256": "6e21223b1b2025d80b43629b36a62d54edcbb3f6c279b88cbe711b4916ad233b",
+          "size_bytes": 96155
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__habit__e09_f26_scores.jsonl",
+          "full_sha256": "beaddc8e9ec8c2b21ef6cc93794f41cb817295b73be4265e4c34c8bcf8394c32",
+          "size_bytes": 112614
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__hint__e09_f26_scores.jsonl",
+          "full_sha256": "3247ea7934dffed8529ad11b8fbdd01bf48f9800a3189104abc473b0540d5dba",
+          "size_bytes": 112641
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__intent__e09_f26_scores.jsonl",
+          "full_sha256": "321e205de931e695d3ede4565bc40289d8d098cdaa33033b8eabc53ab8b3d0f8",
+          "size_bytes": 113007
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__limn__e09_f26_scores.jsonl",
+          "full_sha256": "9906994d4ccb78819e7277b510d5ccd7fd3a7578db475d2424a881f985c5bad5",
+          "size_bytes": 95806
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__mtst_ptha__e09_f26_scores.jsonl",
+          "full_sha256": "b5a514cbedb193ae3e3782e6a726f01fabdfcaea30f3986a25981b0003d0858d",
+          "size_bytes": 113274
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__qure__e09_f26_scores.jsonl",
+          "full_sha256": "6a9221795ad2133f5a01b644943823a16ae97e9bf96fc46815b1480feda1a750",
+          "size_bytes": 112300
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__sprc__e09_f26_scores.jsonl",
+          "full_sha256": "89b6be24096d6182ac91adaacd878840861be1d571456144432136f5eae465df",
+          "size_bytes": 112888
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__tgcir__e09_f26_scores.jsonl",
+          "full_sha256": "346eeaa9def3d2bc4aa0fc5ae3f6b1cf9a2932089988c4b9c9bd65790fe2bc26",
+          "size_bytes": 95861
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__tme__e09_f26_scores.jsonl",
+          "full_sha256": "4dff70b390edc4bbb448943124007e6e0cace1cb2de3876a6a363089114f4675",
+          "size_bytes": 112740
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/stamps/locked_candidate_banks.json",
+          "full_sha256": "45cbcec674e92816c9deadd5535c264edc89f5a76c7b4751fc57c78f16d75ce8",
+          "size_bytes": 38775
+        }
+      ]
+    },
+    {
+      "timestamp_utc": "2026-12-01T23:11:20Z",
+      "stage": "v07_gme_pinpoint_full",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage v07_gme_pinpoint_full",
+      "filters": {
+        "models": [
+          "gme"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "41394d8f96431fac84a7f9814826fbec254196d8",
+      "exit_code": 0,
+      "duration_sec": 7188.7,
+      "status": "completed",
+      "outputs_count": 10,
+      "output_files": [
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v07_gme_pinpoint_full/v07_gme_pinpoint_full_summary.json",
+          "full_sha256": "d097996c26d241264e27544f7b1ec576e0e26469ccf85b6a9c311b24d2611eea",
+          "size_bytes": 87948
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v07_gme_pinpoint_full/pinpoint_corpus_full_per_query.jsonl",
+          "full_sha256": "32201d7f13200e82e1ca760fd32a318224c677826502f254dd0ac37138b85011",
+          "size_bytes": 6418215
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v07_gme_pinpoint_full/pinpoint_corpus_test_parity.json",
+          "full_sha256": "ef40b028d1ad311f1e5d393939a3d9418f7d3c781d8b23741c8bd4a836d2123f",
+          "size_bytes": 5109
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v07_gme_pinpoint_full/v07_gme_pinpoint_full_e05_per_query.jsonl",
+          "full_sha256": "48efa31c74b43c0ad6dc36d73e752c4a9b513f80d1b8451bf22d973b5764e56b",
+          "size_bytes": 899074
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v07_gme_pinpoint_full/v07_gme_pinpoint_full_shortlist_k50.json",
+          "full_sha256": "dbac04afb2d7268eb620ce35f0a6164cbd6b01210dad8a36948a83c8b4e8e328",
+          "size_bytes": 37946
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v07_gme_pinpoint_full/v07_gme_pinpoint_full_shortlist_k50_per_query.jsonl",
+          "full_sha256": "6cc8f72583ec64fbf3d8c34e1a2ba2ec7664f41d9d461f22dbcdc2c18603fc4f",
+          "size_bytes": 2295340
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v07_gme_pinpoint_full/v07_gme_pinpoint_full_e13_per_query.jsonl",
+          "full_sha256": "0da7573a06e131f994206285278753ab969fa8db8c8834f46ac8b5457079ad73",
+          "size_bytes": 1269051
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v07_gme_pinpoint_full/v07_gme_pinpoint_f26_bank_scores.jsonl",
+          "full_sha256": "26ed034c901e3ca9ab4b5b157aeb1bc6901768cf37ef0bf9d3e9333a9d9873e1",
+          "size_bytes": 115360
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__v07_gme_2b__e09_f26_scores.jsonl",
+          "full_sha256": "26ed034c901e3ca9ab4b5b157aeb1bc6901768cf37ef0bf9d3e9333a9d9873e1",
+          "size_bytes": 115360
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/stamps/v07_gme_pinpoint_full.json",
+          "full_sha256": "0487ce26cfa5320bbb6d7492b9a3b7001fcc9f2a7012de6ca511dc8b9989482b",
+          "size_bytes": 3012
+        }
+      ]
+    },
+    {
+      "timestamp_utc": "2026-12-01T23:32:42Z",
+      "stage": "e04_fdr_recompute",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage e04_fdr_recompute,recompute_core_v3",
+      "filters": {
+        "models": [
+          "clip4cir",
+          "encoder",
+          "tgcir",
+          "limn",
+          "clvcnet",
+          "dcnet",
+          "qure",
+          "sprc",
+          "mtst_ptha",
+          "csmcir",
+          "hint",
+          "habit",
+          "intent",
+          "conesep",
+          "airknow",
+          "tme"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "41394d8f96431fac84a7f9814826fbec254196d8",
+      "exit_code": 0,
+      "duration_sec": 1272.015,
+      "status": "completed",
+      "outputs_count": 3,
+      "output_files": [
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/e04_fdr/e04_fdr_v3.json",
+          "full_sha256": "bf80ab9a17e58d90da57064e0c8c8a1e247527808baf5ffa975b1867e889bc62",
+          "size_bytes": 438364
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/e04_fdr_recompute_v3.json",
+          "full_sha256": "bf80ab9a17e58d90da57064e0c8c8a1e247527808baf5ffa975b1867e889bc62",
+          "size_bytes": 438364
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/stamps/e04_fdr_recompute.json",
+          "full_sha256": "3792aac0275650fd56e31eeecfa956dc2b5dfd275fe07ed73aa68b99f2c88000",
+          "size_bytes": 1176
+        }
+      ]
+    },
+    {
+      "timestamp_utc": "2026-12-01T23:32:52Z",
+      "stage": "recompute_core_v3",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage e04_fdr_recompute,recompute_core_v3",
+      "filters": {
+        "models": [
+          "clip4cir",
+          "encoder",
+          "tgcir",
+          "limn",
+          "clvcnet",
+          "dcnet",
+          "qure",
+          "sprc",
+          "mtst_ptha",
+          "csmcir",
+          "hint",
+          "habit",
+          "intent",
+          "conesep",
+          "airknow",
+          "tme"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "41394d8f96431fac84a7f9814826fbec254196d8",
+      "exit_code": 0,
+      "duration_sec": 9.535,
+      "status": "completed",
+      "outputs_count": 0,
+      "output_files": [],
+      "superseded_outputs_count": 7,
+      "superseded_output_files_at_run": [
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute/recompute_core_v3_summary.json",
+          "historical_sha256": "83c6f99ee80de4cd545b0949e619bcefa7a6a6416f912a38383195b9be3fc061",
+          "size_bytes": 2093,
+          "superseded_by_log_index": 12
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute/e05_independent_recompute.json",
+          "historical_sha256": "302f51d22b3e92818853025235ef9734c233550652db4662e4eb77b862bd72ca",
+          "size_bytes": 465857,
+          "superseded_by_log_index": 12
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute/e08_v04_f26_e15_v05_reanalysis.json",
+          "historical_sha256": "0a9050a4e0366c948db2a7fcf43c5e5e6f734003bf596942649eb4d59f82bca0",
+          "size_bytes": 300261,
+          "superseded_by_log_index": 12
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute/e13_reanalysis.json",
+          "historical_sha256": "e94a6bf4c9e81717c6eb242675d5ab863b4b6c836dc25f0b66d90fc3f0ae62f0",
+          "size_bytes": 24432,
+          "superseded_by_log_index": 12
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute/e16_readonly_audit.json",
+          "historical_sha256": "b260a420eae0831023b98bc816c35aaa277bdc52ea8ae8a417e2a75a080713d2",
+          "size_bytes": 49827,
+          "superseded_by_log_index": 12
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute/v06_e17_reanalysis.json",
+          "historical_sha256": "360180079be012f56d07a1decf2eb36d600ca4309ee8d6f9a970f054c0ab7c83",
+          "size_bytes": 272380,
+          "superseded_by_log_index": 12
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/stamps/recompute_core_v3.json",
+          "historical_sha256": "f766d7c9081bb6705481efb1fd49c088d9e474f79bc22742c7630ed16c148738",
+          "size_bytes": 2188,
+          "superseded_by_log_index": 12
+        }
+      ]
+    },
+    {
+      "timestamp_utc": "2026-12-01T23:33:17Z",
+      "stage": "verify",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage verify",
+      "filters": {
+        "models": [
+          "clip4cir",
+          "encoder",
+          "tgcir",
+          "limn",
+          "clvcnet",
+          "dcnet",
+          "qure",
+          "sprc",
+          "mtst_ptha",
+          "csmcir",
+          "hint",
+          "habit",
+          "intent",
+          "conesep",
+          "airknow",
+          "tme"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "41394d8f96431fac84a7f9814826fbec254196d8",
+      "exit_code": 0,
+      "duration_sec": 7.198,
+      "status": "completed",
+      "outputs_count": 2,
+      "output_files": [
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/verify_v3_report.json",
+          "full_sha256": "e2ec42d418e826b652a7a5242e7ecce7edbb13f87ef19f2e493fa364d23f71c1",
+          "size_bytes": 1839
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/stamps/verify.json",
+          "full_sha256": "52195e703e233ccc7906e0a3705118d2fa3652664984819087c1f843285523c8",
+          "size_bytes": 860
+        }
+      ]
+    },
+    {
+      "timestamp_utc": "2026-12-01T23:33:28Z",
+      "stage": "recompute_only",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage recompute_only",
+      "filters": {
+        "models": [
+          "clip4cir",
+          "encoder",
+          "tgcir",
+          "limn",
+          "clvcnet",
+          "dcnet",
+          "qure",
+          "sprc",
+          "mtst_ptha",
+          "csmcir",
+          "hint",
+          "habit",
+          "intent",
+          "conesep",
+          "airknow",
+          "tme"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "41394d8f96431fac84a7f9814826fbec254196d8",
+      "exit_code": 0,
+      "duration_sec": 0.151,
+      "status": "completed",
+      "outputs_count": 2,
+      "output_files": [
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute_only_v3.json",
+          "full_sha256": "ca3cbfdcbbbc3fdd51a8f26cf2c2e6a2baa67ce080b81064ec280319cadd28be",
+          "size_bytes": 12357
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/stamps/recompute_only.json",
+          "full_sha256": "d1edbea68832cf9af53db88fc95c9d98385d9f8f7f27b6ff955b26844f4e774c",
+          "size_bytes": 13942
+        }
+      ]
+    },
+    {
+      "timestamp_utc": "2026-12-02T00:16:13Z",
+      "stage": "verify",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage verify",
+      "filters": {
+        "models": [
+          "clip4cir",
+          "encoder",
+          "tgcir",
+          "limn",
+          "clvcnet",
+          "dcnet",
+          "qure",
+          "sprc",
+          "mtst_ptha",
+          "csmcir",
+          "hint",
+          "habit",
+          "intent",
+          "conesep",
+          "airknow",
+          "tme"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "41394d8f96431fac84a7f9814826fbec254196d8",
+      "exit_code": 0,
+      "duration_sec": 6.908,
+      "status": "completed",
+      "outputs_count": 1,
+      "output_files": [
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/verification/verify_v3_report_20261202T001613Z.json",
+          "full_sha256": "f22f3d91bd268aa5b0419005c4253cc8f0b107149265a8c38357dac9a0470c8c",
+          "size_bytes": 2020
+        }
+      ]
+    },
+    {
+      "timestamp_utc": "2026-12-02T00:16:25Z",
+      "stage": "verify",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage verify",
+      "filters": {
+        "models": [
+          "clip4cir",
+          "encoder",
+          "tgcir",
+          "limn",
+          "clvcnet",
+          "dcnet",
+          "qure",
+          "sprc",
+          "mtst_ptha",
+          "csmcir",
+          "hint",
+          "habit",
+          "intent",
+          "conesep",
+          "airknow",
+          "tme"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "41394d8f96431fac84a7f9814826fbec254196d8",
+      "exit_code": 0,
+      "duration_sec": 6.887,
+      "status": "completed",
+      "outputs_count": 1,
+      "output_files": [
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/verification/verify_v3_report_20261202T001625Z.json",
+          "full_sha256": "08a76fca05e3542719b0cc188d88d4f5ff8644ffa83a0fdfd4fad01d9b2b8bc0",
+          "size_bytes": 2020
+        }
+      ]
+    },
+    {
+      "timestamp_utc": "2026-12-02T00:42:12Z",
+      "stage": "recompute_core_v3",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage recompute_core_v3 --force",
+      "filters": {
+        "models": [
+          "clip4cir",
+          "encoder",
+          "tgcir",
+          "limn",
+          "clvcnet",
+          "dcnet",
+          "qure",
+          "sprc",
+          "mtst_ptha",
+          "csmcir",
+          "hint",
+          "habit",
+          "intent",
+          "conesep",
+          "airknow",
+          "tme"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "41394d8f96431fac84a7f9814826fbec254196d8",
+      "exit_code": 0,
+      "duration_sec": 9.457,
+      "status": "completed",
+      "outputs_count": 7,
+      "output_files": [
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute/recompute_core_v3_summary.json",
+          "full_sha256": "f61f55cf7b16ade46f66c50514f8559414103f7193ae93ffe7088c465423965f",
+          "size_bytes": 2093
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute/e05_independent_recompute.json",
+          "full_sha256": "302f51d22b3e92818853025235ef9734c233550652db4662e4eb77b862bd72ca",
+          "size_bytes": 465857
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute/e08_v04_f26_e15_v05_reanalysis.json",
+          "full_sha256": "c2e7a9a34ab2b536cb1657b4c3c4f1be3339f2dac3763c0395a066b2e3ea4334",
+          "size_bytes": 302982
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute/e13_reanalysis.json",
+          "full_sha256": "e94a6bf4c9e81717c6eb242675d5ab863b4b6c836dc25f0b66d90fc3f0ae62f0",
+          "size_bytes": 24432
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute/e16_readonly_audit.json",
+          "full_sha256": "6773d6a18b5060418856c77fa36529583132e034c3458b5f7ff7741efafa8e09",
+          "size_bytes": 49878
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute/v06_e17_reanalysis.json",
+          "full_sha256": "360180079be012f56d07a1decf2eb36d600ca4309ee8d6f9a970f054c0ab7c83",
+          "size_bytes": 272380
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/stamps/recompute_core_v3.json",
+          "full_sha256": "6044fc80c29ac134e1cc7df97fd0dd13613212df12506784794f74c19a93077c",
+          "size_bytes": 2188
+        }
+      ]
+    },
+    {
+      "timestamp_utc": "2026-12-02T00:42:23Z",
+      "stage": "build_report",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage build_report",
+      "filters": {
+        "models": [
+          "clip4cir",
+          "encoder",
+          "tgcir",
+          "limn",
+          "clvcnet",
+          "dcnet",
+          "qure",
+          "sprc",
+          "mtst_ptha",
+          "csmcir",
+          "hint",
+          "habit",
+          "intent",
+          "conesep",
+          "airknow",
+          "tme"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "41394d8f96431fac84a7f9814826fbec254196d8",
+      "exit_code": 0,
+      "duration_sec": 0.717,
+      "status": "completed",
+      "outputs_count": 0,
+      "output_files": []
+    },
+    {
+      "timestamp_utc": "2026-12-02T00:42:36Z",
+      "stage": "verify",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage verify",
+      "filters": {
+        "models": [
+          "clip4cir",
+          "encoder",
+          "tgcir",
+          "limn",
+          "clvcnet",
+          "dcnet",
+          "qure",
+          "sprc",
+          "mtst_ptha",
+          "csmcir",
+          "hint",
+          "habit",
+          "intent",
+          "conesep",
+          "airknow",
+          "tme"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "41394d8f96431fac84a7f9814826fbec254196d8",
+      "exit_code": 0,
+      "duration_sec": 6.916,
+      "status": "completed",
+      "outputs_count": 1,
+      "output_files": [
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/verification/verify_v3_report_20261202T004236Z.json",
+          "full_sha256": "7f646f40f547d26727754784843278b9017ddbee78d4a4cb9559e9f323b9a2a1",
+          "size_bytes": 2075
+        }
+      ]
+    },
+    {
+      "timestamp_utc": "2026-12-02T00:42:53Z",
+      "stage": "verify",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage verify",
+      "filters": {
+        "models": [
+          "clip4cir",
+          "encoder",
+          "tgcir",
+          "limn",
+          "clvcnet",
+          "dcnet",
+          "qure",
+          "sprc",
+          "mtst_ptha",
+          "csmcir",
+          "hint",
+          "habit",
+          "intent",
+          "conesep",
+          "airknow",
+          "tme"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "41394d8f96431fac84a7f9814826fbec254196d8",
+      "exit_code": 0,
+      "duration_sec": 6.913,
+      "status": "completed",
+      "outputs_count": 1,
+      "output_files": [
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/verification/verify_v3_report_20261202T004253Z.json",
+          "full_sha256": "6b50d5b76580e1280abcd6a6a8d1b68aab0b51c6379e9271a56425325e33b29b",
+          "size_bytes": 2076
+        }
+      ]
+    },
+    {
+      "timestamp_utc": "2026-12-02T00:45:52Z",
+      "stage": "run_tests",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage run_tests --force",
+      "filters": {
+        "models": [
+          "clip4cir",
+          "encoder",
+          "tgcir",
+          "limn",
+          "clvcnet",
+          "dcnet",
+          "qure",
+          "sprc",
+          "mtst_ptha",
+          "csmcir",
+          "hint",
+          "habit",
+          "intent",
+          "conesep",
+          "airknow",
+          "tme"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "41394d8f96431fac84a7f9814826fbec254196d8",
+      "exit_code": 0,
+      "duration_sec": 5.868,
+      "status": "completed",
+      "outputs_count": 2,
+      "output_files": [
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/manifest/test_v3_results.json",
+          "full_sha256": "d7f0d1d0c06bf87762f91249903f51c5ea420ce6fbc6b4ef8e26f8162cab0615",
+          "size_bytes": 17754
+        },
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/stamps/run_tests.json",
+          "full_sha256": "7619f4ea22a72ad2c0d67fa9a3c1c075fc843b6e06705c5d47b4533ba22b8d5a",
+          "size_bytes": 684
+        }
+      ]
+    }
+  ],
+  "v3_artifact_digests": [
+    {
+      "path": "workbench/artifacts/probe_runs/20261201_repair_v3/manifest/test_v3_results.json",
+      "full_sha256": "d7f0d1d0c06bf87762f91249903f51c5ea420ce6fbc6b4ef8e26f8162cab0615",
+      "file_size_bytes": 17754,
+      "size_bytes": 17754
+    },
+    {
+      "path": "workbench/artifacts/probe_runs/20261201_repair_v3/verification/import_recompute_selftest_v3.json",
+      "full_sha256": "8bd100209daf0ad1c7b7707b37105e14ac1f2e6b107749a61922a9ac360674f8",
+      "file_size_bytes": 353,
+      "size_bytes": 353
+    },
+    {
+      "path": "workbench/artifacts/probe_runs/20261201_repair_v3/blind_labeling_pack_v3/manifest_blind.json",
+      "full_sha256": "b37282a70e323d43e69432fdfc5f75ad96efcfd430c6f1326aa5ea8397570460",
+      "file_size_bytes": 436,
+      "size_bytes": 436
+    },
+    {
+      "path": "workbench/artifacts/probe_runs/20261201_repair_v3/private_unblind_keys_v3/unblind_key_v3.json",
+      "full_sha256": "ff62cb29b136f3d3b7b9f51bd8bf5be8b0b4eae2b343134ff89ad197d7f515e9",
+      "file_size_bytes": 1330513,
+      "size_bytes": 1330513
+    },
+    {
+      "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v03_mechanism/edir_v03_holdout_manifest.json",
+      "full_sha256": "3df9ec501d78f06e9976cb220464fd10319e5b00aaaf1ad92bad28a4adbdd5ff",
+      "file_size_bytes": 126502,
+      "size_bytes": 126502
+    },
+    {
+      "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v03_mechanism/v03_mechanism_and_holdout_summary.json",
+      "full_sha256": "dda4b0bc65b4186c17a93cfb891f4f34848bcb69f2b4e4d0fbb7f41cd9390c6d",
+      "file_size_bytes": 719073,
+      "size_bytes": 719073
+    },
+    {
+      "path": "workbench/artifacts/probe_runs/20261201_repair_v3/e05_shortlist_k50/e05_minimal_shortlist_k50_summary.json",
+      "full_sha256": "ceb5c7e55bdfca68e94a4123390d37e3690c84b18c19da5372d7315bc66b5597",
+      "file_size_bytes": 88349,
+      "size_bytes": 88349
+    },
+    {
+      "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/locked_candidate_banks_summary.json",
+      "full_sha256": "a04acc581c92f6894088538f023f5903b3c959c7f7d89baa85be23d37b51f425",
+      "file_size_bytes": 35115,
+      "size_bytes": 35115
+    },
+    {
+      "path": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/e08_fiq_4state_stratified_split.json",
+      "full_sha256": "cbce6cf7bb66e7229f51b19a878a8a1391a9a2ed8a7426b2607aba525bb4ddbb",
+      "file_size_bytes": 8523,
+      "size_bytes": 8523
+    },
+    {
+      "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v07_gme_pinpoint_full/v07_gme_pinpoint_full_summary.json",
+      "full_sha256": "d097996c26d241264e27544f7b1ec576e0e26469ccf85b6a9c311b24d2611eea",
+      "file_size_bytes": 87948,
+      "size_bytes": 87948
+    },
+    {
+      "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v07_gme_pinpoint_full/pinpoint_corpus_test_parity.json",
+      "full_sha256": "ef40b028d1ad311f1e5d393939a3d9418f7d3c781d8b23741c8bd4a836d2123f",
+      "file_size_bytes": 5109,
+      "size_bytes": 5109
+    },
+    {
+      "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v07_gme_pinpoint_full/v07_gme_pinpoint_full_shortlist_k50.json",
+      "full_sha256": "dbac04afb2d7268eb620ce35f0a6164cbd6b01210dad8a36948a83c8b4e8e328",
+      "file_size_bytes": 37946,
+      "size_bytes": 37946
+    },
+    {
+      "path": "workbench/artifacts/probe_runs/20261201_repair_v3/v07_gme_pinpoint_full/embedding_cache_manifest.json",
+      "full_sha256": "3c6eadea441127505cfda437a54e35f6dc82749b6fdee213aa29a2cf530bcc11",
+      "file_size_bytes": 2223,
+      "size_bytes": 2223
+    },
+    {
+      "path": "workbench/artifacts/probe_runs/20261201_repair_v3/e04_fdr/e04_fdr_v3.json",
+      "full_sha256": "bf80ab9a17e58d90da57064e0c8c8a1e247527808baf5ffa975b1867e889bc62",
+      "file_size_bytes": 438364,
+      "size_bytes": 438364
+    },
+    {
+      "path": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute/recompute_core_v3_summary.json",
+      "full_sha256": "f61f55cf7b16ade46f66c50514f8559414103f7193ae93ffe7088c465423965f",
+      "file_size_bytes": 2093,
+      "size_bytes": 2093
+    },
+    {
+      "path": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute/e05_independent_recompute.json",
+      "full_sha256": "302f51d22b3e92818853025235ef9734c233550652db4662e4eb77b862bd72ca",
+      "file_size_bytes": 465857,
+      "size_bytes": 465857
+    },
+    {
+      "path": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute/e13_reanalysis.json",
+      "full_sha256": "e94a6bf4c9e81717c6eb242675d5ab863b4b6c836dc25f0b66d90fc3f0ae62f0",
+      "file_size_bytes": 24432,
+      "size_bytes": 24432
+    },
+    {
+      "path": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute/e16_readonly_audit.json",
+      "full_sha256": "6773d6a18b5060418856c77fa36529583132e034c3458b5f7ff7741efafa8e09",
+      "file_size_bytes": 49878,
+      "size_bytes": 49878
+    },
+    {
+      "path": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute/v06_e17_reanalysis.json",
+      "full_sha256": "360180079be012f56d07a1decf2eb36d600ca4309ee8d6f9a970f054c0ab7c83",
+      "file_size_bytes": 272380,
+      "size_bytes": 272380
+    },
+    {
+      "path": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute/e08_v04_f26_e15_v05_reanalysis.json",
+      "full_sha256": "c2e7a9a34ab2b536cb1657b4c3c4f1be3339f2dac3763c0395a066b2e3ea4334",
+      "file_size_bytes": 302982,
+      "size_bytes": 302982
+    },
+    {
+      "path": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute_only_v3.json",
+      "full_sha256": "ca3cbfdcbbbc3fdd51a8f26cf2c2e6a2baa67ce080b81064ec280319cadd28be",
+      "file_size_bytes": 12357,
+      "size_bytes": 12357
+    }
+  ],
+  "exclusion_ledger": [
+    {
+      "scope": "registry_models",
+      "id": "pair",
+      "reason": "Kh\u00f4ng c\u00f3 checkpoint EDIR/PinPoint/FIQ h\u1ee3p l\u1ec7 trong workbench (k\u1ebf th\u1eeba v2)."
+    },
+    {
+      "scope": "registry_models",
+      "id": "combiner_rn50x4_noft",
+      "reason": "Ablation frozen-CLIP ch\u1ec9 c\u00f3 tr\u00ean FIQ, lo\u1ea1i kh\u1ecfi panel 16 models."
+    },
+    {
+      "scope": "fiq_e13_and_e06_f03",
+      "id": "limn, clvcnet",
+      "reason": "Per-category 3 checkpoints (kh\u00f4ng c\u00f3 unified space), unsupported cho cross-category E13 & dual-trap F03."
+    },
+    {
+      "scope": "v03_hooks_and_tok32",
+      "id": "clip4cir",
+      "reason": "Ki\u1ebfn tr\u00fac single-vector kh\u00f4ng c\u00f3 Q-Former (`unsupported`)."
+    },
+    {
+      "scope": "e09_f26_pinpoint",
+      "id": "8/88 Context Fit -> Home Decor (query_00626..659)",
+      "reason": "C\u00e2u l\u1ec7nh y\u00eau c\u1ea7u r\u00f5 \u0111\u1ed5i sang Home Decor/g\u1ed1i/\u0111\u00e8n; g\u1eafn c\u1edd lo\u1ea1i kh\u1ecfi claim l\u1ed7i b\u1ea3o to\u00e0n th\u1eddi trang."
+    },
+    {
+      "scope": "e09_f26_pinpoint",
+      "id": "68/88 neg[0] l1_interest mismatches/unlabeled",
+      "reason": "55 unlabeled + 13 kh\u00e1c category; gi\u1eef \u1edf proxy awaiting_human."
+    },
+    {
+      "scope": "e13_clip_gal_top1",
+      "id": "424/1337 zero-positive pools",
+      "reason": "Gi\u1eef \u0111\u1ea7y \u0111\u1ee7 trong m\u1eabu s\u1ed1 unconditional AP=0; b\u00e1o song song conditional tr\u00ean 913/1337 query gi\u1eef >=1 pos."
+    },
+    {
+      "scope": "e05_shortlist_k50",
+      "id": "11/3/8 EDIR misses & 189 GME PP misses",
+      "reason": "KH\u00d4NG ch\u00e8n positive v\u00e0o shortlist v\u00e0 KH\u00d4NG lo\u1ea1i shortlist miss kh\u1ecfi m\u1eabu s\u1ed1."
+    },
+    {
+      "scope": "deferred_out_of_scope",
+      "id": "8 deferred execution branches",
+      "reason": "Xem b\u1ea3ng deferred trong V2_TO_V3_DELTA.md (`E16_NEW_JOBS`, `STANDALONE_RETRIEVE_RERANK`, v.v.)."
+    },
+    {
+      "scope": "semantic_labels",
+      "id": "822 blind pack items & V05 clean retrain",
+      "reason": "Gi\u1eef `awaiting_human` t\u1edbi khi nh\u1eadp nh\u00e3n 2 ng\u01b0\u1eddi ch\u1ea5m + tr\u1ecdng t\u00e0i."
+    }
+  ],
+  "deferred_out_of_scope": [
+    {
+      "deferred_id": "E16_NEW_JOBS",
+      "item": "B\u1ea5t k\u1ef3 l\u01b0\u1ee3t train/grad/eval m\u1edbi n\u00e0o cho E16 (`PCGrad`, `balanced`, `single-domain`, th\u00eam batch/seed, hay `corpus_full`)",
+      "reason": "Lo\u1ea1i kh\u1ecfi ph\u1ea1m vi th\u1ef1c thi \u0111\u1ee3t v3 theo `Ph\u1ea1m vi \u0111\u00e3 ch\u1ed1t` (M\u1ee5c 10.2 & `REPAIR_PLAN_V3`).",
+      "impact": "Ch\u1ec9 audit/re-interpret read-only 21 JSON v2 c\u0169; gi\u1eef `F18` \u0111\u00fang ph\u1ea1m vi `corpus_test (8,609)` v\u00e0 KH\u00d4NG k\u1ebft lu\u1eadn xung \u0111\u1ed9t domain b\u1ecb b\u00e1c b\u1ecf."
+    },
+    {
+      "deferred_id": "STANDALONE_RETRIEVE_RERANK",
+      "item": "X\u00e2y/ch\u1ea1y pipeline `retrieve\u2192rerank` \u0111\u1ed9c l\u1eadp, K-sweep, \u0111o latency hay kh\u00f4i ph\u1ee5c/retrain checkpoint V06 \u0111\u1ec3 c\u1ee9u m\u1ed1c `48.4%`",
+      "reason": "C\u1ea5m tr\u1ef1c ti\u1ebfp trong `Ph\u1ea1m vi \u0111\u00e3 ch\u1ed1t` (`A12_484` & M\u1ee5c 11.1).",
+      "impact": "R\u00fat b\u1ecf h\u1eb3n d\u1ef1 b\u00e1o `48.4% / +10 pp` sai c\u01a1 s\u1edf to\u00e1n h\u1ecdc; thay b\u1eb1ng ph\u00e9p \u0111o tr\u1ef1c ti\u1ebfp `K=50` trong E05 (`EDIR` 3 model & `PinPoint` GME)."
+    },
+    {
+      "deferred_id": "V06_HISTORICAL_MATRIX_COMPLETION",
+      "item": "Ch\u1ea1y b\u1ed5 sung ph\u1ea7n thi\u1ebfu c\u1ee7a ma tr\u1eadn `63 EDIR + 36 PP + 18 E16`, th\u00eam model ngo\u00e0i `clip4cir/conesep/sprc`, th\u00eam li\u1ec1u hay m\u1edf r\u1ed9ng ngo\u00e0i caliper",
+      "reason": "Kh\u00f4ng ho\u00e0n t\u1ea5t ma tr\u1eadn l\u1ecbch s\u1eed ch\u1ec9 \u0111\u1ec3 l\u1ea5p \u00f4 (M\u1ee5c 9.2).",
+      "impact": "C\u00e1c \u00f4 ngo\u00e0i ph\u1ea1m vi gi\u1eef `deferred_out_of_scope`; t\u00e1i ph\u00e2n t\u00edch all-sibling caliper (`1,066/3,500`) v\u00e0 ng\u01b0\u1ee1ng `2 pp` tr\u00ean s\u1ed1 \u0111o s\u1eb5n c\u00f3."
+    },
+    {
+      "deferred_id": "E13_ROUTER_TRAINING",
+      "item": "Hu\u1ea5n luy\u1ec7n router ph\u00e2n lo\u1ea1i category m\u1edbi cho E13",
+      "reason": "Ngo\u00e0i ph\u1ea1m vi \u0111\u1ee3t v3.",
+      "impact": "T\u00e1i t\u00e1ch 3 contrast E13 tr\u00ean 30 file c\u0169 + GME `corpus_full`; r\u00fat kh\u1eb3ng \u0111\u1ecbnh b\u00e1c b\u1ecf routing sai."
+    },
+    {
+      "deferred_id": "E14_NEW_SWEEPS",
+      "item": "M\u1edf r\u1ed9ng sweep CSLS / centering / ZCA m\u1edbi",
+      "reason": "Ngo\u00e0i ph\u1ea1m vi \u0111\u1ee3t v3; v2 \u0111\u00e3 ch\u1ea1y d\u01b0\u1edbi `strict_nontransductive` (tr\u1eeb FIQ val).",
+      "impact": "Reuse \u0111\u1ea7y \u0111\u1ee7 k\u1ebft qu\u1ea3 E14 v2 trong `coverage_matrix_v3`."
+    },
+    {
+      "deferred_id": "E10_E11_SWEEPS",
+      "item": "M\u1edf sweep crop, \u0111\u1ed9 ph\u00e2n gi\u1ea3i 336px ho\u1eb7c token b\u1ed5 sung ngo\u00e0i V03 hook",
+      "reason": "Ngo\u00e0i ph\u1ea1m vi \u0111\u1ee3t v3; gi\u1eef m\u1ee5c ti\u00eau can thi\u1ec7p Q-Former n\u1ed9i b\u1ed9 \u1edf V03.",
+      "impact": "Reuse E10/E11 v2, b\u1ed5 sung V03 Q-Former layer-5 hook + `edir_v03_holdout (n=120)`."
+    },
+    {
+      "deferred_id": "V04_LEARNED_HEAD_RACE",
+      "item": "Train th\u00eam c\u00e1c learned combiner head c\u1ea1nh tranh cho V04",
+      "reason": "Ngo\u00e0i ph\u1ea1m vi \u0111\u1ee3t v3.",
+      "impact": "V04 ch\u1ec9 \u0111\u00e1nh gi\u00e1 c\u1ed1 \u0111\u1ecbnh `mean`, `min`, `soft-min` (raw & z-cal) tr\u00ean locked candidate banks."
+    },
+    {
+      "deferred_id": "V07_MODEL_PROMPT_ZOO",
+      "item": "Ch\u1ea1y th\u00eam generalist MLLM kh\u00e1c (`GME-7B`, `VLM2Vec`, `MM-Embed`) ho\u1eb7c prompt zoo",
+      "reason": "Ngo\u00e0i ph\u1ea1m vi \u0111\u1ee3t v3.",
+      "impact": "Gi\u1eef duy nh\u1ea5t `gme-Qwen2-VL-2B-Instruct @ 9cfa6413f704`, ho\u00e0n t\u1ea5t \u0111\u1ed3ng chu\u1ea9n `PinPoint corpus_full (109,598)`."
+    }
+  ]
+}

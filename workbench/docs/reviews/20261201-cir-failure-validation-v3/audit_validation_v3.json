@@ -1,0 +1,1061 @@
+{
+  "schema_version": "3.0.0-pre-edit",
+  "run_id": "20261201_repair_v3",
+  "protocol_version": "v3.0",
+  "audit_phase": "pre_edit_independent_verification",
+  "git_state": {
+    "branch": "research/cir-failure-workbench",
+    "current_head": "41394d8f96431fac84a7f9814826fbec254196d8",
+    "base_commit": "41394d8f96431fac84a7f9814826fbec254196d8",
+    "v2_pipeline_commit": "e38caf1ecc0bcf7bfedfc381e596fd2757d328c4",
+    "v1_commit": "e1638a9b55654b1ff890939162858c0f105d6290"
+  },
+  "pre_edit_verification_guarantees": {
+    "ran_before_any_v3_code_modifications": true,
+    "v1_and_v2_docs_and_artifacts_untouched": true,
+    "gpu_calls_during_audit": 0
+  },
+  "verdict_counts": {
+    "CONFIRMED": 37,
+    "PARTIALLY_CONFIRMED": 3,
+    "REFUTED": 7,
+    "ALREADY_FIXED": 0,
+    "INCONCLUSIVE": 0,
+    "total_atomic_claims": 47
+  },
+  "original_6_reports_provenance_audit": {
+    "reports_directory": "workbench/docs/reviews/20261125-cir-failure-research/",
+    "reports": [
+      {
+        "report_no": 1,
+        "commit": "865c16e",
+        "path": "workbench/docs/reviews/20261125-cir-failure-research/CIR_UNIVERSAL_FAILURE_MODES_AND_RESEARCH_DIRECTIONS.md",
+        "key_sections": "§1 (L11-68: 3 root causes -> 6 universal breakpoints), §2 (L69-234: #1-#6)"
+      },
+      {
+        "report_no": 2,
+        "commit": "865c16e",
+        "path": "workbench/docs/reviews/20261125-cir-failure-research/CIR_DEEP_RESEARCH_FORENSICS_AND_ROADMAP.md",
+        "key_sections": "§1 (L13-28), §2 (L29-98: Epoch-1 Scene-Lock & 24x scaling), §3 (L99-144: 3-tier PP), §4 (L145-184: 258 PP paraphrase groups & 518 FIQ ALL13 Fail@50)"
+      },
+      {
+        "report_no": 3,
+        "commit": "865c16e,e82fb17",
+        "path": "workbench/docs/reviews/20261125-cir-failure-research/CIR_VISUAL_FORENSICS_AND_COMPOSITION_FAILURE_ATLAS.md",
+        "key_sections": "§1 (L12-54: 66-query GT noise), §2 (L55-165: 8 composition phenomena incl. #5 Caption Primacy Bias L131)"
+      },
+      {
+        "report_no": 4,
+        "commit": "e82fb17,4079669",
+        "path": "workbench/docs/reviews/20261125-cir-failure-research/CIR_FRONTIER_SYSTEM_FAILURE_LANDSCAPE.md",
+        "key_sections": "§2 (L30-61), §3 (L62-156: 7 systemic axes Trục A-G), §4 (L157-166: 3 refuted hypotheses)"
+      },
+      {
+        "report_no": 5,
+        "commit": "4079669",
+        "path": "workbench/docs/reviews/20261125-cir-failure-research/CIR_EXHAUSTIVE_QUERY_FORENSICS_AND_UNIVERSAL_TAXONOMY.md",
+        "key_sections": "§4 (L98-145: Gender-Identity Drop L119 PP query_00470, Gaze L116, Limb Pose L117, Homophone L118), §5 (L146-165: 12 Master Taxonomy #1-#12)"
+      },
+      {
+        "report_no": 6,
+        "commit": "4079669",
+        "path": "workbench/docs/reviews/20261125-cir-failure-research/CIR_MASTER_VERIFIED_FAILURE_SYNTHESIS.md",
+        "key_sections": "§4 (L125-177: 12 Master Taxonomy Groups I-IV, L153 Only C1 vs Only C2 = 56.27% vs 53.06%, p=0.0233)"
+      }
+    ],
+    "taxonomy_evolution": "Before e1638a9b, no F01-F29 CIR failure taxonomy existed (F01-F16 in MODEL_STATUS_SPEC.md at 4079669 were CLI adapter bugs). CIR_COMPLETE_FAILURE_EVIDENCE_DOSSIER.md (§3 L114-506) mapped the 12 Master groups as F1-F12. F01-F29 was introduced by external /home/heheboiz/Downloads/CIR_one_run_probe_spec.md (L52-82), codified in workbench/probes/cohort.py:370-400 (FAILURES_29), and copied to v1/v2 coverage matrices.",
+    "key_discrepancies": [
+      "F26 silently renamed from 'Gender-Identity Drop' (Report 5 §4.3 L119 PP query_00470, v1 FAILURES_29) to 'Gender/Category Preservation Drop' in v2 coverage_matrix_v2.json and narrowed to l1_interest metadata.",
+      "F06 narrowed from asymmetric Caption Primacy Bias ('Only C1 has color' vs 'Only C2 has color' = 56.27% vs 53.06%, p=0.0233 in Report 6 L153) to symmetric commutative swap C1+C2 vs C2+C1 (+0.28 pp) and marked FALSIFIED_OR_NOT_SUPPORTED.",
+      "F13 (Pragmatic Intent Blindness, split from #9/F9 alongside F12) marked FALSIFIED_OR_NOT_SUPPORTED in v2 solely from E13 category pool-shrink, ignoring original Explore/Complement/Context Fit pragmatic intent (Report 6 L165).",
+      "Original mechanisms lacking dedicated F-IDs or collapsed: Multi-Image CIR (16/16 single-ref locked, Trục G L150 / #12) has no F-ID; Deixis (-5.38% EDIR, Trục F / #3) & World Knowledge lack dedicated IDs; Target Rarity (1-2 pos P@1=8.57%, ZeroPos@10=60.3%, Trục C / #10) collapsed into F15; Long-Tail Abstract Domains (Trục E) merged into F18.",
+      "11 suite-list edits between v1 coverage_matrix.json and v2 coverage_matrix_v2.json: F01 (dropped E05, +V01), F02 (+V06), F03 (+V07), F04 (dropped E05, +V04,+V05), F05 (+V02), F14 (+V06), F18 (+V06), F19 (+V08), F26 (+E02,+V02 + rename), F28 (+V03), F29 (+V03,+V07)."
+    ]
+  },
+  "claims": [
+    {
+      "claim_id": "A01a",
+      "group": "A01",
+      "statement_checked": "E13 builds oracle-category, size-matched random (preserving positives), and predicted-routing pools cleanly across PinPoint and FashionIQ and separates the 3 contrasts; check FIQ exclusions.",
+      "commit_and_scope": "e38caf1 / HEAD 41394d8 — E13 suite on PinPoint (16 models) & FashionIQ (14 unified models).",
+      "verification_method": "Code inspection of run_e13_v2 + UT14 inspection + artifact count/key verification across models/{fashioniq,pinpoint}/*/e13_v2.json.",
+      "input_expected_actual": "Expected: 3 distinct pool builders preserving all positives in oracle/sz_rand and using independent predictions in predicted_routing. Actual: PP (n=1337) builds or_pool (mean size 1270.56) preserving pset and exact size sz_pool plus non-oracle pred_l1 & clip_gal_p1/p3; FIQ (n=6016) uses pos_list[0] (all 6,016 FIQ val queries have 1 target) across 14 unified models, skips limn/clvcnet (fiq_category is not None), and omits predicted_routing.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/suites_extra_v2.py:1010-1216",
+        "workbench/probes_v2/test_logic_v2.py:574-600"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/models/pinpoint/*/e13_v2.json (16 files)",
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/models/fashioniq/*/e13_v2.json (14 files; limn/clvcnet excluded)"
+      ],
+      "supporting_evidence": "suites_extra_v2.py:1098-1127 cleanly separates oracle, size-matched random, and non-oracle CLIP pools on PP; FIQ L1153 explicitly restricts to unified models.",
+      "counter_evidence": "Using pos_list[0] at L1164 is benign on FIQ because every FashionIQ val query has exactly 1 target.",
+      "verdict": "CONFIRMED",
+      "explanation": "E13 pool construction matches specification on PP and 14 unified FIQ models, while omitting non-oracle predicted routing on FIQ and excluding per-category limn/clvcnet.",
+      "impact_scope": "FIQ E13 (14 models; 2 excluded) & PP E13 (16 models).",
+      "next_action": "Explicitly name the 3 pools (`oracle_positive_preserving`, `size_matched_random_positive_preserving`, `predicted_routing`), keep 3 contrasts separated, and retain limn/clvcnet FIQ as `unsupported`."
+    },
+    {
+      "claim_id": "A01b",
+      "group": "A01",
+      "statement_checked": "Does `oracle_positive_preserving - full >= 0` hold (subset monotonicity), and is `oracle - size_matched_random < 0` caused by within-category distractor difficulty rather than oracle hurting full?",
+      "commit_and_scope": "e38caf1 / HEAD 41394d8 — all 14 FIQ + 16 PP `e13_v2.json`.",
+      "verification_method": "Exact check across all 30 saved `e13_v2.json` files + inspection of scoring logic.",
+      "input_expected_actual": "Expected under fixed-score positive-preserving subset: oracle >= full. Actual: 14/14 FIQ have `oracle - full` in `[+0.0153, +0.0502]` and 16/16 PP have `oracle - full` in `[+0.0739, +0.2861]`. Yet `oracle - sz_rand` is `[-0.1353, -0.0967]` FIQ and `[-0.3698, -0.1626]` PP because `oracle` fills the pool with hard same-category items while `sz_rand` samples ~97% easy cross-category items.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/suites_extra_v2.py:1063-1108,1170-1195"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/models/pinpoint/*/e13_v2.json (16/16)",
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/models/fashioniq/*/e13_v2.json (14/14)"
+      ],
+      "supporting_evidence": "100% of evaluated models (30/30) strictly satisfy `oracle > full` while simultaneously having `oracle - size_matched_random < 0`.",
+      "counter_evidence": "None.",
+      "verdict": "CONFIRMED",
+      "explanation": "Negative `oracle - size_matched_random` measures harder within-category distractors relative to a random pool of equal size, NOT harm from oracle routing compared to full gallery.",
+      "impact_scope": "All 30 `e13_v2.json` interpretations and v2 E13 narrative.",
+      "next_action": "Re-label contrast 2 strictly as within-category distractor difficulty vs size-matched random subset; prohibit interpreting `oracle - random < 0` as oracle hurting full."
+    },
+    {
+      "claim_id": "A01c",
+      "group": "A01",
+      "statement_checked": "Does `predicted_routing` lose positives (zero-pos pools), and did v2 falsely claim 'semantic routing falsified / >100% gain from shrink proves routing hurts' and falsify `F13`?",
+      "commit_and_scope": "e38caf1 / HEAD 41394d8 — PP E13 (`n=1337`) + `report_v2.py` + `CIR_RERUN_V2_REPORT.md` + `CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md` + `coverage_matrix_v2.json`.",
+      "verification_method": "Re-computed positive retention & conditional vs unconditional mAP@10 on `e13_v2.json` + `cohorts_v2.json` + text audit of v2 reports/delta.",
+      "input_expected_actual": "PP CLIP text top-1 l1 acc = `435/1337 (32.54%)`; CLIP gallery l1 acc = `5395/10517 (51.30%, 99,081 unlabeled)`. `clip_gal_top1` retains >=1 positive on `913/1337 (68.29%)`, leaving `424 (31.71%)` zero-pos pools (`mean_pos_frac = 48.13%`), where `_ap10` returns `0.0` (conesep unconditional `0.1445`, vs conditional on pos-kept `0.2116` vs full `0.2148`). `top3`: `88.41%` >=1 pos (`155` zero-pos). Yet v2 tagged `falsified_semantic_routing_benefit_pool_shrink_explains_gt100pct` and marked `F13` `FALSIFIED_OR_NOT_SUPPORTED`.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/suites_extra_v2.py:1109-1147",
+        "workbench/probes_v2/report_v2.py:1851,2089,2799"
+      ],
+      "artifacts_and_digests": [
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RERUN_V2_REPORT.md:197,222",
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:113,130",
+        "workbench/docs/reviews/20261129-cir-rerun-v2/v1_to_v2_delta.json:563",
+        "workbench/docs/reviews/20261129-cir-rerun-v2/coverage_matrix_v2.json:301-312"
+      ],
+      "supporting_evidence": "All quantitative values directly match `conesep/e13_v2.json` (`non_oracle_clip_gal_top1_any_pos_retained_rate = 0.68287`, `non_oracle_clip_gal_pred_top1_cat_mAP@10 = 0.14449`) and v2 docs literally falsify F13 from E13 shrink.",
+      "counter_evidence": "Predicted CLIP gallery routing really does underperform full gallery unconditionally (`-0.0542` median delta), because 31.71% of pools lose all positives.",
+      "verdict": "CONFIRMED",
+      "explanation": "V2 conflated two distinct claims: naive CLIP category filtering hurts unconditionally due to 424 zero-pos pools, while oracle-vs-random <0 shows same-category distractor hardness — neither falsifies semantic routing in principle nor falsifies `F13` (Pragmatic Intent Blindness).",
+      "impact_scope": "E13 interpretation across 30 model files, `F13` verdict, v2 Report/Synthesis/Matrix.",
+      "next_action": "Retract 'semantic routing falsified' & '>100% gain proves routing hurts'; report positive retention (`68.29%` / `48.13%`), zero-pos pools (`424`), conditional vs unconditional mAP@10; decouple `F13` from E13."
+    },
+    {
+      "claim_id": "A01d",
+      "group": "A01",
+      "statement_checked": "Do E13 artifacts save per-query outputs or full scores to recompute the 3 contrasts and paired CIs without forwarding?",
+      "commit_and_scope": "e38caf1 / HEAD 41394d8 — all 30 `e13_v2.json` files.",
+      "verification_method": "Inspection of `suites_extra_v2.py` return dict & disk files under `models/{fashioniq,pinpoint}/*/e13_v2.json`.",
+      "input_expected_actual": "Expected for post-hoc CI/recomputation: per-query AP10/hits JSONL or scores. Actual: each `e13_v2.json` stores ONLY scalar means (`12` keys FIQ, `22` keys PP); 0 per-query E13 files and 0 model full-gallery embeddings exist on disk.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/suites_extra_v2.py:1128-1151,1202-1215"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/models/*/*/e13_v2.json (30 files)"
+      ],
+      "supporting_evidence": "Direct key inspection confirmed scalar-only JSONs and absence of E13 `.jsonl`/`.npy` files.",
+      "counter_evidence": "For GME PinPoint `corpus_full` (GPU Job 1), cached gallery embeddings will enable exact per-query E13 3-contrast outputs.",
+      "verdict": "CONFIRMED",
+      "explanation": "Reinterpretation of the 3 contrasts for the 16-model panel can be computed from saved aggregates + `cohorts_v2`, while per-query E13 CIs require forwarding (added only for GME PinPoint `corpus_full` in Job 1; 16-model re-forward is out of scope).",
+      "impact_scope": "All 30 `e13_v2.json` files.",
+      "next_action": "Re-interpret 30 existing `e13_v2.json` files in CPU Job 5 without re-forwarding 16 models; emit per-query E13 3-contrast JSONL inside GPU Job 1 (`v07_gme_pinpoint_full`)."
+    },
+    {
+      "claim_id": "A02a_dev",
+      "group": "A02",
+      "statement_checked": "Does `arbiter_enrich_v2.py` calibrate the EDIR E08 clause threshold assuming all positive clauses=1 and all sibling clauses=0?",
+      "commit_and_scope": "e38caf1 / HEAD 41394d8 — `e08_edir_dev` calibration in `cohorts_v2.json`.",
+      "verification_method": "Code inspection of `arbiter_enrich_v2.py:149-188` + inspection of `cohorts_v2['e08_edir_arbiter_meta']`.",
+      "input_expected_actual": "On `e08_edir_dev` (`n=75`, `210` pos clauses, `1050` sib clauses), `L150-152` puts `delta_km[0, :]` into `pos_arr` (assumed all 1) and `delta_km[1:, :]` into `sib_arr` (assumed all 0). Optimal `thresh_dev = 0.03292` yields near-chance `dev_clause_bal_acc = 0.5581` (`TPR=0.5381`, `TNR=0.5781`).",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/arbiter_enrich_v2.py:149-188"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/manifest/cohorts_v2.json (sha256: c35c151caeb370d58470c756d36edd18fa6df5c2f52e23ae576fce3b3bc71e0)"
+      ],
+      "supporting_evidence": "Direct code at `L149-174` and saved `calibration_dev` metadata in `cohorts_v2.json` confirm both the assumption and `bal_acc=0.5581`.",
+      "counter_evidence": "Dev calibration stayed strictly on `e08_edir_dev` without touching `e08_edir_test`.",
+      "verdict": "CONFIRMED",
+      "explanation": "Because same-scene siblings frequently satisfy multiple clauses and differ on only one clause, treating all sibling clauses as negative produces a near-random `0.03292` threshold.",
+      "impact_scope": "`e08_edir_arbiter_meta`, `arbiter_clause_truth_proxy`, and V04 `v04_one_viol_beats_all_sat` (`55.29%`, GME `51.76%`).",
+      "next_action": "Downgrade `arbiter_clause_truth_proxy` and `55.29%` / `51.76%` strictly to unverified CLIP-proxy diagnostics; gate verified truth tables on human labels."
+    },
+    {
+      "claim_id": "A02a_infer",
+      "group": "A02",
+      "statement_checked": "Audit critique alleging `arbiter_enrich_v2.py` hardcodes all sibling distractor clause bits to `[0]*m` at test inference.",
+      "commit_and_scope": "e38caf1 / HEAD 41394d8 — `e08_edir_test` (`n=139`, `692` distractors) in `arbiter_enrich_v2.py`.",
+      "verification_method": "Code inspection of `arbiter_enrich_v2.py:200-231` + exact frequency check on `cohorts_v2.json`.",
+      "input_expected_actual": "Critique expected sibling truth bits forced to 0 at test. Actual: `L209-211` thresholds `bits = [int(delta_km[ki, j] >= thresh_dev)]` per clause! On `e08_edir_test`, `59.58% (227/381)` of clauses have >=1 sibling bit=1, `29.77% (206/692)` siblings are classified `1-viol`, and `14.45% (100/692)` false `all-1`. Only `pos` (index 0) is hardcoded `[1]*m` at `L205` (pos passes `delta_km[0,j]>=thresh_dev` on all clauses in only `28.06% = 39/139` test queries).",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/arbiter_enrich_v2.py:203-216"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/manifest/cohorts_v2.json"
+      ],
+      "supporting_evidence": "Test-time loop `L209-211` applies `delta_km[ki, j] >= thresh_dev` to every distractor and populates `n_dist_1viol = 206` & `n_dist_all1 = 100` on `e08_edir_test`.",
+      "counter_evidence": "Line `205` really does hardcode `truth[pid] = [1] * m_cl` for `ki == 0` (the designated positive).",
+      "verdict": "REFUTED",
+      "explanation": "Inference does NOT force sibling bits to 0 (siblings get thresholded and produce 29.77% 1-viol and 14.45% all-1 distractors). The true bug is the `sib=0` dev calibration (`A02a_dev`) + `L205` positive hardcode, not sibling hardcoding at test.",
+      "impact_scope": "Prevents mischaracterizing `arbiter_enrich_v2.py` in v3 docs; keeps proxy downgrade grounded on `A02a_dev`.",
+      "next_action": "Document exact inference behavior (`L209-211` thresholding vs `L149-173` `sib=0` dev calibration) in `AUDIT_VALIDATION_V3`."
+    },
+    {
+      "claim_id": "A02b",
+      "group": "A02",
+      "statement_checked": "Does EDIR E08 `atomic success` require `top1 == designated_target` instead of `top1 in A_ij`, collapsing `ALL` denominators, and are FIQ `11/10/01/00` heuristic caption proxies?",
+      "commit_and_scope": "e38caf1 / HEAD 41394d8 — `suites_core_v2.py` (16 EDIR models) & `cohorts_v2.py` (`e08_fiq_4state`, `n=88`).",
+      "verification_method": "Code inspection of `suites_core_v2.py:1272-1276` & `cohorts_v2.py:1134-1187` + artifact check across 16 EDIR `e08_v04_v2.json`.",
+      "input_expected_actual": "`L1272` defines `c_pass = [int(np.argmax(atomic_ws[:, j])) == 0 ...]` (requires designated target idx 0). Because siblings satisfy individual clauses (`59.58%` shared per proxy), `n_all` shrinks from `139` to `4..23` (`mtst_ptha 0/4`, `tme 0/4`, `sprc 0/6`; `11/16` models `0.00%`). On FIQ, `cohorts_v2.py:1159-1162` builds `s11/s10/s01/s00` from caption regex `pos_v` (`val_pos>=1`, `opp==0`), ignoring `val_neg` & relative caption context.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/suites_core_v2.py:1272-1276",
+        "workbench/probes_v2/cohorts_v2.py:1134-1187"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/models/edir/*/e08_v04_v2.json (16 files)"
+      ],
+      "supporting_evidence": "Direct observation of `argmax == 0` and FIQ regex bucket selection.",
+      "counter_evidence": "Designated-target `ALL_drop` is well-defined as a narrow diagnostic IF explicitly distinguished from valid-set `a_ij in A_ij`.",
+      "verdict": "CONFIRMED",
+      "explanation": "Requiring `top1 == designated_target` discards episodes where atomic clause `j` picks a valid sibling satisfying clause `j` (`a_ij in A_ij`), collapsing `|D|` to 4..23 and masking F04.",
+      "impact_scope": "EDIR E08 `any_drop`/`all_drop` across 16 models; FIQ E08/V04 truth-table provenance.",
+      "next_action": "Persist candidate float scores in GPU Job 3b; queue EDIR/FIQ clause verification in CPU Job 6 blind pack; mark old v2 EDIR `all_drop` explicitly as `designated_target_ALL_drop` (cannot refute F04)."
+    },
+    {
+      "claim_id": "A02c_edir",
+      "group": "A02",
+      "statement_checked": "Audit concern asking whether EDIR V04 `tau` / `tau_z` are tuned on test instead of dev.",
+      "commit_and_scope": "e38caf1 / HEAD 41394d8 — EDIR V04 in `suites_core_v2.py`.",
+      "verification_method": "Code trace of `_tune_tau` calls for `dataset == 'edir'` in `suites_core_v2.py:1235-1240` + artifact verification.",
+      "input_expected_actual": "Expected if leaky: `te_rows` used for `_tune_tau`. Actual: `L1235-1239` scores `dev_rows = coh['e08_edir_dev'] (n=75)` and selects `best_tau`, `best_tau_z` strictly on `dev_atomics_raw`/`dev_atomics_z` before scoring `te_rows (n=139)` at `L1242`.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/suites_core_v2.py:1211-1242"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/models/edir/*/e08_v04_v2.json"
+      ],
+      "supporting_evidence": "`dev_rows` (`n=75`) and `te_rows` (`n=139`) are separate splits and `_tune_tau` runs exclusively on `dev_rows`.",
+      "counter_evidence": "Although EDIR `tau` tuning itself is dev-clean, EDIR `v04_one_viol_beats_all_sat` still inherits the proxy `arbiter_clause_truth_proxy` (`A02a_dev`).",
+      "verdict": "REFUTED",
+      "explanation": "EDIR V04 `tau` and `tau_z` are genuinely tuned on `e08_edir_dev`, NOT test-leaked.",
+      "impact_scope": "Preserves EDIR V04 `tau` calibration validity (subject to `A02a_dev` proxy caveat).",
+      "next_action": "Keep EDIR dev-tuning protocol; no re-tuning needed."
+    },
+    {
+      "claim_id": "A02c_fiq",
+      "group": "A02",
+      "statement_checked": "Does FIQ V04 split `e4s` (`n=88`) unstratified at index `44` with mismatched combo compositions and headline combined `88` alongside heldout `44`?",
+      "commit_and_scope": "e38caf1 / HEAD 41394d8 — FIQ V04 in `suites_core_v2.py` and `cohorts_v2.json['e08_fiq_4state']`.",
+      "verification_method": "Inspection of `suites_core_v2.py:1410-1424` and exact Counter breakdown of `e08_fiq_4state[:44]` vs `[44:]`.",
+      "input_expected_actual": "Image overlap between halves = `0`, BUT `e4s[:44]` contains `(black,long_sleeves):18, (black,floral):13, (white,long_sleeves):10, (blue,stripes):3` while `e4s[44:]` contains `(blue,stripes):19, (red,short_sleeves):16, (black,graphic):9`. `CIR_RERUN_V2_REPORT.md:142` headlines full-88 BLIP-2 `min>=mean 10/10 (+5.68 pp)` ahead of heldout `6W/2T/2L (+2.27 pp)`.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/suites_core_v2.py:1410-1424,1450-1463"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/manifest/cohorts_v2.json",
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RERUN_V2_REPORT.md:142"
+      ],
+      "supporting_evidence": "Direct slice `[:44]` vs `[44:]` runs across sorted attribute loops, creating disjoint attribute-combo distributions across dev and heldout.",
+      "counter_evidence": "Image IDs are disjoint between `[:44]` and `[44:]` (0 overlap), and `v04_heldout_exact11_rate` IS saved separately in JSON.",
+      "verdict": "CONFIRMED",
+      "explanation": "Unstratified mid-slice makes FIQ `tau` dev vs heldout non-comparable across attribute families and inflates combined-88 headline rates.",
+      "impact_scope": "FIQ V04 `tau` dev/heldout split and v2 combined-88 headlines.",
+      "next_action": "Use stratified dev/test split on locked FIQ 88 bank (persisted in Job 3b) and report heldout separately from combined dev+test."
+    },
+    {
+      "claim_id": "A02d",
+      "group": "A02",
+      "statement_checked": "Is `f29_f04_overlap = 0` caused by mismatched/collapsed operational definitions (`E08 ALL-drop` vs `E05 pairwise`) rather than mechanism independence?",
+      "commit_and_scope": "e38caf1 / HEAD 41394d8 — `f29_f04_overlap` across 16 EDIR models (`n_shared=139`).",
+      "verification_method": "Code inspection of `suites_core_v2.py:1317-1332` + verification across all 16 EDIR `e08_v04_v2.json`.",
+      "input_expected_actual": "Across 16 models (`n_shared=139`), `n_f29_on_shared = 0..6` (E05 single `neg_id` margin signs) and `n_f04_all_drop_on_shared = 0..2` (`0` on `11/16` models due to `A02b` denominator collapse `n=4..23`), mechanically forcing `n_intersection_f29_and_f04_all = 0` (`16/16` models; `int_any = 11` total across 16 models).",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/suites_core_v2.py:1317-1332",
+        "workbench/probes_v2/report_v2.py:3379"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/models/edir/*/e08_v04_v2.json (16 files)",
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RERUN_V2_REPORT.md:63",
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:101"
+      ],
+      "supporting_evidence": "11/16 models literally have `n_f04_all_drop_on_shared == 0`, making intersection=0 mathematically guaranteed.",
+      "counter_evidence": "Even with `ANY-drop`, intersection is small (`11` total across 16 models), suggesting F29 and F04 do not completely coincide, though exact overlap requires matching valid-set definitions.",
+      "verdict": "CONFIRMED",
+      "explanation": "Zero intersection under `A02b` denominator collapse is a mathematical artifact and cannot prove orthogonality of F29 and F04.",
+      "impact_scope": "`f29_f04_overlap` and orthogonality claim in v2 Report L63 & Synthesis L101.",
+      "next_action": "Withdraw orthogonality proof from `overlap = 0`; recompute overlap on matching valid-set cohorts when human clause labels arrive."
+    },
+    {
+      "claim_id": "A02e",
+      "group": "A02",
+      "statement_checked": "Are raw per-query atomic and joint scores omitted from E08/V04 saved artifacts (only discrete picks/booleans saved)?",
+      "commit_and_scope": "e38caf1 / HEAD 41394d8 — all 16 EDIR + 16 FIQ `e08_v04_v2.json`.",
+      "verification_method": "Inspection of `suites_core_v2.py:1301-1313,1464-1477` and sample `records` in saved `e08_v04_v2.json`.",
+      "input_expected_actual": "EDIR `records` (`139` entries) contain only `clause_pass`, `full_pass`, `ws_top1_*_ok` booleans; FIQ `records` (`88` entries) contain only `'00'..'11'` strings. Zero float scores (`atomic_ws`, `atomic_fg`, `sA`, `sB`, `sAB`) are saved.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/suites_core_v2.py:1301-1313,1464-1477"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/models/{edir,fashioniq}/*/e08_v04_v2.json (32 files)"
+      ],
+      "supporting_evidence": "Direct schema read of `conesep` and `limn` `e08_v04_v2.json` confirms zero continuous scores in `records`.",
+      "counter_evidence": "None.",
+      "verdict": "CONFIRMED",
+      "explanation": "Without persisted float scores, importing human clause truth tables or testing alternative calibration/tie rules requires re-scoring once.",
+      "impact_scope": "All 32 `e08_v04_v2.json` files.",
+      "next_action": "Execute GPU Job 3b (~4 min) to persist `atomic_scores`, `joint_scores`, and `candidate_ids` on locked E08 EDIR (`75 dev + 139 test`) & FIQ (`88`) banks so `import-labels -> validate -> aggregate` needs 0 GPU calls."
+    },
+    {
+      "claim_id": "A03_arith",
+      "group": "A03",
+      "statement_checked": "Do v2 Report and Synthesis contain the 2-clause arithmetic error claiming `(0.99, 0.20)` beats `(0.70, 0.70)` under mean?",
+      "commit_and_scope": "e38caf1 / 41394d8 — `CIR_RERUN_V2_REPORT.md` & `CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md`.",
+      "verification_method": "Exact line check + arithmetic verification.",
+      "input_expected_actual": "`mean(0.99, 0.20) = 0.595 < 0.70` (cannot beat `(0.70, 0.70)`!). Yet `CIR_RERUN_V2_REPORT.md:250` writes `((0.99, 0.20) thắng (0.70, 0.70))` and `CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:98` writes `(0.99, 0.20) > (0.70, 0.70)`.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/test_logic_v2.py:741-748"
+      ],
+      "artifacts_and_digests": [
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RERUN_V2_REPORT.md:250",
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:98",
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RERUN_V2_EVIDENCE_DOSSIER.md:40"
+      ],
+      "supporting_evidence": "Exact verbatim occurrences in Report L250 and Synthesis L98.",
+      "counter_evidence": "Evidence Dossier L40 and `test_logic_v2.py:742` (UT07) correctly use 3-clause `(0.99, 0.99, 0.20)` with `mean = 0.7267 > 0.70`.",
+      "verdict": "CONFIRMED",
+      "explanation": "Prose dropped the second `0.99` from the valid 3-clause UT07 example, turning a true arithmetic counterexample into a false 2-clause one.",
+      "impact_scope": "v2 Report L250 and Synthesis L98 prose.",
+      "next_action": "Correct prose in v3 docs to the 3-clause example `(0.99, 0.99, 0.20)` (`mean=0.7267 > 0.70`, `min=0.20 < 0.70`)."
+    },
+    {
+      "claim_id": "A04a",
+      "group": "A04",
+      "statement_checked": "Does V05 `cohorts_v2.py` treat `{long_sleeve, sleeveless, printed, solid, striped, short_sleeve}` as mutually exclusive values of one `style` axis and treat missing captions as `absent_X`?",
+      "commit_and_scope": "e38caf1 / HEAD 41394d8 — `cohorts_v2['v05_split']`.",
+      "verification_method": "Code inspection of `cohorts_v2.py:259-287,351-358,427-434,491-512` + quantitative regex scan on raw FIQ captions and `cohorts_v2.json`.",
+      "input_expected_actual": "On raw FIQ captions (`10,817` targets with >=1 V05 style), `1,225 (11.32%)` have >=2 simultaneous V05 styles (`('printed','sleeveless'):225`, `('printed','short_sleeve'):175`, `('long_sleeve','printed'):79`). Because `L353` demands `len(stys)==1`, `55/80 (68.75%)` `test_unseen` and `49/80 (61.25%)` `test_seen` state-`10` candidates satisfy the target color via an orthogonal axis (no absence check on target style!), while `240/600 (40%)` `train_single` pos lack any style mention and `359/600 (59.8%)` lack any color mention.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/cohorts_v2.py:259-287,351-358,427-434,491-512"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/manifest/cohorts_v2.json"
+      ],
+      "supporting_evidence": "Direct counts on raw FIQ captions and `v05_split` confirm both orthogonal-axis conflation and unmentioned-attribute assumption.",
+      "counter_evidence": "None.",
+      "verdict": "CONFIRMED",
+      "explanation": "Sleeve length and pattern are orthogonal axes (a shirt can be both printed and sleeveless/long_sleeve), and relative captions frequently omit unchanged attributes, invalidating caption-absence as `absent_X`.",
+      "impact_scope": "Entire `v05_split` (`train_combo`, `train_single`, `dev`, `test`) and all V05 results.",
+      "next_action": "Implement cleaned V05 ontology separating `sleeve_length`, `pattern`, and `color` axes with `unknown` handling in CPU Job 6 code; keep official unseen retraining `awaiting_human` until verified attribute labels exist."
+    },
+    {
+      "claim_id": "A04b_code_check",
+      "group": "A04",
+      "statement_checked": "Audit critique alleging V05 `cohorts_v2.py` checks leakage ONLY on `pos_id` and skips `ref_id`/`neg_*`/`train_single`.",
+      "commit_and_scope": "e38caf1 / HEAD 41394d8 — `cohorts_v2.py` `leakage_audit`.",
+      "verification_method": "Code trace of `img_has_heldout`, `train_img_ids`, and hard asserts in `cohorts_v2.py`.",
+      "input_expected_actual": "Critique expected `ref/neg/train_single` unchecked. Actual: `L347-350` sets `img_has_heldout[iid]` from raw `cnt[pk]>=1`; `L490-512` & `L547-565` filter `pos`, `neg_10`, `neg_01`, `neg_00`, AND `train_single` by `not img_has_heldout[x]`; `L525,551,568` add all roles (`ref_id`, `pos_id`, `neg_*`) to `train_img_ids`; `L583-586` asserts 0 overlap and `not any(img_has_heldout[x] for x in train_img_ids)`.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/cohorts_v2.py:347-358,490-512,525,547-586"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/manifest/cohorts_v2.json"
+      ],
+      "supporting_evidence": "All roles (`ref_id`, `pos_id`, `neg_10/01/00`, `train_single`) are explicitly included in `train_img_ids` and checked by hard assertions.",
+      "counter_evidence": "The check only sees attributes matched by the 10 narrow regexes on relative captions (`A04b_synonym_leak`).",
+      "verdict": "REFUTED",
+      "explanation": "The code DOES check all roles (`ref/pos/neg/train_single`) under its internal regex map (`0` image overlap and `0` narrow-regex matches); the real failure is regex incompleteness + relative-caption omission (`A04b_synonym_leak`).",
+      "impact_scope": "Clarifies exact root cause of V05 leakage in `AUDIT_VALIDATION_V3`.",
+      "next_action": "Keep multi-role leakage check structure; upgrade attribute extraction/verification (`A04b_synonym_leak`) rather than misdiagnosing code structure."
+    },
+    {
+      "claim_id": "A04b_synonym_leak",
+      "group": "A04",
+      "statement_checked": "Does `train_single` leak held-out combinations via synonym phrasing and unannotated relative captions?",
+      "commit_and_scope": "e38caf1 / HEAD 41394d8 — `cohorts_v2['v05_split']['train_single']`.",
+      "verification_method": "Regex synonym & missing-attribute audit across all `train_single` items in `cohorts_v2.json` and raw FIQ captions.",
+      "input_expected_actual": "Narrow regex misses phrasing like `'longer sleeves'`, `'dark'`, `'pattern'`, leaking `38` explicit synonym-variant held-out test combo slots inside `train_single`: `('black','long_sleeve'): 20` (`pos=5, ref=7, neg=8`, literal `'is longer with longer sleeves and is shiny black'`), `('white','sleeveless'): 6`, `('blue','printed'): 12`. Plus `40%` (`240/600`) `train_single` pos and `240/480` refs/negs lack any style mention; `59.8%` (`359/600`) pos and `239/480` refs/negs lack any color mention.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/cohorts_v2.py:274-287,545-579"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/manifest/cohorts_v2.json"
+      ],
+      "supporting_evidence": "Direct scan of `train_single` captions in `cohorts_v2.json` against raw FIQ captions reproduced exact counts (`38` explicit synonym leaks).",
+      "counter_evidence": "Split image IDs still have 0 direct image overlap with `dev`/`test` (`leakage_audit` image overlaps all 0).",
+      "verdict": "CONFIRMED",
+      "explanation": "Held-out combinations leak conceptually into `train_single` via synonym phrasing (`38` slots) and potentially visually across `40–60%` unannotated captions.",
+      "impact_scope": "`v05_split['train_single']` and unseen-combination claims of V05.",
+      "next_action": "Fix synonym regex + verified-label filter in v3 V05 builder (`CPU Job 6`); disclose visual unannotated exposure; gate official unseen retraining on human labels (`awaiting_human`)."
+    },
+    {
+      "claim_id": "A05",
+      "group": "A05",
+      "statement_checked": "Does V05 `fn_mask` mask only identical `pos_id`, pushing away OTHER valid candidates sharing atomic attribute `A` or `B`?",
+      "commit_and_scope": "e38caf1 / HEAD 41394d8 — `v05_compositional.py` InfoNCE training.",
+      "verification_method": "Code inspection of `v05_compositional.py:576-596,639-646` + 100-batch (`bs=128`) simulation on `v05_split`.",
+      "input_expected_actual": "`L641` computes `fn_mask = (pid_b.unsqueeze(1)==pid_b.unsqueeze(0)) & (~eye)`. In 100 simulated `bs=128` batches on `v05_split`, mean unmasked other `pos_id`s sharing the same target attribute per query are: `atomic_A = 30.61` (`min=7, max=49`, `100%` of batches), `atomic_B = 20.59` (`6..35`, `100%`), `single = 23.63` (`5..49`, `100%`), `combo_AB = 6.67` (`0..15`, `99.28%`).",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/v05_compositional.py:576-596,639-646"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/v05_compositional/v05_{clip4cir,conesep}.json"
+      ],
+      "supporting_evidence": "Simulation directly quantifies false-negative repulsion across nearly 100% of batches.",
+      "counter_evidence": "None.",
+      "verdict": "CONFIRMED",
+      "explanation": "Single-`pos_id` masking treats dozens of valid same-attribute candidates in each minibatch as negatives during InfoNCE training, distorting atomic/compositional supervision.",
+      "impact_scope": "All V05 `ResidualCombinerHead` training (`clip4cir`, `conesep`).",
+      "next_action": "Implement multi-positive attribute-aware relevance matrix and loss (respecting attribute, preservation, and unknown masking) in v3 V05 code + unit test (`CPU Job 6`), gating training run on human labels."
+    },
+    {
+      "claim_id": "A06a",
+      "group": "A06",
+      "statement_checked": "Is `combination_id` in V05 actually `combo + episode_idx`, treating 80 episodes across 4 combinations as 80 independent clusters?",
+      "commit_and_scope": "e38caf1 / HEAD 41394d8 — V05 cluster CIs (`v05_clip4cir.json`, `v05_conesep.json`).",
+      "verification_method": "Code inspection of `cohorts_v2.py:452-455`, `v05_compositional.py:344-345,727-748`, and saved JSON fields.",
+      "input_expected_actual": "`cohorts_v2.py:452,455` sets `combination_key = ckey` and `group_id = f'{ckey}_{ei}'`. `v05_compositional.py:727,748` passes `group_id` into `_cluster_boot_ci`, yielding `n=80, n_groups=80` (e.g. `ci_low=0.500, ci_high=0.725`) across only `4` unseen combinations.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/cohorts_v2.py:452-455",
+        "workbench/probes_v2/v05_compositional.py:344-345,379,727-748"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/v05_compositional/v05_{clip4cir,conesep}.json"
+      ],
+      "supporting_evidence": "Saved `n_groups=80` ignores combination-level correlation; `by_combination_exact_11` confirms wide combo spread (e.g. `clip4cir atomic_min 38.33%..66.67%`).",
+      "counter_evidence": "`by_combination_exact_11` and `exact_11_combo_spread` ARE stored inside `methods[mn]`, partially surfacing combo variance.",
+      "verdict": "CONFIRMED",
+      "explanation": "Clustering bootstrap by `group_id = ckey_ei` treats 20 episodes from each combination as independent, understating generalization uncertainty to unseen combinations.",
+      "impact_scope": "All V05 `exact_11_macro_query` and `paired_method_deltas_on_unseen` CIs.",
+      "next_action": "Re-analyze existing V05 outputs with explicit 4-combo scores + leave-one-combination-out (LOO) sensitivity in CPU Job 5; keep `combination_id` separate from `episode_id` in v3 code."
+    },
+    {
+      "claim_id": "A06b_persist",
+      "group": "A06",
+      "statement_checked": "Does V05 strip `per_episode_exact_11` before saving and omit head weights, init hashes, and per-epoch dev metrics?",
+      "commit_and_scope": "e38caf1 / HEAD 41394d8 — `v05_compositional/` artifacts.",
+      "verification_method": "Code inspection of `v05_compositional.py:750-754,804-828` + directory listing of `v05_compositional/`.",
+      "input_expected_actual": "`L753,807` execute `.pop('per_episode_exact_11', None)`. Directory `v05_compositional/` contains ONLY 2 JSONs (`v05_clip4cir.json`, `v05_conesep.json`), 0 `.pt` head/combiner checkpoints, 0 `init_hash`, 0 per-epoch dev curves.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/v05_compositional.py:750-754,804-828"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/v05_compositional/ (2 JSONs only)"
+      ],
+      "supporting_evidence": "Exact `.pop()` lines and empty weight storage on disk.",
+      "counter_evidence": "`by_combination_exact_11` & `best_dev_seen_acc` scalars exist in JSON.",
+      "verdict": "CONFIRMED",
+      "explanation": "Stripping per-episode arrays and discarding head weights prevents episode-level paired CI recomputation or re-scoring.",
+      "impact_scope": "V05 persistence and auditability.",
+      "next_action": "Remove `.pop('per_episode_exact_11')` and persist head/combiner `state_dict`, `init_hash`, and per-epoch dev curves in v3 V05 code (`CPU Job 6`); do not trigger extra re-training on old split."
+    },
+    {
+      "claim_id": "A06b_seed_init",
+      "group": "A06",
+      "statement_checked": "Critique alleging V05 fails to re-initialize head weights independently per seed across `42, 43, 44`.",
+      "commit_and_scope": "e38caf1 / HEAD 41394d8 — `v05_compositional.py` seed loop.",
+      "verification_method": "Code inspection of `v05_compositional.py:567-600,698-700`.",
+      "input_expected_actual": "`L567-598` executes `torch.manual_seed(seed)` BEFORE `ResidualCombinerHead(dim=dim, hidden=512, dropout=0.2)` inside `for seed in seeds:`, and `_fit_score_combiner` instantiates `LightweightScoreCombiner()` inside the seed loop after `_seed`/training.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/v05_compositional.py:249,567-599,698-700"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/v05_compositional/v05_{clip4cir,conesep}.json"
+      ],
+      "supporting_evidence": "`torch.manual_seed(seed)` precedes `ResidualCombinerHead(...)` inside the seed loop, guaranteeing distinct head initializations for seeds `42/43/44`.",
+      "counter_evidence": "Init hashes are not logged to disk (`A06b_persist`), and frozen backbone weights remain identical across seeds (intentional).",
+      "verdict": "REFUTED",
+      "explanation": "Unlike V06 (`train_v2.py:1485`, which resets the same `base_state`), V05 DOES initialize its `ResidualCombinerHead` and `LightweightScoreCombiner` per seed.",
+      "impact_scope": "V05 3-seed initialization validity (already handled in v2).",
+      "next_action": "Do not misattribute V06's `reset_to_init` issue (`A10b`) to V05; simply add `init_hash` logging in v3 V05 (`CPU Job 6`)."
+    },
+    {
+      "claim_id": "A07a",
+      "group": "A07",
+      "statement_checked": "Are PinPoint `e09_f26_v2` 4-state labels unverified proxies (`pos[0]/neg[0]/kw/l1_interest`) that mislabel category-change requests and assign wrong `neg[0]` labels?",
+      "commit_and_scope": "e38caf1 / HEAD 41394d8 — `cohorts_v2['e09_f26_v2']` (`n=88` episodes, `32` unique `ref_id`s).",
+      "verification_method": "Code inspection of `cohorts_v2.py:1331-1389,1734-1748` + data audit of all `88` episodes in `cohorts_v2.json` & PP raw metadata.",
+      "input_expected_actual": "(1) `86/88` carry `unsupported_no_preserve_annotation`; (2) `8/88 (9.1%)` (`query_00626..659`) are `Context Fit` queries literally requesting conversion from clothing to Home Decor / pillow / cushion / light fixture, falsely tagged `Women's Fashion` in `img_to_l1_oracle` because `L1739-1748` copies query `l1_interest` onto positives; (3) `neg[0]` (`01_cat_only_viol_edit`) matches query `l1_interest` on only `20/88 (22.7%)`, belongs to another `l1_interest` (`Men's Fashion`/`Entertainment`/`Travel`) on `13/88 (14.8%)`, and is unlabeled on `55/88 (62.5%)`!",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/cohorts_v2.py:1331-1389,1734-1748"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/manifest/cohorts_v2.json"
+      ],
+      "supporting_evidence": "Direct verification on all 88 episodes proves both cross-domain request contamination and 77.3% invalid/unverified `01_cat_only_viol_edit` candidates.",
+      "counter_evidence": "`cohorts_v2.py:1380-1381` already tagged `preserve_scope = 'l1_interest_fashion_category_only'` and `86/88` `unsupported_no_preserve_annotation`.",
+      "verdict": "CONFIRMED",
+      "explanation": "`e09_f26_v2` cannot measure semantic preservation or gender/category preservation without human verification and purging cross-domain conversion requests.",
+      "impact_scope": "`e09_f26_v2`, 16 `models/pinpoint/*/e09_v02_v2.json`, 36 V06 PP JSONs, `v07_gme_pinpoint.json`.",
+      "next_action": "Persist raw candidate float scores on locked E09/F26 (88) bank (GPU Job 3b); queue items into unified blind pack (CPU Job 6); keep semantic F26 rates `awaiting_human`."
+    },
+    {
+      "claim_id": "A07b",
+      "group": "A07",
+      "statement_checked": "Does `train_v2.py` PP F26 audit omit raw scores/checkpoints, and does `pp_ref_negative` overclaim '2-3x F26 preservation violation'?",
+      "commit_and_scope": "e38caf1 / 41394d8 — 36 `v06_training/pinpoint_e02` JSONs + Synthesis L25,56,126 / Report L260.",
+      "verification_method": "Code inspection of `train_v2.py:1052-1081,1478-1575` + full inspection of 36 `pinpoint_e02` JSONs.",
+      "input_expected_actual": "All 36 JSONs save ONLY 5 summary scalars in `f26_preservation_audit` (4-cand pool, identical between `corpus_test` and `corpus_full`), 0 raw scores, `0` `.pt` checkpoints. Quantitative check `pp_baseline -> pp_ref_negative`: `clip4cir` `viol_cat` `8.71% -> 13.64%` (`1.57x`, NOT 2-3x) while `both_ok` RISES `60.61% -> 70.83%`; `conesep` `4.55% -> 12.88%` (`2.83x`) while `both_ok` RISES `67.80% -> 77.65%`; `sprc` `4.55% -> 14.39%` (`3.16x`), `both_ok` `73.86% -> 72.35%`.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/train_v2.py:1052-1081,1478-1575"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/v06_training/pinpoint_e02/*/*.json (36 files)",
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:25,56,126",
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RERUN_V2_REPORT.md:15,114-128,260"
+      ],
+      "supporting_evidence": "Zero `.pt` checkpoints exist anywhere under `probe_runs/`, `clip4cir` violates `1.57x` (not 2-3x), and `both_ok` actually improves on 2/3 models under `pp_ref_negative`.",
+      "counter_evidence": "`RefCopy@1` collapse (`87.2%->0.8%`, `49.7%->0.4%`, `16.7%->0.6%`) and `NoRefFull mAP@10` drop (`-0.0765`, `-0.1114`, `-0.0891`) under `pp_ref_negative` ARE valid.",
+      "verdict": "CONFIRMED",
+      "explanation": "Synthesizing proxy 4-cand `edit_only_viol_cat` rates into a causal '2-3x F26 preservation violation' overstates `clip4cir` (`1.57x`), ignores `both_ok` gains on 2/3 models, and relies on unverified `A07a` proxies.",
+      "impact_scope": "V06 PinPoint F26 audit (`36` JSONs) & v2 causal claims.",
+      "next_action": "Retract '2-3x F26 preservation violation' causal claim in CPU Job 5 / v3 docs; keep valid `RefCopy@1` & `corpus_full` `raw/NoRef mAP@10`; do not retrain historical V06 PP."
+    },
+    {
+      "claim_id": "A08",
+      "group": "A08",
+      "statement_checked": "Is V03 `test_v03 (n=120)` built from v1 `e04_f28` strata (`clip_hit_blip_miss`, `blip_hit_clip_miss`, pinned `q1665`), contradicting `run_manifest_v2.json`'s `independent_confirmation` label?",
+      "commit_and_scope": "e38caf1 / 41394d8 — `cohorts_v2['v03_test']` & `run_manifest_v2.json:34`.",
+      "verification_method": "Code inspection of `cohorts_v2.py:1966-2010` + set intersection with v1 `diagnostic_cohorts.json` and `EDIR/splits/70_10_20_seed42/test.jsonl`.",
+      "input_expected_actual": "`test_v03` (`n=120`) comprises `clip_hit_blip_miss: 30` + `blip_hit_clip_miss: 30` (both drawn from v1 `e04_f28`) + pinned `q1665` + `representative: 59` (disjoint from v1 `e04_f28`). Yet `run_manifest_v2.json:34` tags V03 `'independent_confirmation'`. Nuance: `v03_dev (n=60)` uses EDIR val; `811/1003` EDIR test queries (`800` queries across `767` scenes disjoint from both `v03_test` and `v1_f28` scenes) remain untouched by V03/v1_f28.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/cohorts_v2.py:1966-2010"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/manifest/run_manifest_v2.json:34",
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/manifest/cohorts_v2.json",
+        "workbench/artifacts/probe_runs/20261128_one_run/manifest/diagnostic_cohorts.json"
+      ],
+      "supporting_evidence": "Exact `60/120` + `q1665` overlap with v1 `e04_f28` verified on disk.",
+      "counter_evidence": "59/120 representative queries and 60 `v03_dev` val queries did not come from `e04_f28`, and `767` EDIR test scenes remain completely untouched by V03/v1_f28 selection.",
+      "verdict": "CONFIRMED",
+      "explanation": "`test_v03` is a diagnostic-enriched sample overlapping v1 hypothesis-generating strata (`diagnostic_enriched_sample` / `reanalysis_of_seen_test`), NOT independent confirmation.",
+      "impact_scope": "Provenance of all 16 `v03_causal_v2.json` files and v2 'held-out V03' wording.",
+      "next_action": "Relabel `test_v03` as `diagnostic_enriched_sample` / `reanalysis_of_seen_test`; lock `edir_v03_holdout (n=120)` strictly from the `767` untouched EDIR test scenes before running GPU Job 2."
+    },
+    {
+      "claim_id": "A09a",
+      "group": "A09",
+      "statement_checked": "Does `qformer_top4_tok_drop` drop 4 internal Q-Former query tokens, or take the 5th-largest cosine over 32 gallery tokens per `(query, candidate)`?",
+      "commit_and_scope": "e38caf1 / 41394d8 — V03 across 10 BLIP-2 models (`suites_core_v2.py`).",
+      "verification_method": "Code inspection of `suites_core_v2.py:1053-1075` + cross-check with `CIR_RERUN_V2_REPORT.md` & `CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md`.",
+      "input_expected_actual": "`L1070-1071`: `all_tok = torch.einsum('bd,nkd->bnk', qf_b, tf)` computes cosines between 1D query `q_base` `[n,256]` and 32 gallery tokens `g_feats` `[28645,32,256]`, then `topk(5, dim=-1).values[..., -1]` picks the 5th-largest gallery-token score per pair (`qformer_sham4_tok_drop` masks 4 random gallery indices `0..31` per query). Docs call this 'Xóa top-4 token Q-Former'.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/suites_core_v2.py:1053-1075",
+        "workbench/probes_v2/report_v2.py:2503"
+      ],
+      "artifacts_and_digests": [
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RERUN_V2_REPORT.md:14,75,78",
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:50"
+      ],
+      "supporting_evidence": "`q_base` is already a 1D vector (`dim()==2`); the 32-token dimension belongs strictly to `g_feats` (gallery tokens).",
+      "counter_evidence": "The operation itself runs cleanly as a post-hoc scoring ablation across gallery MaxSim tokens.",
+      "verdict": "CONFIRMED",
+      "explanation": "V2 implemented a per-(query, candidate) gallery-token score-order ablation (`5th-largest cosine`) and mislabeled it as deleting 4 internal Q-Former query tokens.",
+      "impact_scope": "All 10 BLIP-2 `qformer_top4_tok_drop` / `qformer_sham4_tok_drop` results and V03 mechanism claims.",
+      "next_action": "Rename v2 operation to `gallery_token_score_order_ablation` (+ `gallery_token_score_order_sham`); run genuine internal Q-Former query-token mask + `hook_noop` parity (`<1e-6`) + sham in GPU Job 2 (`sprc`, `conesep`)."
+    },
+    {
+      "claim_id": "A09b_targetpad",
+      "group": "A09",
+      "statement_checked": "Suspected mapping bug in `_map_box_targetpad`: does ROI patch selection misalign after `TargetPad(1.25)`?",
+      "commit_and_scope": "e38caf1 / HEAD 41394d8 — `_map_box_targetpad` in `suites_core_v2.py` across 120 `test_v03` images.",
+      "verification_method": "Exact geometric parity check vs `SPRC/src/data_utils.py:41-68` + empirical patch-coverage & `|pos-ref|` pixel-diff audit on all `120` `test_v03` images.",
+      "input_expected_actual": "Across all 120 images (aspect ratios `1.00..2.51`, median `1.30`), `_map_box_targetpad` hits `21..49` `16x16` patches (median `36`, `0` empty boxes; `conesep` `mean_symmetric_vit_tokens_dropped = 33.38`), capturing mean `29.13%` (med `26.09%`) of `[224,224]` `|pos-ref|` diff vs random sham `13.83%` (`12.72%`), beating sham on `119/120 (99.17%)` images.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/suites_core_v2.py:833-886",
+        "workbench/third_party/SPRC/src/data_utils.py:41-68"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/models/edir/conesep/v03_causal_v2.json"
+      ],
+      "supporting_evidence": "Exact match to `TargetPad(1.25) -> Resize(224) -> CenterCrop(224)` transform and `119/120` capture advantage over random sham.",
+      "counter_evidence": "None.",
+      "verdict": "REFUTED",
+      "explanation": "`_map_box_targetpad` is geometrically exact and accurately targets the modified ROI patches on the preprocessed 224x224 tensor.",
+      "impact_scope": "Confirms validity of V03 `oracle_roi_drop` / `saliency_sham_drop` / `random_sham_drop` spatial patch masking.",
+      "next_action": "Preserve `_map_box_targetpad` unchanged; do not alter valid TargetPad geometry."
+    },
+    {
+      "claim_id": "A09b_clip_iou_ci",
+      "group": "A09",
+      "statement_checked": "Does `non_oracle_roi_box` have poor IoU with `oracle_roi_box`, does `v03_causal_v2.json` lack per-query records/CIs/TOST equivalence, and does Synthesis overclaim 'bác bỏ sạch' from non-significant ΔR@1?",
+      "commit_and_scope": "e38caf1 / 41394d8 — `arbiter_enrich_v2.py:55-98`, `v03_causal_v2.json`, Synthesis L50,125.",
+      "verification_method": "Exact IoU computation across `120` `test_v03` rows + schema inspection of 16 `v03_causal_v2.json` + 10 BLIP-2 distribution check.",
+      "input_expected_actual": "CLIP 4x4 `non_oracle_roi_box` achieves median IoU `0.0532` (mean `0.1690`) vs `oracle_roi_box`. `v03_causal_v2.json` has 0 per-query records, 0 CIs, 0 TOST bounds. Across 10 BLIP-2 (`n=120`, 1 query = `0.833 pp > 0.5 pp` manifest threshold), `oracle_roi_drop` has `delta_R@1` median `+0.83 pp` (`saliency_sham` `+0.83 pp`), YET `mean_delta_margin` median is `+0.00115 (9/10 > 0)` vs `random_sham_drop` `-0.00033 (2/10 > 0)` and `saliency_sham` `+0.00032`.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/arbiter_enrich_v2.py:55-98",
+        "workbench/probes_v2/suites_core_v2.py:1113-1190"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/models/edir/*/v03_causal_v2.json (16 files)",
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:50,125"
+      ],
+      "supporting_evidence": "Confirmed IoU `0.0532`, missing per-query records/CIs/TOST, and positive margin signal on 9/10 BLIP-2 ignored by 'bác bỏ sạch'.",
+      "counter_evidence": "`oracle_roi_drop` ΔR@1 (`+0.83 pp`) really fails to beat `saliency_sham_drop` (`+0.83 pp`) in discrete R@1.",
+      "verdict": "CONFIRMED",
+      "explanation": "Lack of significant discrete ΔR@1 on `n=120` (where 1 query = 0.83 pp) does not prove equivalence or refute a margin-level ROI effect (`9/10` BLIP-2 positive).",
+      "impact_scope": "V03 statistical inference and Synthesis L50/L125 conclusions.",
+      "next_action": "Persist per-query V03 records + source-group CIs + `roi_oracle/sham` & `roi_clip/sham` on `test_v03` and `edir_v03_holdout (n=120)` in GPU Job 2; replace 'bác bỏ sạch' with CI-bounded language."
+    },
+    {
+      "claim_id": "A10a",
+      "group": "A10",
+      "statement_checked": "Is `322/3500` (`9.20%`) an artifact of selecting ONE deterministic median-`sim_ref` sibling first rather than checking all siblings for common support?",
+      "commit_and_scope": "e38caf1 / 41394d8 — `train_v2.py:524-525` & `v06_edir_caliper_match.json`.",
+      "verification_method": "Code inspection + all-sibling caliper re-scan on `arbiter_clip/edir` (`corpus_train` other-scene `sim_ref < 0.99`) across all `3,500` EDIR train queries.",
+      "input_expected_actual": "`train_v2.py:524-525` picks `sib_cands[len(sib_cands)//2]` BEFORE matching (`338` in box `0.06` -> greedy SMD prune `322/3500 = 9.20%`). Searching ALL siblings finds box-`0.06` support for `1,066/3,500 (30.46%)` queries (`856` at `0.04`, `1,277` at `0.08`), including `744/3,178 (23.41%)` dropped queries (`16` pruned + `728` via another sibling). Nuance: `2,434/3,500 (69.54%)` still lack box-`0.06` support even across all siblings.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/train_v2.py:508-565"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/v06_training/v06_edir_caliper_match.json",
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RERUN_V2_REPORT.md:84,256",
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:115"
+      ],
+      "supporting_evidence": "Exact all-sibling computation on `arbiter_clip/edir` proves `1,066` queries have caliper-`0.06` matches (vs `322` retained).",
+      "counter_evidence": "`69.54%` (`2,434/3,500`) genuinely lack box-`0.06` support even across all siblings, confirming common support is still limited.",
+      "verdict": "CONFIRMED",
+      "explanation": "V2 overstated non-identifiability by `+21.3 pp` (`90.8%` vs true `69.5%`) because it tested only the median-`sim_ref` sibling; `322/3500` is specifically the algorithm-retained subset.",
+      "impact_scope": "V06 EDIR caliper training subset scope & non-identifiability claims.",
+      "next_action": "Re-label `322/3500` as 'algorithm-retained median-sibling caliper subset', publish exact all-sibling caliper support (`1,066/3,500` = `30.46%`) & SMD balance in CPU Job 5 without re-running V06 training."
+    },
+    {
+      "claim_id": "A10b",
+      "group": "A10",
+      "statement_checked": "Do V06 seeds `42, 43, 44` reset to identical pretrained/base weights across seeds (`paired stochastic repeats`) rather than independent initializations?",
+      "commit_and_scope": "e38caf1 / 41394d8 — V06 EDIR (63 runs), PP E02 (36 runs), E16 (18 runs).",
+      "verification_method": "Code trace of `_TrainableCIR` construction and `reset_to_init()` in `train_v2.py` & `train_arms.py`.",
+      "input_expected_actual": "`train_v2.py:1125,1404,1605` instantiates `_TrainableCIR` ONCE before `for sd in seeds:`; `_build_base()` captures `self.base_state` once (including `clip4cir`'s randomly initialized `Combiner`); `L1203,1485,1765` call `wrapper.reset_to_init()` reloading identical `base_state` for seeds `42, 43, 44`.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/train_v2.py:1125,1202-1203,1404,1484-1485,1605,1763-1765",
+        "workbench/probes/train_arms.py:165-248"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/v06_training/{edir,pinpoint_e02,e16}/"
+      ],
+      "supporting_evidence": "Direct code path shows identical `base_state` across all 3 seeds even for random `Combiner` weights.",
+      "counter_evidence": "Paired stochastic repeats still validly measure batch-order, dropout, and sampling variance cleanly across arms within each seed.",
+      "verdict": "CONFIRMED",
+      "explanation": "V06 3-seed runs measure stochastic training variance from a shared initialization, not initialization variability.",
+      "impact_scope": "All 117 V06/E16 training JSONs.",
+      "next_action": "Explicitly scope V06 3-seed uncertainty as `paired stochastic repeats (fixed base initialization)` in CPU Job 5 / v3 docs."
+    },
+    {
+      "claim_id": "A10c",
+      "group": "A10",
+      "statement_checked": "Does E17 `epoch_1_scene_lock_flag` use `R@10 >= 0.90` as a proxy rather than direct Epoch-1 `Scene@1`, and does Synthesis misstate this?",
+      "commit_and_scope": "e38caf1 / 41394d8 — `train_arms.py:149`, `v1_e17_history_reanalysis.json`, Synthesis L51.",
+      "verification_method": "Code inspection of `train_arms.py:149` + directory audit of `benchmark_runs/edir/` & `v06_training/edir/`.",
+      "input_expected_actual": "`train_arms.py:149`: `bool(ds == 'edir' and ep1 and ep1.get('R@10') is not None and ep1['R@10'] >= 0.90)` (`12/16` True EDIR, `0/16` PP). Official `benchmark_runs/edir/70_10_20_seed42/*/` lack epoch-1 checkpoints/predictions (`0/16` direct ep1 `Scene@1`). Yet `CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:51` writes `'12/16 mô hình khóa Scene@1 ngay từ Epoch 1'`. Meanwhile V06 `baseline_0pct` DOES log direct ep1 `Scene@1` (`clip4cir 95.45%`, `conesep 79.33%`, `sprc 24.69%`).",
+      "code_paths_and_lines": [
+        "workbench/probes/train_arms.py:149",
+        "workbench/probes_v2/v1_reanalysis.py"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/v1_reanalysis/v1_e17_history_reanalysis.json",
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:51"
+      ],
+      "supporting_evidence": "Exact definition uses `ep1['R@10'] >= 0.90` and `benchmark_runs` lacks ep1 predictions to compute Scene@1.",
+      "counter_evidence": "V06 `baseline_0pct` runs DO provide direct ep1 `Scene@1` for `clip4cir`, `conesep`, `sprc` (`sprc` stays at `24.69%`, consistent with its `flag=False`).",
+      "verdict": "CONFIRMED",
+      "explanation": "12/16 is an epoch-1 `R@10 >= 0.90` proxy, NOT direct `Scene@1` (which is unavailable for 13/16 benchmark runs without epoch-1 checkpoints).",
+      "impact_scope": "E17 `epoch_1_scene_lock_flag` and Synthesis L51 wording.",
+      "next_action": "Rename flag -> `epoch_1_val_r10_ge_090_proxy` and report direct V06 ep1 `Scene@1` separately in CPU Job 5; mark remaining 13/16 direct ep1 `Scene@1` as unavailable."
+    },
+    {
+      "claim_id": "A10d",
+      "group": "A10",
+      "statement_checked": "Does `report_v2.py` ignore the pre-registered `2 pp` threshold (`F14_same_scene_vs_matched_other_min`), overclaiming ConeSep (`+1.50 pp`), and how well did v2 report SPRC's reversal?",
+      "commit_and_scope": "e38caf1 / 41394d8 — `run_manifest_v2.json:29`, `report_v2.py`, `CIR_RERUN_V2_REPORT.md`.",
+      "verification_method": "Search for `practical_effect_thresholds` in `report_v2.py` + exact 3-seed arithmetic on `v06_training/edir/*/*.json` + line read of `CIR_RERUN_V2_REPORT.md`.",
+      "input_expected_actual": "`run_manifest_v2.json:29` sets `F14_same_scene_vs_matched_other_min: 0.02` (`2.00 pp`). `report_v2.py` matches `'practical_effect_thresholds'` `0` times. 3-seed EDIR `ss25 - oth25` means: `clip4cir` `+0.133 pp` (`25.690% vs 25.557%`), `conesep` `+1.496 pp` (`39.116% vs 37.620% < 2.00 pp`), `sprc` `-1.728 pp` (`34.629% vs 36.358%`). `CIR_RERUN_V2_REPORT.md:257` calls ConeSep `'hưởng lợi thực sự'` without flagging `<2.00 pp`, BUT `L15,29,94,223,258` prominently highlights SPRC's negative reversal and tags F14 `MIXED_OR_MODEL_DEPENDENT`.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/report_v2.py:2887"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/manifest/run_manifest_v2.json:29",
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/v06_training/edir/*/seed*_*.json",
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RERUN_V2_REPORT.md:15,29,94,223,257-258"
+      ],
+      "supporting_evidence": "Zero enforcement of pre-registered `2.00 pp` threshold in `report_v2.py` and literal `'hưởng lợi thực sự'` on `+1.496 pp`.",
+      "counter_evidence": "V2 Report DID prominently expose SPRC's reversal (`34.63%` vs `36.36%`) across Executive Summary, delta table, Section 4.1, matrix, and Section 10.3.",
+      "verdict": "PARTIALLY_CONFIRMED",
+      "explanation": "Omission of the pre-registered `2 pp` practical threshold (`+1.50 pp < 2.00 pp` on ConeSep) is confirmed, whereas v2 did not hide SPRC's reversal.",
+      "impact_scope": "F14 decision framing in v3 and V06 3-seed reporting.",
+      "next_action": "Explicitly enforce `F14_same_scene_vs_matched_other_min = 0.02` (`2.00 pp`) strictly for the F14 contrast in CPU Job 5 / v3 docs, noting ConeSep `+1.496 pp < 2.00 pp` alongside SPRC reversal `-1.728 pp`."
+    },
+    {
+      "claim_id": "A11a",
+      "group": "A11",
+      "statement_checked": "Does E04 BH-FDR use bootstrap-tail `p_onesided` instead of `p_perm_empirical` (`K=25`), shifting rejections (`201/212` vs `198/212`)?",
+      "commit_and_scope": "e38caf1 / 41394d8 — `e04_probe_v2.py` & `aggregated/e04_probes_v2.json` (`212` tests).",
+      "verification_method": "Code inspection of `e04_probe_v2.py:605,734,929-930` + exact BH-FDR recomputation on `e04_probes_v2.json`.",
+      "input_expected_actual": "`max|bh_fdr_table[k]['p_raw'] - p_onesided| = 0.0`; `max|p_raw - p_perm_empirical| = 0.576923`. `BH(p_onesided) = 201/212` rejected vs `BH(p_perm_empirical) = 198/212` (`198` tests tied at `1/26 = 0.03846154` get `q_BH = 0.041181 <= 0.05`; `11`-cell diff: `7` boot-only vs `4` perm-only). `K=25` cannot resolve individual `p < 0.0385`.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/e04_probe_v2.py:605,734,929-930"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/aggregated/e04_probes_v2.json (sha256: 30d8d6d0d46ce0bde1d20669a178836b40edc57793601a2b1c6d01b3e7229456)"
+      ],
+      "supporting_evidence": "Exact 212-test BH recomputation reproduces `201` vs `198` and all 11 flipped cells (`csmcir/F09`, `encoder/F09`, `hint/F09`, `tgcir/F09`, `mtst_ptha/F23`, `tme/F23`, `clvcnet/collar|shirt` vs `clip4cir/F23`, `clvcnet/F09`, `conesep/F23`, `limn/F23`).",
+      "counter_evidence": "All `156` `.npz` representation files are intact on disk, enabling full CPU recomputation.",
+      "verdict": "CONFIRMED",
+      "explanation": "V2 mixed two different p-value families in the BH-FDR ledger (`p_onesided` cluster-bootstrap vs `p_perm_empirical` with insufficient `K=25`).",
+      "impact_scope": "All `212` E04/V01 FDR test claims.",
+      "next_action": "Run CPU Job 4 on existing `156` `.npz` files: audit exact `201/212` vs `198/212` diff, run `fixed_predictor_group_perm (B=999, p_min=0.001)` across all `212` cells, and `full_pipeline_refit_perm (B=99)` on targeted diagnostic probes, clearly separating the two nulls."
+    },
+    {
+      "claim_id": "A11b_wraparound",
+      "group": "A11",
+      "statement_checked": "Does E16 12-batch gradient CI wrap around `Vehicles` (`n=24`) & `Animals` (`n=71`), omit batch IDs, use IID bootstrap, save 0 checkpoints/per-query, and eval only `corpus_test`?",
+      "commit_and_scope": "e38caf1 / 41394d8 — `v06_training/e16/` (21 JSONs).",
+      "verification_method": "Code inspection of `train_v2.py:1654-1739` + exact JSON inspection of `v06_training/e16/*`.",
+      "input_expected_actual": "`Vehicles` (`n=24`, `5` unique refs) & `Animals` (`n=71`, `17` refs) wrap around `12x16 = 192` draws (`Vehicles` `16/16` max overlap, `66/66` batch pairs overlap; `Animals` `14/16`, `22/66`). `L1732-1734` uses IID `rng_ci.integers(0,12,size=(2000,12))`; `e16_multibatch_grad_ci.json` saves 0 batch query IDs; `seed*_mixed_*.json` evaluate ONLY `corpus_test (8,609)` with 0 `.pt` / 0 per-query records.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/train_v2.py:1654-1739"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/v06_training/e16/*/e16_multibatch_grad_ci.json (3 files)",
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/v06_training/e16/*/seed*_*.json (18 files)"
+      ],
+      "supporting_evidence": "Wraparound counts, IID bootstrap code, missing batch IDs, and `corpus_test`-only outputs directly verified.",
+      "counter_evidence": "`domain_batching_meta` already explicitly sets `strictly_disjoint: False, wraparound: True` for `Vehicles` and `Animals`, and `CIR_RERUN_V2_REPORT.md:137` discloses wraparound.",
+      "verdict": "CONFIRMED",
+      "explanation": "Bootstrap CIs on `Vehicles` and `Animals` treat overlapping wrapped draws as 12 IID batches, missing batch IDs preclude exact post-hoc resampling, and E16 training evals are strictly `corpus_test (8,609)`.",
+      "impact_scope": "E16 gradient cosine CIs & PCGrad `corpus_test` claims (`F18`).",
+      "next_action": "CPU Job 5 performs 100% READ-ONLY audit of existing `v06_training/e16/`; ZERO new E16 runs (`deferred_out_of_scope`)."
+    },
+    {
+      "claim_id": "A11b_arm_match",
+      "group": "A11",
+      "statement_checked": "Audit check asking whether `mixed_balanced_top7` and `mixed_pcgrad_top7` arms in E16 fail to match initialization, RNG, exposure, steps, effective batch, or trainable parameters.",
+      "commit_and_scope": "e38caf1 / 41394d8 — 18 `seed*_mixed_*.json` in `v06_training/e16/`.",
+      "verification_method": "Code trace of `train_v2.py:1755-1820` & `train_arms.py:291-294` + verification of saved `exposure_per_domain` and `total_steps` across all 18 JSONs.",
+      "input_expected_actual": "Across all 3 models x 3 seeds: both arms call `_seed_all(sd)`, `rng_a = random.Random(sd)`, `wrapper.reset_to_init()`, `total_steps = 240`, `total_exposures = 7680` (`16*2=32` effective batch), identical `exposure_per_domain`, and identical `wrapper.trainable_params()` (`clip+combiner` for `clip4cir`, non-ViT trainable params for `conesep`/`sprc`).",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/train_v2.py:1755-1820",
+        "workbench/probes/train_arms.py:291-294"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/v06_training/e16/*/seed*_*.json (18 files)"
+      ],
+      "supporting_evidence": "Exact parameter/RNG/exposure/step parity verified in both code and all 18 JSON files.",
+      "counter_evidence": "Evaluation remains scoped to `corpus_test (8,609)` and fixed-init paired repeats (`A10b`, `A11b_wraparound`).",
+      "verdict": "REFUTED",
+      "explanation": "The paired `mixed_balanced_top7` vs `mixed_pcgrad_top7` comparison on `corpus_test` is cleanly matched across all execution hyperparameters and parameter subsets.",
+      "impact_scope": "Validates internal comparability of existing E16 PCGrad vs Balanced `corpus_test` results.",
+      "next_action": "Record clean arm comparability in read-only E16 audit (`CPU Job 5`); keep `corpus_full` & additional E16 runs `deferred_out_of_scope`."
+    },
+    {
+      "claim_id": "A11c_pp",
+      "group": "A11",
+      "statement_checked": "Audit check asking whether PinPoint E15 Part B (`pool=16`, `n_pos=1..4`) `pool_absent` contains unrecorded official GT positives.",
+      "commit_and_scope": "e38caf1 / 41394d8 — `cohorts_v2['e15_finite']['pinpoint_dev'/'pinpoint_test']`.",
+      "verification_method": "Full overlap verification of `pool_absent` vs official PinPoint qrels (`positive_ids`) across all `250` dev & `400` test episodes + `e15_v2.json` check.",
+      "input_expected_actual": "`0/400` test and `0/250` dev `pool_absent` pools contain ANY official GT positive (even though `318/400` test queries have `>4` total GT positives); `judgement_scope = '100pct_official_explicit_qrels'`.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/cohorts_v2.py:1760-1850"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/manifest/cohorts_v2.json",
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/models/pinpoint/*/e15_v2.json (16 files)"
+      ],
+      "supporting_evidence": "Zero official GT positives in all 650 PinPoint `pool_absent` sets.",
+      "counter_evidence": "None against GT qrels completeness (`explicit_negatives` are official PinPoint qrels negatives; open-gallery unjudged images are excluded from this pool).",
+      "verdict": "REFUTED",
+      "explanation": "PinPoint E15 `pool=16` is genuinely 100% official GT qrels with zero missing labeled positives in `pool_absent`.",
+      "impact_scope": "Preserves PinPoint E15 Part B pool validity.",
+      "next_action": "Keep PinPoint E15 GT-qrels results (`AUROC=0.7170`, `FAR=64.50%`), scoped explicitly to the 2 tested heuristic detectors."
+    },
+    {
+      "claim_id": "A11c_edir_fiq",
+      "group": "A11",
+      "statement_checked": "Do EDIR (`pool=6`) and FIQ (`pool=12`) E15 pools include unverified negatives, and does v2 overgeneralize from 2 heuristic detectors to all abstention detectors?",
+      "commit_and_scope": "e38caf1 / 41394d8 — E15 EDIR & FIQ (`e15_v2.json`, Synthesis L109).",
+      "verification_method": "Inspection of `cohorts_v2['e15_finite']`, `e15_v2.json` `judgement_scope`, and v2 Report/Synthesis prose.",
+      "input_expected_actual": "EDIR `pool=6` combines 5 same-scene siblings + 1 unverified CLIP top-ranked other-scene negative (e.g. `510_007467935_6.png` vs `568_008291575_*`, tagged `all_6_same_scene_variants_plus_1_hard_other_scene`). FIQ `pool=12` uses `caption_verified_contradicting_negatives_split_disjoint` (caption-regex proxy). Part B tests ONLY 2 heuristic detectors (`top1_score_detector`, `margin_detector`). Counter-evidence: `CIR_RERUN_V2_REPORT.md:17,198` accurately reports FIQ `0.9251` and PP `0.7170`, whereas `Synthesis L109` generalizes from EDIR `0.5143` without noting detector scope.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/cohorts_v2.py:1760-1910",
+        "workbench/probes_v2/suites_extra_v2.py:1400-1560"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/models/{edir,fashioniq}/*/e15_v2.json (32 files)",
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RERUN_V2_REPORT.md:17,198",
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:109"
+      ],
+      "supporting_evidence": "Confirmed presence of 1 unverified CLIP `hard_other` in EDIR, regex proxy in FIQ, and only 2 evaluated heuristic detectors.",
+      "counter_evidence": "Report L17 & L198 properly disclosed EDIR `0.5143` vs FIQ `0.9251` contrast and tagged `judgement_scope` honestly.",
+      "verdict": "PARTIALLY_CONFIRMED",
+      "explanation": "EDIR/FIQ E15 pools lack 100% human negative verification (unlike PinPoint) and Part B cannot prove all abstention detectors fail, though v2 Report did not hide FIQ `0.9251`.",
+      "impact_scope": "E15 EDIR/FIQ pool provenance and `F17` detector scope.",
+      "next_action": "Include sample of E15 unverified EDIR `hard_other` / FIQ regex negatives in unified blind pack (`CPU Job 6`); narrow `F17` claims strictly to `top1_score` & `margin` detectors (`CPU Job 5`)."
+    },
+    {
+      "claim_id": "A11d_ckpt",
+      "group": "A11",
+      "statement_checked": "Are 0 `.pt/.pth/.ckpt` checkpoints saved under `probe_runs/` (63 dead `best_dev_ckpt` paths), and do suites outside E05/E08/E04 lack per-query records?",
+      "commit_and_scope": "e38caf1 / 41394d8 — entire `20261129_rerun_v2/` tree & `run_manifest_v2.json`.",
+      "verification_method": "Recursive `.pt/.pth/.ckpt` glob over `workbench/artifacts/probe_runs/` + existence check on all 63 `best_dev_ckpt` paths & 58 base checkpoints.",
+      "input_expected_actual": "`0` `.pt/.pth/.ckpt` files exist under `probe_runs/`; `0/63` `best_dev_ckpt` files referenced by `v06_training/edir/*/*.json` exist on disk. Per-query records exist ONLY for E05 (`48+1` JSONLs), E08 (`16+16` records), E04 (`156` `.npz` reps), and E18 (`unblind_key.json`). Counter-evidence: `58/58` base/official checkpoint files in `run_manifest_v2.json` DO exist on disk.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/train_v2.py:1197,1270-1320,1554-1567"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/ (1,253 files, 0 .pt/.pth/.ckpt)"
+      ],
+      "supporting_evidence": "Filesystem check confirms 0 `.pt` under `probe_runs/` and `58/58` base checkpoints intact under `benchmark_runs/` & `checkpoint_selection/`.",
+      "counter_evidence": "Base panel evaluations can still be reproduced from the `58/58` base checkpoints without re-training.",
+      "verdict": "CONFIRMED",
+      "explanation": "V06/V05/E16 fine-tuned checkpoints were discarded after evaluation, and most suites outside E05/E08/E04 stored summary JSONs only.",
+      "impact_scope": "V06/V05/E16 post-hoc re-evaluation and summary-only suites.",
+      "next_action": "Record full inventory in `artifact_inventory_v3`; persist checkpoints/heads & per-query records in ALL new v3 kept jobs (Jobs 1, 2, 3, 6); DO NOT retrain V06/E16 to recover discarded `.pt`s."
+    },
+    {
+      "claim_id": "A11d_sha",
+      "group": "A11",
+      "statement_checked": "Do `worker_v2.py` (`ckpt_sha`) and `manifest_v2.py` (`sha256_fast_header`) hash only `size + first 2MiB + last 2MiB` instead of full SHA-256?",
+      "commit_and_scope": "e38caf1 / 41394d8 — `worker_v2.py:86-105`, `manifest_v2.py:69-81`, `DONE_V2.json`.",
+      "verification_method": "Code inspection + key inspection of `run_manifest_v2.json` and `DONE_V2.json`.",
+      "input_expected_actual": "Both functions read `sample_bytes = 2*1024*1024` head + tail + file size (`run_manifest_v2.json` names field `fast_sha256`, while `DONE_V2.json` calls the 16-char prefix `ckpt_sha`).",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/worker_v2.py:86-105",
+        "workbench/probes_v2/manifest_v2.py:69-81"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/manifest/run_manifest_v2.json",
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/models/*/*/DONE_V2.json"
+      ],
+      "supporting_evidence": "Code uses 2MiB head+tail+size (`sha256_fast_header` & `_compute_ckpt_sha`); `DONE_V2.json` does not label it as fast fingerprint.",
+      "counter_evidence": "`run_manifest_v2.json` accurately names the digest `fast_sha256` and `manifest_v2.py:57-66` implements full `sha256_file` for smaller artifacts.",
+      "verdict": "CONFIRMED",
+      "explanation": "Fast fingerprints were used for checkpoints, mislabeled `ckpt_sha` in `DONE_V2.json`.",
+      "impact_scope": "Checkpoint provenance labeling.",
+      "next_action": "Compute & store full `sha256` ONCE for all `58/58` base checkpoints (already executed in `artifact_inventory_v3.json`) and label 2MiB head+tail digests explicitly as `fast_fingerprint` in v3."
+    },
+    {
+      "claim_id": "A11d_verify",
+      "group": "A11",
+      "statement_checked": "Does `verify_v2.py` trust pre-saved `unit_test_results.json` instead of running `test_logic_v2.py` live and verify V03/most suites via summary scalars only?",
+      "commit_and_scope": "e38caf1 / 41394d8 — `verify_v2.py` & `verify_v2_report.json`.",
+      "verification_method": "Code inspection of `verify_v2.py:122-132,140-236`.",
+      "input_expected_actual": "`L123-131` only opens `manifest/unit_test_results.json` (`15/15`) without executing `test_logic_v2.py`. `L140-226` genuinely re-reduces E05 JSONLs (`52` cells) & EDIR E08 `records` (`16` models), whereas `L227-235` checks V03 ONLY via `test_v03['sanity_checks']` summary scalars, and E11/E14/V05/V06/V07/E18 via summary keys only.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/verify_v2.py:122-132,140-236"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/aggregated/verify_v2_report.json"
+      ],
+      "supporting_evidence": "Direct inspection shows zero subprocess/import execution of `test_logic_v2.py` inside `verify_v2.py`.",
+      "counter_evidence": "The independent E05 JSONL reducer (`52/52` cells) inside `verify_v2.py:140-190` IS genuine.",
+      "verdict": "CONFIRMED",
+      "explanation": "v2 verification trusted stale `unit_test_results.json` and checked only summary scalars for V03 and most suites outside E05/EDIR-E08.",
+      "impact_scope": "v2 verification rigor and `verify_v2_report.json`.",
+      "next_action": "Build v3 verifier that executes live tests (`T01-T22`) and validates independent raw reducers with intentional negative-fixture mutation checks (`T22`)."
+    },
+    {
+      "claim_id": "A12_484",
+      "group": "A12",
+      "statement_checked": "Does `CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md` multiply two marginal rates across different arms/models (`0.977 x 49.55% ≈ 48.4%`, `+10.0 pp`) as an expected end-to-end R@1 forecast?",
+      "commit_and_scope": "41394d8 — `CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:63-64,141,209`.",
+      "verification_method": "Exact line inspection and search across all v2 docs and `report_v2.py`.",
+      "input_expected_actual": "Synthesis L60-64 multiplies `Scene@1 = 0.977` (`conesep baseline` / `sprc`) by `ForcedWithinScene_R@1 = 49.55%` (`sprc samescene_100pct`) = `48.4%` (`+10.0 pp`). Zero end-to-end 2-stage runs produced `48.4%` (`CIR_RERUN_V2_REPORT.md` & `report_v2.py` have `0` occurrences).",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/report_v2.py"
+      ],
+      "artifacts_and_digests": [
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:63-64,141,209"
+      ],
+      "supporting_evidence": "Multiplying marginal accuracies from two incompatible arms assumes conditional independence and ignores reranker errors across top-50 candidates from multiple scenes.",
+      "counter_evidence": "Note `CIR_RERUN_V2_REPORT.md` did NOT make this 48.4% claim.",
+      "verdict": "CONFIRMED",
+      "explanation": "The `48.4% / +10.0 pp` forecast is an invalid cross-arm marginal product, NOT an empirical measurement.",
+      "impact_scope": "Synthesis L63-64, L141, L209.",
+      "next_action": "Withdraw `48.4% / +10.0 pp` forecast completely in v3 docs; DO NOT build a standalone retrieve->rerank pipeline or retrain V06 to test it (`deferred_out_of_scope`)."
+    },
+    {
+      "claim_id": "A12_delta_lin",
+      "group": "A12",
+      "statement_checked": "Does Synthesis L145 propose linear edit-delta scoring `q_edit^T (e_edit(c) - e_edit(I_ref))` without noticing constant-offset invariance?",
+      "commit_and_scope": "41394d8 — `CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:145`.",
+      "verification_method": "Algebraic identity proof on line 145 formula.",
+      "input_expected_actual": "`q_edit^T (e_edit(c) - e_edit(I_ref)) = q_edit^T e_edit(c) - q_edit^T e_edit(I_ref)`. For any fixed query `(I_ref, T)`, `-q_edit^T e_edit(I_ref)` is identical for every gallery candidate `c`, giving the exact same ranking as `q_edit^T e_edit(c)` unless followed by candidate-dependent normalization/nonlinearity.",
+      "code_paths_and_lines": [],
+      "artifacts_and_digests": [
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:145"
+      ],
+      "supporting_evidence": "Linear algebra identity holds unconditionally under inner product / fixed `I_ref`.",
+      "counter_evidence": "L145 mentions `(hoặc cross-attention cặp)` and L146 mentions a query-gated combination, where non-linearities or cosine normalization on `e_edit(c)-e_edit(I_ref)` WOULD break invariance — that distinction was omitted.",
+      "verdict": "CONFIRMED",
+      "explanation": "Unnormalized linear difference scoring cannot change candidate rankings; any real architectural effect must come from normalization (`||e_c - e_ref||`), nonlinearity, or pairwise cross-attention.",
+      "impact_scope": "Synthesis L145 architectural hypothesis.",
+      "next_action": "Clarify exact algebraic invariance of unnormalized linear delta vs candidate-normalized / nonlinear / cross-attention delta heads in `CIR_BACKBONE_RESEARCH_DIRECTIONS_V3.md`."
+    },
+    {
+      "claim_id": "A12_unsigned_dot",
+      "group": "A12",
+      "statement_checked": "Does Synthesis falsely state 'tích vô hướng không dấu' and elevate Pareto trade-off on 3 arms into a single-vector impossibility theorem?",
+      "commit_and_scope": "41394d8 — `CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:17,40,47,157,175,230`.",
+      "verification_method": "Exact text audit and inner-product sign property check.",
+      "input_expected_actual": "Synthesis L175 literally writes `'dưới tích vô hướng không dấu!'` (false: cosine/dot product in `R^d` takes values in `[-1, 1]`, i.e., signed). Lines 17, 40, 47, 157, 230 present empirical Pareto trade-offs across 3 fine-tuned arms as a geometric impossibility wall for single-vector spaces.",
+      "code_paths_and_lines": [],
+      "artifacts_and_digests": [
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:17,40,47,157,175,230"
+      ],
+      "supporting_evidence": "Verbatim quote at L175 and empirical counterexample (`V07 GME-2B` single-vector generalist achieves positive net synergy on 3/3 benchmarks & 16.49% on EDIR negation).",
+      "counter_evidence": "Contrastive training under standard InfoNCE on same-scene vs cross-scene distributions DOES empirically exhibit tension in the tested single-vector fine-tunes (`V06`), which is a training/objective/capacity trade-off rather than a mathematical theorem.",
+      "verdict": "CONFIRMED",
+      "explanation": "Inner products are signed, and empirical Pareto trade-offs under InfoNCE fine-tuning do not constitute a geometric impossibility proof for single vectors.",
+      "impact_scope": "Synthesis Section 1.1 & Section 3/5.",
+      "next_action": "Remove 'tích vô hướng không dấu' and reframe the 1-vector wall as an observed empirical training/capacity trade-off rather than mathematical impossibility."
+    },
+    {
+      "claim_id": "A12_ep1_scene1",
+      "group": "A12",
+      "statement_checked": "Does Synthesis L51 misstate E17's `R@10 >= 0.90` flag as `'12/16 mô hình khóa Scene@1 ngay từ Epoch 1'`?",
+      "commit_and_scope": "41394d8 — `CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:51`.",
+      "verification_method": "Cross-check Synthesis L51 against `train_arms.py:149` and `v1_e17_history_reanalysis.json`.",
+      "input_expected_actual": "Synthesis L51 states `'Quỹ đạo E17 cho thấy 12/16 mô hình khóa Scene@1 ngay từ Epoch 1'`, whereas `train_arms.py:149` measures `ep1['R@10'] >= 0.90` (not `Scene@1`), and `benchmark_runs` lacks ep1 predictions.",
+      "code_paths_and_lines": [
+        "workbench/probes/train_arms.py:149"
+      ],
+      "artifacts_and_digests": [
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:51",
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/v1_reanalysis/v1_e17_history_reanalysis.json"
+      ],
+      "supporting_evidence": "Exact quote at L51 vs exact code at `train_arms.py:149`.",
+      "counter_evidence": "V06 `baseline_0pct` direct ep1 `Scene@1` (`clip4cir 95.45%`, `conesep 79.33%`, `sprc 24.69%`) is accurately quoted right after in L51.",
+      "verdict": "CONFIRMED",
+      "explanation": "L51 conflated the `R@10 >= 0.90` proxy flag over 16 benchmark logs with direct Epoch-1 `Scene@1`.",
+      "impact_scope": "Synthesis L51.",
+      "next_action": "Replace with exact wording `ep1 val R@10 >= 0.90 proxy (12/16)` alongside direct V06 ep1 `Scene@1` (`clip4cir 95.45%`, `conesep 79.33%`, `sprc 24.69%`)."
+    },
+    {
+      "claim_id": "A12_100pct_clean",
+      "group": "A12",
+      "statement_checked": "Does Synthesis overclaim `'kiểm toán sạch 100%!'` / `'0 errors / 0 warnings'` despite unresolved `awaiting_human`, `corpus_test`-only gaps, and audit bugs?",
+      "commit_and_scope": "41394d8 — `CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:6,182,209`.",
+      "verification_method": "Text check of Synthesis L6, L182 vs `v08_status.json`, `v07_gme_pinpoint.json`, `v06_training/e16/`, and A01-A11 findings.",
+      "input_expected_actual": "Synthesis L182 writes `'đều đã chạy xong và kiểm toán sạch 100%!'` and L6 writes `'0 errors / 0 warnings'`, ignoring `E18/V08 = awaiting_human (0/181)`, `V07 PP = corpus_test (8,609)`, `E16 = corpus_test (8,609)`, E04 BH-FDR `p_onesided` bug, and `0` `.pt` V06 checkpoints.",
+      "code_paths_and_lines": [],
+      "artifacts_and_digests": [
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:6,182",
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RERUN_V2_REPORT.md:8",
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/aggregated/verify_v2_report.json"
+      ],
+      "supporting_evidence": "Verbatim overstatement at Synthesis L182 contradicts `awaiting_human`, `corpus_test` restrictions, and confirmed A01-A11 flaws.",
+      "counter_evidence": "`CIR_RERUN_V2_REPORT.md:8` honestly declared `E18/V08 = awaiting_human` and `corpus_test` limits.",
+      "verdict": "CONFIRMED",
+      "explanation": "Automated `verify_v2_report.json` returning `0 errors / 0 warnings` checked v2 summary invariants only and could not certify scientific or semantic closure.",
+      "impact_scope": "Synthesis L6, L182 & v2 closure framing.",
+      "next_action": "Remove `'kiểm toán sạch 100%'` and track explicit multi-dimensional statuses (`execution_status`, `label_status`, `evidence_level`, `scope_decision`) in `coverage_matrix_v3`."
+    },
+    {
+      "claim_id": "A12_navit",
+      "group": "A12",
+      "statement_checked": "Does Synthesis L159 claim `Qwen2-VL-2B` NaViT solves `F08/F09/F10` without any GME E11/NaViT evidence (`DONE.json` fixes `224x224`, `max_image_tokens=64`)?",
+      "commit_and_scope": "41394d8 — `CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:159` & `v07_gme_generalist/DONE.json`.",
+      "verification_method": "Cross-check Synthesis L159 against `v07_gme.py`, `v07_gme_generalist/DONE.json`, and `v07_gme_edir.json`.",
+      "input_expected_actual": "Synthesis L159 states `Qwen2-VL-2B` `'hỗ trợ độ phân giải động NaViT, giải quyết luôn nút thắt 224px cố định cho F08/F09/F10'`. Meanwhile `DONE.json` fixes `image_resolution: '224x224', min_image_tokens: 64, max_image_tokens: 64`, and E11 OCR/count/geom was NEVER run on GME.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/v07_gme.py:1095"
+      ],
+      "artifacts_and_digests": [
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:159",
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/v07_gme_generalist/DONE.json"
+      ],
+      "supporting_evidence": "Assuming NaViT solves `F08/F09/F10` is unsupported by any GME resolution or E11 measurement.",
+      "counter_evidence": "V2 docs do NOT claim the evaluated V07 GME-2B run actually solved OCR/count (`DONE.json` transparently logs `224x224` / `64` tokens, and L159 sits in the proposed future Direction #2 section).",
+      "verdict": "PARTIALLY_CONFIRMED",
+      "explanation": "V2 docs did not misreport V07's actual `224x224` settings, but Synthesis L159 asserts without evidence that switching to NaViT resolves `F08/F09/F10` (contrasting with E11's negative 336px evidence on BLIP-2).",
+      "impact_scope": "Synthesis L159 future-architecture hypothesis.",
+      "next_action": "Label dynamic NaViT resolution for `F08/F09/F10` explicitly as an untested architectural hypothesis in `CIR_BACKBONE_RESEARCH_DIRECTIONS_V3.md`."
+    },
+    {
+      "claim_id": "A12_v06_reuse",
+      "group": "A12",
+      "statement_checked": "Does Synthesis L209 propose `'lấy ngay hai checkpoint có sẵn từ V06'` despite `0` V06 checkpoints existing on disk?",
+      "commit_and_scope": "41394d8 — `CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:209`.",
+      "verification_method": "Exact line check vs filesystem glob under `v06_training/`.",
+      "input_expected_actual": "Synthesis L209 proposes running a 1-day PoC by taking `'hai checkpoint có sẵn từ V06 (conesep/sprc baseline ... + sprc samescene_100pct)'`, whereas `0/63` `best_dev_ckpt` `.pt` files exist on disk (`A11d_ckpt`).",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/train_v2.py:1197"
+      ],
+      "artifacts_and_digests": [
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:209",
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/v06_training/edir/ (0 .pt files)"
+      ],
+      "supporting_evidence": "Zero V06 fine-tuned checkpoints exist on disk.",
+      "counter_evidence": "None.",
+      "verdict": "CONFIRMED",
+      "explanation": "Reusing V06 checkpoints is impossible without retraining because `train_v2.py` never wrote those checkpoints to disk (and V06 retraining / standalone retrieve->rerank is `deferred_out_of_scope` in v3).",
+      "impact_scope": "Synthesis L209 Step 0 item #2.",
+      "next_action": "Mark that proposed 1-day V06 2-stage PoC & V06 checkpoint recovery by retraining as `deferred_out_of_scope`; use E05 minimal `K=50` diagnostic (GPU Job 3a) on existing base checkpoints instead."
+    },
+    {
+      "claim_id": "A12_gme_protocol",
+      "group": "A12",
+      "statement_checked": "Was `V07 GME-2B` evaluated on PinPoint `corpus_test (8,609)` rather than `corpus_full (109,598)` used by the 16-model panel, creating a cross-protocol mismatch in 3/3 win summaries, and is `corpus_full` ready to run locally?",
+      "commit_and_scope": "e38caf1 / 41394d8 — `v07_gme_pinpoint.json`, `v07_gme.py`, local `gme_v2` env & HF snapshot.",
+      "verification_method": "Inspection of `v07_gme_pinpoint.json`, `v07_gme.py:945-1088`, `gme_v2` imports, and HF cache snapshot.",
+      "input_expected_actual": "`v07_gme_pinpoint.json` has `corpus_scope='corpus_test'`, `n_gallery_images=8609`, `noref_mAP@10=0.3497`, `elapsed_sec=409.38` (vs 16-model panel `corpus_full=109,598`). Although Report L13,59 & Synthesis L83 note `corpus_test`, executive 3/3 summary claims compare V07's `3/3` wins alongside the 16-model panel (`corpus_full`). Local `workbench/envs/gme_v2/bin/python` (`py 3.12.11, torch 2.11.0+cu128, transformers 4.51.3`) + HF snapshot `9cfa6413f704` (`8.85 GB`, `16` files) + `--pp-scope corpus_full` are verified ready.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/v07_gme.py:945-1088"
+      ],
+      "artifacts_and_digests": [
+        "workbench/artifacts/probe_runs/20261129_rerun_v2/v07_gme_generalist/v07_gme_pinpoint.json (sha256: cd75cf4b30482f4eb3f9ad7687e4ac7e73c1e37dec9f8e79b3a31567e6ca165b)",
+        "~/.cache/huggingface/hub/models--Alibaba-NLP--gme-Qwen2-VL-2B-Instruct/snapshots/9cfa6413f704a7c1cf5064d240748e10c876b286"
+      ],
+      "supporting_evidence": "Direct scope field `'corpus_test'` (`8,609`) vs 16-model `'corpus_full'` (`109,598`).",
+      "counter_evidence": "Report L13/L59/L245 & Synthesis L83/L185/L208 explicitly flagged the missing `corpus_full` run.",
+      "verdict": "CONFIRMED",
+      "explanation": "V07 GME-2B cannot be placed on equal footing with the 16-model PinPoint panel until `corpus_full (109,598)` is evaluated.",
+      "impact_scope": "V07 PinPoint protocol comparability (`F29`, `F12`, `F13`, `F26`, `F02`).",
+      "next_action": "Execute GPU Job 1 (`v07_gme_pinpoint_full`, ~45 min, 1 GPU sequential) encoding `109,598` images once, saving compressed fp16 embeddings + per-query JSONL + E05/E09/E13 + `corpus_test` parity check."
+    },
+    {
+      "claim_id": "A12_early_fusion_confound",
+      "group": "A12",
+      "statement_checked": "Do v2 Report and Synthesis attribute V07 GME-2B's gains specifically to unified early-fusion / removing 32-token Q-Former without controlling pretraining, 2B capacity, or instruction prompts?",
+      "commit_and_scope": "e38caf1 / 41394d8 — `CIR_RERUN_V2_REPORT.md:245`, `CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:78`.",
+      "verification_method": "Causal attribution audit across Report L245 & Synthesis L78 vs experimental design of V07.",
+      "input_expected_actual": "Report L245 writes `'chứng minh kiến trúc early-fusion VLM thống nhất tránh được nút thắt nén Q-Former 32-token'` and Synthesis L78 explains GME via `'28 tầng joint self-attention'`, even though V07 compares a single 2B MLLM pretrained on massive multimodal instruction corpora with frozen prompts against ~100M-400M specialized CLIP/BLIP-2 checkpoints trained on narrow CIR splits.",
+      "code_paths_and_lines": [
+        "workbench/probes_v2/v07_gme.py:10-25"
+      ],
+      "artifacts_and_digests": [
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RERUN_V2_REPORT.md:245",
+        "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RESEARCH_SYNTHESIS_AND_ROADMAP.md:78"
+      ],
+      "supporting_evidence": "Zero controlled ablations isolate early-fusion from 2B scale, pretraining data, and prompt formatting.",
+      "counter_evidence": "V07 remains a legitimate system-level existence proof that F29 on EDIR (`38.38%` vs `score_add_dev 32.40%`) is NOT mathematically inevitable across all multimodal models.",
+      "verdict": "CONFIRMED",
+      "explanation": "V07 serves as a valid system-level counterexample, NOT a controlled ablation isolating early-fusion or Q-Former compression.",
+      "impact_scope": "Mechanistic attribution of V07 GME-2B in v2 Report & Synthesis.",
+      "next_action": "Frame V07 strictly as a frozen zero-shot system-level control in v3 docs; explicitly note confounded factors (pretraining, 2B capacity, instruction prompts) and keep single-checkpoint scope (no model zoo)."
+    },
+    {
+      "claim_id": "A12_orig_provenance",
+      "group": "A12",
+      "statement_checked": "Are there provenance/scope discrepancies between the 6 original investigation reports (12 Master groups) and v1/v2 `F01–F29` mappings (`F26`, `F06`, `F13`, unmapped mechanisms, 11 suite edits)?",
+      "commit_and_scope": "865c16e, e82fb17, 4079669, e1638a9, e38caf1, 41394d8 — 6 original reports vs v1/v2 matrices.",
+      "verification_method": "Line-by-line provenance audit across all 6 original reports, `CIR_COMPLETE_FAILURE_EVIDENCE_DOSSIER.md`, `/home/heheboiz/Downloads/CIR_one_run_probe_spec.md`, `cohort.py`, and v1/v2 `coverage_matrix*.json`.",
+      "input_expected_actual": "(1) `F26` renamed from `'Gender-Identity Drop'` (Report 5 §4.3 L119 `query_00470`) to `'Gender/Category Preservation Drop'` in v2 and narrowed to `l1_interest`; (2) `F06` narrowed from asymmetric `Caption Primacy Bias` (`Only C1 vs Only C2 = 56.27% vs 53.06%, p=0.0233`, Report 6 L153) to symmetric swap `+0.28 pp`; (3) `F13` marked falsified from E13 shrink; (4) `Multi-Image CIR`, `Deixis`, `World Knowledge`, and `Target Rarity` lack dedicated `F-ID`s or were collapsed; (5) `11` suite-list edits between v1 and v2 `coverage_matrix`.",
+      "code_paths_and_lines": [
+        "workbench/probes/cohort.py:370-400"
+      ],
+      "artifacts_and_digests": [
+        "workbench/docs/reviews/20261125-cir-failure-research/CIR_EXHAUSTIVE_QUERY_FORENSICS_AND_UNIVERSAL_TAXONOMY.md:98-165",
+        "workbench/docs/reviews/20261125-cir-failure-research/CIR_MASTER_VERIFIED_FAILURE_SYNTHESIS.md:125-177",
+        "workbench/docs/reviews/20261125-cir-failure-research/CIR_COMPLETE_FAILURE_EVIDENCE_DOSSIER.md:114-506",
+        "workbench/docs/reviews/20261128-cir-one-run-probes/coverage_matrix.json",
+        "workbench/docs/reviews/20261129-cir-rerun-v2/coverage_matrix_v2.json"
+      ],
+      "supporting_evidence": "Every name shift, operational narrowing, unmapped mechanism, and suite diff verified directly across git commits.",
+      "counter_evidence": "All 29 F-ID numbers (`F01..F29`) match between spec, `FAILURES_29`, v1, and v2.",
+      "verdict": "CONFIRMED",
+      "explanation": "Reconstructing true failure statuses requires tracing back to the 6 original reports so narrow v2 proxies (`F06`, `F13`, `F26`) do not overwrite original definitions without disclosure.",
+      "impact_scope": "`CIR_FAILURE_STATUS_F01_F29_V3.md`, `coverage_matrix_v3`, and `V2_TO_V3_DELTA.md`.",
+      "next_action": "Preserve original 12-group <-> `F01-F29` traceability and disclose `F26`, `F06`, `F13`, unmapped mechanisms (`Multi-Image CIR`, `Deixis`, `Target Rarity`), and 11 suite-list diffs in v3."
+    }
+  ]
+}
