@@ -2,9 +2,9 @@
   "schema_version": "v3.0",
   "run_id": "20261201_repair_v3",
   "code_version": "3.0.0-repair",
-  "generated_utc": "2026-12-02T00:45:52Z",
+  "generated_utc": "2026-12-02T04:54:53Z",
   "git_branch": "research/cir-failure-workbench",
-  "git_head": "41394d8f96431fac84a7f9814826fbec254196d8",
+  "git_head": "79a19dd5b76906c6976c94f925b3fd8378772b81",
   "baseline_v1_commit": "e1638a9b55654b1ff890939162858c0f105d6290",
   "v2_pipeline_commit": "e38caf1ecc0bcf7bfedfc381e596fd2757d328c4",
   "human_labels_imported": false,
@@ -1719,6 +1719,214 @@
           "size_bytes": 684
         }
       ]
+    },
+    {
+      "timestamp_utc": "2026-12-02T00:45:52Z",
+      "stage": "build_report",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage build_report",
+      "filters": {
+        "models": [
+          "clip4cir",
+          "encoder",
+          "tgcir",
+          "limn",
+          "clvcnet",
+          "dcnet",
+          "qure",
+          "sprc",
+          "mtst_ptha",
+          "csmcir",
+          "hint",
+          "habit",
+          "intent",
+          "conesep",
+          "airknow",
+          "tme"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "41394d8f96431fac84a7f9814826fbec254196d8",
+      "exit_code": 0,
+      "duration_sec": 0.721,
+      "status": "completed",
+      "outputs_count": 0,
+      "output_files": []
+    },
+    {
+      "timestamp_utc": "2026-12-02T00:46:00Z",
+      "stage": "verify",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage verify",
+      "filters": {
+        "models": [
+          "clip4cir",
+          "encoder",
+          "tgcir",
+          "limn",
+          "clvcnet",
+          "dcnet",
+          "qure",
+          "sprc",
+          "mtst_ptha",
+          "csmcir",
+          "hint",
+          "habit",
+          "intent",
+          "conesep",
+          "airknow",
+          "tme"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "41394d8f96431fac84a7f9814826fbec254196d8",
+      "exit_code": 0,
+      "duration_sec": 6.991,
+      "status": "completed",
+      "outputs_count": 1,
+      "output_files": [
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/verification/verify_v3_report_20261202T004600Z.json",
+          "full_sha256": "d22b7e47628b5d37cd85c5b8a7d7571dc0b171317ec85c4fcef7f46df6346e05",
+          "size_bytes": 2076
+        }
+      ]
+    },
+    {
+      "timestamp_utc": "2026-12-02T04:53:48Z",
+      "stage": "build_report",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage build_report",
+      "filters": {
+        "models": [
+          "clip4cir",
+          "encoder",
+          "tgcir",
+          "limn",
+          "clvcnet",
+          "dcnet",
+          "qure",
+          "sprc",
+          "mtst_ptha",
+          "csmcir",
+          "hint",
+          "habit",
+          "intent",
+          "conesep",
+          "airknow",
+          "tme"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "79a19dd5b76906c6976c94f925b3fd8378772b81",
+      "exit_code": 0,
+      "duration_sec": 0.801,
+      "status": "completed",
+      "outputs_count": 0,
+      "output_files": []
+    },
+    {
+      "timestamp_utc": "2026-12-02T04:54:01Z",
+      "stage": "verify",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage verify",
+      "filters": {
+        "models": [
+          "clip4cir",
+          "encoder",
+          "tgcir",
+          "limn",
+          "clvcnet",
+          "dcnet",
+          "qure",
+          "sprc",
+          "mtst_ptha",
+          "csmcir",
+          "hint",
+          "habit",
+          "intent",
+          "conesep",
+          "airknow",
+          "tme"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "79a19dd5b76906c6976c94f925b3fd8378772b81",
+      "exit_code": 0,
+      "duration_sec": 6.852,
+      "status": "completed",
+      "outputs_count": 1,
+      "output_files": [
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/verification/verify_v3_report_20261202T045401Z.json",
+          "full_sha256": "0b99cdb8d858c8e78e33613ee601830b2d3b0ce2787baa12870ed2269024cdff",
+          "size_bytes": 2076
+        }
+      ]
+    },
+    {
+      "timestamp_utc": "2026-12-02T04:54:08Z",
+      "stage": "verify",
+      "cmd": "workbench/scripts/run_cir_repair_v3.py --stage verify",
+      "filters": {
+        "models": [
+          "clip4cir",
+          "encoder",
+          "tgcir",
+          "limn",
+          "clvcnet",
+          "dcnet",
+          "qure",
+          "sprc",
+          "mtst_ptha",
+          "csmcir",
+          "hint",
+          "habit",
+          "intent",
+          "conesep",
+          "airknow",
+          "tme"
+        ],
+        "datasets": [
+          "edir",
+          "fashioniq",
+          "pinpoint"
+        ],
+        "arm": "all",
+        "seed": "42"
+      },
+      "git_commit": "79a19dd5b76906c6976c94f925b3fd8378772b81",
+      "exit_code": 0,
+      "duration_sec": 6.879,
+      "status": "completed",
+      "outputs_count": 1,
+      "output_files": [
+        {
+          "path": "workbench/artifacts/probe_runs/20261201_repair_v3/verification/verify_v3_report_20261202T045408Z.json",
+          "full_sha256": "3aec90f9f082bfdfd22f9b0d7e89b733d52b48451aaa46cab6a04cafd5a421ad",
+          "size_bytes": 2076
+        }
+      ]
     }
   ],
   "v3_artifact_digests": [
@@ -1918,7 +2126,7 @@
       "deferred_id": "V06_HISTORICAL_MATRIX_COMPLETION",
       "item": "Ch\u1ea1y b\u1ed5 sung ph\u1ea7n thi\u1ebfu c\u1ee7a ma tr\u1eadn `63 EDIR + 36 PP + 18 E16`, th\u00eam model ngo\u00e0i `clip4cir/conesep/sprc`, th\u00eam li\u1ec1u hay m\u1edf r\u1ed9ng ngo\u00e0i caliper",
       "reason": "Kh\u00f4ng ho\u00e0n t\u1ea5t ma tr\u1eadn l\u1ecbch s\u1eed ch\u1ec9 \u0111\u1ec3 l\u1ea5p \u00f4 (M\u1ee5c 9.2).",
-      "impact": "C\u00e1c \u00f4 ngo\u00e0i ph\u1ea1m vi gi\u1eef `deferred_out_of_scope`; t\u00e1i ph\u00e2n t\u00edch all-sibling caliper (`1,066/3,500`) v\u00e0 ng\u01b0\u1ee1ng `2 pp` tr\u00ean s\u1ed1 \u0111o s\u1eb5n c\u00f3."
+      "impact": "C\u00e1c \u00f4 ngo\u00e0i ph\u1ea1m vi gi\u1eef `deferred_out_of_scope`; t\u00e1ch ri\u00eang k\u1ebft qu\u1ea3 V06 c\u0169 (`63/63` run `v2.1` tr\u00ean `322/3,500`), audit CPU all-sibling (`1,066/3,500`, `0` model train l\u1ea1i) v\u00e0 ng\u01b0\u1ee1ng `2 pp`."
     },
     {
       "deferred_id": "E13_ROUTER_TRAINING",

@@ -1,6 +1,6 @@
 # Hồ Sơ Chứng Cứ Chi Tiết (`CIR_FAILURE_VALIDATION_V3_EVIDENCE_DOSSIER`)
 
-> Tài liệu bằng chứng định lượng đầy đủ đi kèm [CIR_FAILURE_VALIDATION_V3_REPORT.md](CIR_FAILURE_VALIDATION_V3_REPORT.md), [CIR_FAILURE_STATUS_F01_F29_V3.md](CIR_FAILURE_STATUS_F01_F29_V3.md) và [AUDIT_VALIDATION_V3.md](AUDIT_VALIDATION_V3.md). Toàn bộ bảng số liệu, CI 95% (cluster bootstrap `n_boot=2000`), p/q-values, ví dụ truy vấn thực từ JSONL, bảng kiểm định sống `T01–T22`, đối chiếu reducer độc lập và SHA-256 đều trích tự động từ file kết quả trên đĩa.
+> Tài liệu bằng chứng định lượng đầy đủ đi kèm [CIR_FAILURE_VALIDATION_V3_REPORT.md](CIR_FAILURE_VALIDATION_V3_REPORT.md), [CIR_FAILURE_STATUS_F01_F29_V3.md](CIR_FAILURE_STATUS_F01_F29_V3.md), [AUDIT_VALIDATION_V3.md](AUDIT_VALIDATION_V3.md) và [V3_REVIEW_RESPONSE_20261202.md](V3_REVIEW_RESPONSE_20261202.md). Toàn bộ bảng số liệu, CI 95% (cluster bootstrap `n_boot=2000`), p/q-values, ví dụ truy vấn thực từ JSONL, bảng kiểm định sống `T01–T22`, đối chiếu reducer độc lập và SHA-256 đều trích tự động từ file kết quả trên đĩa.
 
 ## 1. Bảng `E05` Tái Tính Độc Lập 16 Model (`EDIR`, `PinPoint`, `FashionIQ`) + `V07 GME`
 
@@ -86,130 +86,172 @@
 - **Paired GME `multimodal - score_add_dev` trên `corpus_full (109,598, n=1,337, 224 groups)`:** `Δ NoRef mAP@10 = +0.0575 [+0.0427, +0.0726]`, `Δ raw mAP@10 = +0.0552 [+0.0418, +0.0689]`, `Δ NoRef R@1 = +7.03 pp [+3.53, +10.69]`.
 - **Kiểm tra parity v3 (`fp16` cắt 8,609 từ 109,598) vs v2 (`bf16` 8,609):** `multimodal raw_mAP@10 abs_diff = 6.71e-07`, `noref_mAP@10 abs_diff = 0.00176`, `max_abs_diff = 0.01197` (rơi ở `score_add_50 noref_R@1` do lật thứ tự top-1 quanh ngưỡng gần bằng nhau `fp16 vs bf16`, nên `parity_ok_tol_5e_3 = False`).
 
-## 3. Bảng `V03` Theo Từng Model × Cohort × Can Thiệp × Stratum (`test_v03` vs `edir_v03_holdout`)
+### 2.3. Kiểm Kê Phạm Vi Thực Đo `V07 GME-2B` Trên Toàn Bộ `F01–F29` (`9` Equal-Protocol | `2` Proxy-Only | `18` Unmeasured)
 
-### 3.1. Kết Quả Can Thiệp & Paired Contrast Trừ Sham (`28,645` Gallery, Cluster CI theo Scene)
+| `F-ID` | Failure Name | GME Status | Benchmark / Scope Thực Đo | Kết Quả / Ghi Chú |
+|---|---|---|---|---|
+| `F01` | Negation Inversion | `equal_protocol_measured` | EDIR V01 + FIQ V01 (Design A) | Persists: EDIR strict_bidir=16.49%; FIQ ww=37.50% / ar=36.40% |
+| `F02` | Reference-Copy | `equal_protocol_measured` | PP corpus_full (109,598) + corpus_test (8,609) | Persists: PP corpus_full RefCopy@1=43.90% (corpus_test 48.99%) |
+| `F03` | Modality Imbalance | `equal_protocol_measured` | EDIR/FIQ/PP unimodal vs multimodal (e06_f03_dual_trap absent) | Asymmetric unimodal skew: PP txt_only=0.0874 vs img_only=0.0733; EDIR txt FWS_R@1=42.17% vs img=15.95% |
+| `F04` | Multi-Constraint Interference | `proxy_only_awaiting_human` | EDIR e08_edir_semantic (arbiter proxy) + FIQ e08_fiq_4state_dedup/3const (non-stratified 44/44; no GME locked bank) | Proxy signal: EDIR any_drop=45.33%, FIQ 4-state drop_any=49.02%; awaiting human labels & GME locked bank |
+| `F05` | Attribute Misbinding | `equal_protocol_measured` | FIQ V02 same_neutral_shared_ref (n=32) | Persists: strict_bidir_acc=46.88% (identical to 16-specialist median 46.88%) |
+| `F06` | Caption Primacy Bias | `equal_protocol_measured` | FIQ E08 symmetric permutation probe (n=88, e08_fiq_4state_dedup) | Symmetric permutation directional_primacy_delta=-6.25 pp (asymmetric Only-C1 vs Only-C2 not isolated) |
+| `F07` | Pseudo-Relative Reasoning | `equal_protocol_measured` | FIQ E06 disjoint_1step_ladder (n=120) | Persists: valid_forced_flip_rate=9.17% (near 6.25% random floor) |
+| `F08` | Geometric Blindness | `unmeasured_on_gme` | Not run in V07 GME suites (E03/E04/E10/E11/E12/E14/E15/E16/E18/V03/V06 excluded) | Unmeasured on GME-2B (config: frozen_zero_shot_generalist, 224x224, max_image_tokens=64) |
+| `F09` | Cardinality Blindness | `unmeasured_on_gme` | Not run in V07 GME suites (E03/E04/E10/E11/E12/E14/E15/E16/E18/V03/V06 excluded) | Unmeasured on GME-2B (config: frozen_zero_shot_generalist, 224x224, max_image_tokens=64) |
+| `F10` | Fine-Grained Blindness | `unmeasured_on_gme` | Not run in V07 GME suites (E03/E04/E10/E11/E12/E14/E15/E16/E18/V03/V06 excluded) | Unmeasured on GME-2B (config: frozen_zero_shot_generalist, 224x224, max_image_tokens=64) |
+| `F11` | Paraphrase Brittleness | `unmeasured_on_gme` | Not run in V07 GME suites (E03/E04/E10/E11/E12/E14/E15/E16/E18/V03/V06 excluded) | Unmeasured on GME-2B (config: frozen_zero_shot_generalist, 224x224, max_image_tokens=64) |
+| `F12` | Cross-Category Lock | `equal_protocol_measured` | PP corpus_full E13 (109,598, n=1,337) | Persists: oracle_pos_preserving=0.5131 vs full=0.2249 (contrast_1=+0.2882) |
+| `F13` | Pragmatic Intent Blindness | `unmeasured_on_gme` | Not run in V07 GME suites (E03/E04/E10/E11/E12/E14/E15/E16/E18/V03/V06 excluded) | Unmeasured on GME-2B (config: frozen_zero_shot_generalist, 224x224, max_image_tokens=64) |
+| `F14` | Same-Scene Lock | `unmeasured_on_gme` | Not run in V07 GME suites (E03/E04/E10/E11/E12/E14/E15/E16/E18/V03/V06 excluded) | Unmeasured on GME-2B (config: frozen_zero_shot_generalist, 224x224, max_image_tokens=64) |
+| `F15` | Large-Scale Retrieval Degradation | `equal_protocol_measured` | PP corpus_test (8,609) -> corpus_full (109,598) | Persists: NoRef mAP@10 drops 0.3497 -> 0.2249 under 109k scale-up |
+| `F16` | Embedding Hubness | `unmeasured_on_gme` | Not run in V07 GME suites (E03/E04/E10/E11/E12/E14/E15/E16/E18/V03/V06 excluded) | Unmeasured on GME-2B (config: frozen_zero_shot_generalist, 224x224, max_image_tokens=64) |
+| `F17` | Uncertainty Blindness | `unmeasured_on_gme` | Not run in V07 GME suites (E03/E04/E10/E11/E12/E14/E15/E16/E18/V03/V06 excluded) | Unmeasured on GME-2B (config: frozen_zero_shot_generalist, 224x224, max_image_tokens=64) |
+| `F18` | Negative Transfer & Domain Disparity | `unmeasured_on_gme` | Not run in V07 GME suites (E03/E04/E10/E11/E12/E14/E15/E16/E18/V03/V06 excluded) | Unmeasured on GME-2B (config: frozen_zero_shot_generalist, 224x224, max_image_tokens=64) |
+| `F19` | Annotation Noise & False Negative | `unmeasured_on_gme` | Not run in V07 GME suites (E03/E04/E10/E11/E12/E14/E15/E16/E18/V03/V06 excluded) | Unmeasured on GME-2B (config: frozen_zero_shot_generalist, 224x224, max_image_tokens=64) |
+| `F20` | Open-Ended Difference | `unmeasured_on_gme` | Not present in v07_gme_fashioniq.json (`e06_f20 = None`) | Unmeasured on GME-2B (`v07_gme_fashioniq` contains `e06_disjoint_1step_ladder` only) |
+| `F21` | Photo-Presentation Gravity | `unmeasured_on_gme` | Not run in V07 GME suites (E03/E04/E10/E11/E12/E14/E15/E16/E18/V03/V06 excluded) | Unmeasured on GME-2B (config: frozen_zero_shot_generalist, 224x224, max_image_tokens=64) |
+| `F22` | Co-Occurring Object Leakage | `unmeasured_on_gme` | Not run in V07 GME suites (E03/E04/E10/E11/E12/E14/E15/E16/E18/V03/V06 excluded) | Unmeasured on GME-2B (config: frozen_zero_shot_generalist, 224x224, max_image_tokens=64) |
+| `F23` | Gaze Direction Blindness | `unmeasured_on_gme` | Not run in V07 GME suites (E03/E04/E10/E11/E12/E14/E15/E16/E18/V03/V06 excluded) | Unmeasured on GME-2B (config: frozen_zero_shot_generalist, 224x224, max_image_tokens=64) |
+| `F24` | Limb Pose Blindness | `unmeasured_on_gme` | Not run in V07 GME suites (E03/E04/E10/E11/E12/E14/E15/E16/E18/V03/V06 excluded) | Unmeasured on GME-2B (config: frozen_zero_shot_generalist, 224x224, max_image_tokens=64) |
+| `F25` | Homophone Hijack | `unmeasured_on_gme` | Not run in V07 GME suites (E03/E04/E10/E11/E12/E14/E15/E16/E18/V03/V06 excluded) | Unmeasured on GME-2B (config: frozen_zero_shot_generalist, 224x224, max_image_tokens=64) |
+| `F26` | Gender-Identity Drop | `proxy_only_awaiting_human` | PP corpus_full 88-episode proxy + locked bank (`pinpoint__v07_gme_2b__e09_f26_scores.jsonl`) | Proxy: 3/88 edit_only_viol_cat (3.41%); semantic ground truth awaiting_human |
+| `F27` | Visual Edit-Distance Cliff | `unmeasured_on_gme` | Not run in V07 GME suites (E03/E04/E10/E11/E12/E14/E15/E16/E18/V03/V06 excluded) | Unmeasured on GME-2B (config: frozen_zero_shot_generalist, 224x224, max_image_tokens=64) |
+| `F28` | BLIP-2 Blind Spot | `unmeasured_on_gme` | Not run in V07 GME suites (E03/E04/E10/E11/E12/E14/E15/E16/E18/V03/V06 excluded) | Unmeasured on GME-2B (config: frozen_zero_shot_generalist, 224x224, max_image_tokens=64) |
+| `F29` | Pure Fusion Failure | `equal_protocol_measured` | EDIR (28,645), FIQ (15,415 / n=600 full & 450 pair), PP corpus_full (109,598 / n=1,337) | REVERSES F29 on 3/3 benchmarks: EDIR R@1 38.38% vs add_dev 32.40% (f29_cond=1.62%, ΔAcc=+2.69 pp); FIQ R@10 44.17% vs 37.67% (f29_cond=0.31%, ΔAcc=+1.33 pp); PP corpus_full 0.2249 vs 0.1674 (f29_cond=1.02%, ΔAcc=+5.31 pp). Confounds: 2B scale, multi-task MLLM pretraining & instruction prompt (system-level control, not isolated early-fusion). |
 
-| Model | Cohort (`n`, `tier`) | Can thiệp | `R@1` | `FWS_R@1` | `margin` | `ΔR@1 vs baseline` `[95% CI]` | `ΔFWS_R@1 vs baseline` `[95% CI]` | `Δmargin vs baseline` `[95% CI]` |
-|---|---|---|---|---|---|---|---|---|
-| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `baseline` | 33.33% | 33.33% | -0.01963 | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00000 [+0.00000, +0.00000] |
-| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `internal_qformer_hook_noop` | 33.33% | 33.33% | -0.01963 | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00000 [+0.00000, +0.00000] |
-| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `internal_qformer_top4_norm_mask` | 32.50% | 32.50% | -0.01929 | -0.83 pp [-5.83, +4.17] | -0.83 pp [-5.83, +4.17] | +0.00033 [-0.00069, +0.00136] |
-| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `internal_qformer_sham_rand4_mask` | 35.00% | 35.00% | -0.01976 | +1.67 pp [-1.67, +5.00] | +1.67 pp [-1.67, +5.00] | -0.00013 [-0.00082, +0.00057] |
-| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `gallery_token_score_order_ablation` | 31.67% | 31.67% | -0.02139 | -1.67 pp [-7.50, +4.17] | -1.67 pp [-7.50, +4.17] | -0.00176 [-0.00320, -0.00031] |
-| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `gallery_token_score_order_sham` | 35.00% | 35.00% | -0.01988 | +1.67 pp [+0.00, +4.17] | +1.67 pp [+0.00, +4.17] | -0.00025 [-0.00092, +0.00030] |
-| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `roi_oracle` | 34.17% | 34.17% | -0.01816 | +0.83 pp [-2.50, +4.17] | +0.83 pp [-2.50, +4.17] | +0.00147 [+0.00046, +0.00271] |
-| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `roi_oracle_sham` | 34.17% | 34.17% | -0.02010 | +0.83 pp [-1.67, +4.17] | +0.83 pp [-1.67, +4.17] | -0.00047 [-0.00117, +0.00023] |
-| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `roi_clip` | 34.17% | 34.17% | -0.01877 | +0.83 pp [-2.52, +5.00] | +0.83 pp [-2.52, +5.00] | +0.00086 [-0.00015, +0.00217] |
-| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `roi_clip_sham` | 36.67% | 36.67% | -0.01958 | +3.33 pp [+0.83, +6.67] | +3.33 pp [+0.83, +6.67] | +0.00005 [-0.00075, +0.00103] |
-| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `vis_zero` | 0.83% | 34.17% | -0.00344 | -32.50 pp [-41.67, -24.17] | +0.83 pp [-10.00, +11.67] | +0.01619 [+0.00658, +0.02857] |
-| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `baseline` | 18.33% | 19.17% | -0.03943 | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00000 [+0.00000, +0.00000] |
-| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `internal_qformer_hook_noop` | 18.33% | 19.17% | -0.03943 | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00000 [+0.00000, +0.00000] |
-| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `internal_qformer_top4_norm_mask` | 21.67% | 22.50% | -0.03885 | +3.33 pp [-1.67, +8.33] | +3.33 pp [-1.67, +8.33] | +0.00059 [-0.00085, +0.00187] |
-| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `internal_qformer_sham_rand4_mask` | 17.50% | 18.33% | -0.03897 | -0.83 pp [-5.00, +2.50] | -0.83 pp [-5.00, +2.50] | +0.00046 [-0.00019, +0.00117] |
-| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `gallery_token_score_order_ablation` | 20.00% | 20.83% | -0.03859 | +1.67 pp [-3.33, +6.67] | +1.67 pp [-3.33, +6.67] | +0.00085 [-0.00096, +0.00260] |
-| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `gallery_token_score_order_sham` | 19.17% | 20.00% | -0.03955 | +0.83 pp [-1.67, +4.17] | +0.83 pp [-1.67, +4.17] | -0.00012 [-0.00066, +0.00047] |
-| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `roi_oracle` | 17.50% | 18.33% | -0.03867 | -0.83 pp [-5.00, +2.50] | -0.83 pp [-5.00, +2.50] | +0.00076 [-0.00072, +0.00223] |
-| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `roi_oracle_sham` | 19.17% | 20.00% | -0.04012 | +0.83 pp [-1.67, +4.17] | +0.83 pp [-1.67, +4.17] | -0.00068 [-0.00170, +0.00024] |
-| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `roi_clip` | 18.33% | 19.17% | -0.03977 | +0.00 pp [-4.17, +4.17] | +0.00 pp [-4.17, +4.17] | -0.00033 [-0.00135, +0.00069] |
-| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `roi_clip_sham` | 16.67% | 17.50% | -0.03974 | -1.67 pp [-4.17, +0.00] | -1.67 pp [-4.17, +0.00] | -0.00030 [-0.00179, +0.00120] |
-| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `vis_zero` | 0.83% | 35.83% | -0.00904 | -17.50 pp [-25.00, -10.83] | +16.67 pp [+5.83, +26.67] | +0.03039 [+0.01814, +0.04420] |
-| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `baseline` | 36.67% | 37.50% | -0.00664 | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00000 [+0.00000, +0.00000] |
-| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `internal_qformer_hook_noop` | 36.67% | 37.50% | -0.00664 | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00000 [+0.00000, +0.00000] |
-| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `internal_qformer_top4_norm_mask` | 39.17% | 40.00% | -0.00648 | +2.50 pp [-1.67, +7.50] | +2.50 pp [-1.67, +7.50] | +0.00017 [-0.00145, +0.00187] |
-| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `internal_qformer_sham_rand4_mask` | 40.00% | 40.83% | -0.00667 | +3.33 pp [-0.83, +8.33] | +3.33 pp [-0.83, +8.33] | -0.00003 [-0.00136, +0.00135] |
-| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `gallery_token_score_order_ablation` | 37.50% | 38.33% | -0.00646 | +0.83 pp [-6.67, +8.35] | +0.83 pp [-6.67, +8.35] | +0.00018 [-0.00279, +0.00310] |
-| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `gallery_token_score_order_sham` | 35.83% | 36.67% | -0.00718 | -0.83 pp [-2.50, +0.00] | -0.83 pp [-2.50, +0.00] | -0.00054 [-0.00127, +0.00005] |
-| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `roi_oracle` | 38.33% | 39.17% | -0.00490 | +1.67 pp [-2.50, +6.67] | +1.67 pp [-2.50, +6.67] | +0.00174 [+0.00048, +0.00318] |
-| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `roi_oracle_sham` | 35.83% | 36.67% | -0.00713 | -0.83 pp [-5.00, +2.50] | -0.83 pp [-5.00, +2.50] | -0.00049 [-0.00175, +0.00077] |
-| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `roi_clip` | 37.50% | 38.33% | -0.00650 | +0.83 pp [-2.50, +5.00] | +0.83 pp [-2.50, +5.00] | +0.00014 [-0.00110, +0.00144] |
-| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `roi_clip_sham` | 38.33% | 39.17% | -0.00551 | +1.67 pp [-2.50, +5.83] | +1.67 pp [-2.50, +5.83] | +0.00113 [+0.00015, +0.00220] |
-| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `vis_zero` | 5.83% | 49.17% | 0.01458 | -30.83 pp [-39.17, -21.67] | +11.67 pp [+2.50, +21.67] | +0.02122 [+0.01087, +0.03324] |
-| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `baseline` | 39.17% | 40.83% | -0.01490 | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00000 [+0.00000, +0.00000] |
-| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `internal_qformer_hook_noop` | 39.17% | 40.83% | -0.01490 | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00000 [+0.00000, +0.00000] |
-| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `internal_qformer_top4_norm_mask` | 34.17% | 36.67% | -0.01460 | -5.00 pp [-10.00, -0.83] | -4.17 pp [-9.17, +0.00] | +0.00030 [-0.00175, +0.00225] |
-| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `internal_qformer_sham_rand4_mask` | 35.83% | 38.33% | -0.01533 | -3.33 pp [-9.17, +1.67] | -2.50 pp [-8.33, +2.50] | -0.00043 [-0.00228, +0.00128] |
-| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `gallery_token_score_order_ablation` | 34.17% | 35.00% | -0.01643 | -5.00 pp [-12.50, +1.67] | -5.83 pp [-12.50, +0.83] | -0.00153 [-0.00525, +0.00209] |
-| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `gallery_token_score_order_sham` | 37.50% | 39.17% | -0.01513 | -1.67 pp [-5.00, +1.67] | -1.67 pp [-5.00, +1.67] | -0.00024 [-0.00142, +0.00094] |
-| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `roi_oracle` | 37.50% | 39.17% | -0.01415 | -1.67 pp [-5.83, +1.67] | -1.67 pp [-5.83, +1.67] | +0.00075 [-0.00081, +0.00256] |
-| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `roi_oracle_sham` | 36.67% | 38.33% | -0.01548 | -2.50 pp [-6.67, +0.83] | -2.50 pp [-6.67, +0.83] | -0.00058 [-0.00334, +0.00165] |
-| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `roi_clip` | 38.33% | 40.00% | -0.01505 | -0.83 pp [-5.00, +3.33] | -0.83 pp [-5.00, +3.33] | -0.00016 [-0.00127, +0.00094] |
-| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `roi_clip_sham` | 36.67% | 38.33% | -0.01593 | -2.50 pp [-6.67, +0.83] | -2.50 pp [-6.67, +0.83] | -0.00104 [-0.00365, +0.00092] |
-| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `vis_zero` | 11.67% | 52.50% | 0.01824 | -27.50 pp [-36.67, -18.33] | +11.67 pp [+1.67, +20.83] | +0.03314 [+0.02083, +0.04568] |
-| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `baseline` | 27.50% | 27.50% | -0.01437 | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00000 [+0.00000, +0.00000] |
-| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `internal_qformer_hook_noop` | `unsupported` | - | - | - | - | - |
-| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `internal_qformer_top4_norm_mask` | `unsupported` | - | - | - | - | - |
-| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `internal_qformer_sham_rand4_mask` | `unsupported` | - | - | - | - | - |
-| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `gallery_token_score_order_ablation` | `unsupported` | - | - | - | - | - |
-| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `gallery_token_score_order_sham` | `unsupported` | - | - | - | - | - |
-| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `roi_oracle` | 31.67% | 34.17% | -0.01104 | +4.17 pp [-2.50, +10.83] | +6.67 pp [+0.00, +13.33] | +0.00332 [+0.00116, +0.00607] |
-| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `roi_oracle_sham` | 26.67% | 27.50% | -0.01522 | -0.83 pp [-6.67, +5.00] | +0.00 pp [-5.02, +5.83] | -0.00085 [-0.00218, +0.00033] |
-| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `roi_clip` | 30.00% | 30.83% | -0.01160 | +2.50 pp [-2.50, +7.50] | +3.33 pp [-0.83, +8.33] | +0.00277 [+0.00090, +0.00481] |
-| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `roi_clip_sham` | 28.33% | 30.83% | -0.01338 | +0.83 pp [-5.00, +7.50] | +3.33 pp [-1.67, +9.17] | +0.00099 [-0.00101, +0.00319] |
-| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `vis_zero` | 1.67% | 36.67% | -0.00648 | -25.83 pp [-33.35, -17.50] | +9.17 pp [-0.83, +19.17] | +0.00789 [+0.00293, +0.01357] |
-| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `combiner_mlp_zero` | 27.50% | 28.33% | -0.01502 | +0.00 pp [-4.17, +4.17] | +0.83 pp [-3.33, +5.00] | -0.00066 [-0.00155, +0.00025] |
-| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `combiner_convex_zero` | 0.00% | 20.83% | -0.02087 | -27.50 pp [-35.00, -19.17] | -6.67 pp [-18.33, +5.00] | -0.00650 [-0.01321, +0.00067] |
-| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `baseline` | 29.17% | 30.83% | -0.02247 | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00000 [+0.00000, +0.00000] |
-| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `internal_qformer_hook_noop` | `unsupported` | - | - | - | - | - |
-| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `internal_qformer_top4_norm_mask` | `unsupported` | - | - | - | - | - |
-| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `internal_qformer_sham_rand4_mask` | `unsupported` | - | - | - | - | - |
-| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `gallery_token_score_order_ablation` | `unsupported` | - | - | - | - | - |
-| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `gallery_token_score_order_sham` | `unsupported` | - | - | - | - | - |
-| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `roi_oracle` | 24.17% | 30.83% | -0.01784 | -5.00 pp [-11.67, +0.83] | +0.00 pp [-5.83, +5.02] | +0.00464 [+0.00119, +0.00802] |
-| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `roi_oracle_sham` | 25.83% | 27.50% | -0.02317 | -3.33 pp [-10.00, +2.50] | -3.33 pp [-10.00, +2.50] | -0.00070 [-0.00270, +0.00146] |
-| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `roi_clip` | 26.67% | 28.33% | -0.02056 | -2.50 pp [-8.33, +3.33] | -2.50 pp [-8.33, +3.33] | +0.00191 [-0.00025, +0.00423] |
-| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `roi_clip_sham` | 25.83% | 27.50% | -0.02149 | -3.33 pp [-10.00, +3.33] | -3.33 pp [-9.17, +2.50] | +0.00098 [-0.00177, +0.00409] |
-| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `vis_zero` | 4.17% | 41.67% | -0.00489 | -25.00 pp [-33.33, -17.50] | +10.83 pp [+0.00, +20.83] | +0.01758 [+0.01005, +0.02603] |
-| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `combiner_mlp_zero` | 27.50% | 29.17% | -0.02301 | -1.67 pp [-7.50, +4.17] | -1.67 pp [-7.50, +3.33] | -0.00054 [-0.00143, +0.00029] |
-| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `combiner_convex_zero` | 0.00% | 18.33% | -0.01899 | -29.17 pp [-37.50, -21.67] | -12.50 pp [-23.33, -1.67] | +0.00348 [-0.00542, +0.01296] |
+## 3. Bảng `V03` Theo Từng Model × Cohort × Can Thiệp × Stratum (`test_v03` vs `edir_v03_holdout`, Thống Nhất `seed=42`)
 
-### 3.2. Paired Treatment-vs-Sham Trực Tiếp (Tính Từ Raw Per-Query JSONLs, Cluster CI)
+> **Thống nhất bootstrap & kỷ luật suy diễn:** Toàn bộ CIs `95%` ở §3.1–§3.3 dùng `seed=42` (`max_abs_diff vs summary = 0.0e+00`), là **unadjusted CIs** (`0` phép thử tương đương TOST, `0` hiệu chỉnh đa bội FWER/FDR trên `8` contrasts × `2` cohorts × `3` models × `3` metrics). Để thấy độ nhạy ranh giới quanh `0`: trên `conesep edir_v03_holdout internal_top4_minus_sham`, `seed=42` cho `+4.17 pp [+0.00, +8.35]` còn `seed=20261201` cho `+4.17 pp [+0.81, +8.33]`.
 
-| Model | Cohort | So sánh (`A - B`) | `ΔR@1` `[95% CI]` | `ΔFWS_R@1` `[95% CI]` | `Δmargin` `[95% CI]` |
-|---|---|---|---|---|---|
-| `conesep` | `test_v03` | `internal_top4_minus_sham` | -2.50 pp [-7.50, +2.50] | -2.50 pp [-7.50, +2.50] | +0.00046 [-0.00058, +0.00162] |
-| `conesep` | `test_v03` | `gallery_tok5_minus_sham` | -3.33 pp [-9.17, +1.67] | -3.33 pp [-9.17, +1.67] | -0.00151 [-0.00288, -0.00023] |
-| `conesep` | `test_v03` | `roi_oracle_minus_sham` | +0.00 pp [-4.17, +4.17] | +0.00 pp [-4.17, +4.17] | +0.00195 [+0.00069, +0.00345] |
-| `conesep` | `test_v03` | `roi_clip_minus_sham` | -2.50 pp [-6.67, +0.83] | -2.50 pp [-6.67, +0.83] | +0.00081 [-0.00064, +0.00241] |
-| `conesep` | `test_v03` | `vis_zero_minus_baseline` | -32.50 pp [-41.67, -23.33] | +0.83 pp [-9.17, +11.67] | +0.01619 [+0.00611, +0.02803] |
-| `conesep` | `edir_v03_holdout` | `internal_top4_minus_sham` | +4.17 pp [+0.81, +8.33] | +4.17 pp [+0.81, +8.33] | +0.00013 [-0.00114, +0.00130] |
-| `conesep` | `edir_v03_holdout` | `gallery_tok5_minus_sham` | +0.83 pp [-4.17, +6.67] | +0.83 pp [-4.17, +6.67] | +0.00097 [-0.00071, +0.00273] |
-| `conesep` | `edir_v03_holdout` | `roi_oracle_minus_sham` | -1.67 pp [-5.83, +1.69] | -1.67 pp [-5.83, +1.69] | +0.00145 [-0.00056, +0.00342] |
-| `conesep` | `edir_v03_holdout` | `roi_clip_minus_sham` | +1.67 pp [-0.83, +5.00] | +1.67 pp [-0.83, +5.00] | -0.00003 [-0.00226, +0.00194] |
-| `conesep` | `edir_v03_holdout` | `vis_zero_minus_baseline` | -17.50 pp [-25.00, -10.83] | +16.67 pp [+6.67, +27.50] | +0.03039 [+0.01777, +0.04310] |
-| `sprc` | `test_v03` | `internal_top4_minus_sham` | -0.83 pp [-5.00, +3.33] | -0.83 pp [-5.00, +3.33] | +0.00020 [-0.00136, +0.00173] |
-| `sprc` | `test_v03` | `gallery_tok5_minus_sham` | +1.67 pp [-6.67, +9.19] | +1.67 pp [-6.67, +9.19] | +0.00072 [-0.00248, +0.00388] |
-| `sprc` | `test_v03` | `roi_oracle_minus_sham` | +2.50 pp [-2.50, +7.50] | +2.50 pp [-2.50, +7.50] | +0.00223 [+0.00025, +0.00423] |
-| `sprc` | `test_v03` | `roi_clip_minus_sham` | -0.83 pp [-5.83, +5.00] | -0.83 pp [-5.83, +5.00] | -0.00099 [-0.00264, +0.00076] |
-| `sprc` | `test_v03` | `vis_zero_minus_baseline` | -30.83 pp [-40.00, -21.67] | +11.67 pp [+2.50, +20.83] | +0.02122 [+0.01108, +0.03161] |
-| `sprc` | `edir_v03_holdout` | `internal_top4_minus_sham` | -1.67 pp [-5.83, +1.67] | -1.67 pp [-5.83, +1.67] | +0.00073 [-0.00089, +0.00233] |
-| `sprc` | `edir_v03_holdout` | `gallery_tok5_minus_sham` | -3.33 pp [-10.00, +3.33] | -4.17 pp [-10.83, +2.50] | -0.00129 [-0.00506, +0.00242] |
-| `sprc` | `edir_v03_holdout` | `roi_oracle_minus_sham` | +0.83 pp [-3.33, +5.83] | +0.83 pp [-3.33, +5.83] | +0.00133 [-0.00164, +0.00465] |
-| `sprc` | `edir_v03_holdout` | `roi_clip_minus_sham` | +1.67 pp [-3.33, +6.67] | +1.67 pp [-3.33, +6.67] | +0.00088 [-0.00123, +0.00352] |
-| `sprc` | `edir_v03_holdout` | `vis_zero_minus_baseline` | -27.50 pp [-36.67, -18.33] | +11.67 pp [+2.50, +20.83] | +0.03314 [+0.02097, +0.04546] |
-| `clip4cir` | `test_v03` | `roi_oracle_minus_sham` | +5.00 pp [-0.83, +10.83] | +6.67 pp [+0.83, +12.52] | +0.00417 [+0.00180, +0.00669] |
-| `clip4cir` | `test_v03` | `roi_clip_minus_sham` | +1.67 pp [-4.17, +7.50] | +0.00 pp [-5.83, +5.83] | +0.00177 [-0.00059, +0.00422] |
-| `clip4cir` | `test_v03` | `vis_zero_minus_baseline` | -25.83 pp [-34.17, -17.50] | +9.17 pp [-0.83, +19.17] | +0.00789 [+0.00236, +0.01347] |
-| `clip4cir` | `edir_v03_holdout` | `roi_oracle_minus_sham` | -1.67 pp [-7.50, +4.17] | +3.33 pp [-2.50, +9.17] | +0.00533 [+0.00203, +0.00862] |
-| `clip4cir` | `edir_v03_holdout` | `roi_clip_minus_sham` | +0.83 pp [-5.83, +7.50] | +0.83 pp [-5.83, +7.50] | +0.00093 [-0.00161, +0.00343] |
-| `clip4cir` | `edir_v03_holdout` | `vis_zero_minus_baseline` | -25.00 pp [-33.33, -17.50] | +10.83 pp [+0.83, +21.67] | +0.01758 [+0.01013, +0.02530] |
+### 3.1. Kết Quả Can Thiệp (`R@1`, `R@10`, `FWS_R@1`, `margin` — `28,645` Gallery, Cluster CI theo Scene)
 
-### 3.3. Phân Tầng `test_v03` Theo `by_stratum` (`blip_hit_clip_miss`, `clip_hit_blip_miss`, `representative`, `regression_q1665`)
+| Model | Cohort (`n`, `tier`) | Can thiệp | `R@1` | `R@10` | `FWS_R@1` | `margin` | `ΔR@1 vs base` `[CI]` | `ΔR@10 vs base` `[CI]` | `ΔFWS vs base` `[CI]` | `Δmargin vs base` `[CI]` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `baseline` | 33.33% | 98.33% | 33.33% | -0.01963 | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00000 [+0.00000, +0.00000] |
+| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `internal_qformer_hook_noop` | 33.33% | 98.33% | 33.33% | -0.01963 | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00000 [+0.00000, +0.00000] |
+| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `internal_qformer_top4_norm_mask` | 32.50% | 98.33% | 32.50% | -0.01929 | -0.83 pp [-5.83, +4.17] | +0.00 pp [+0.00, +0.00] | -0.83 pp [-5.83, +4.17] | +0.00033 [-0.00069, +0.00136] |
+| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `internal_qformer_sham_rand4_mask` | 35.00% | 98.33% | 35.00% | -0.01976 | +1.67 pp [-1.67, +5.00] | +0.00 pp [+0.00, +0.00] | +1.67 pp [-1.67, +5.00] | -0.00013 [-0.00082, +0.00057] |
+| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `gallery_token_score_order_ablation` | 31.67% | 98.33% | 31.67% | -0.02139 | -1.67 pp [-7.50, +4.17] | +0.00 pp [+0.00, +0.00] | -1.67 pp [-7.50, +4.17] | -0.00176 [-0.00320, -0.00031] |
+| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `gallery_token_score_order_sham` | 35.00% | 98.33% | 35.00% | -0.01988 | +1.67 pp [+0.00, +4.17] | +0.00 pp [+0.00, +0.00] | +1.67 pp [+0.00, +4.17] | -0.00025 [-0.00092, +0.00030] |
+| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `roi_oracle` | 34.17% | 98.33% | 34.17% | -0.01816 | +0.83 pp [-2.50, +4.17] | +0.00 pp [+0.00, +0.00] | +0.83 pp [-2.50, +4.17] | +0.00147 [+0.00046, +0.00271] |
+| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `roi_oracle_sham` | 34.17% | 98.33% | 34.17% | -0.02010 | +0.83 pp [-1.67, +4.17] | +0.00 pp [+0.00, +0.00] | +0.83 pp [-1.67, +4.17] | -0.00047 [-0.00117, +0.00023] |
+| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `roi_clip` | 34.17% | 99.17% | 34.17% | -0.01877 | +0.83 pp [-2.52, +5.00] | +0.83 pp [+0.00, +2.50] | +0.83 pp [-2.52, +5.00] | +0.00086 [-0.00015, +0.00217] |
+| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `roi_clip_sham` | 36.67% | 98.33% | 36.67% | -0.01958 | +3.33 pp [+0.83, +6.67] | +0.00 pp [+0.00, +0.00] | +3.33 pp [+0.83, +6.67] | +0.00005 [-0.00075, +0.00103] |
+| `conesep` | `test_v03` (`reanalysis_of_seen_test`) | `vis_zero` | 0.83% | 5.00% | 34.17% | -0.00344 | -32.50 pp [-41.67, -24.17] | -93.33 pp [-97.50, -88.33] | +0.83 pp [-10.00, +11.67] | +0.01619 [+0.00658, +0.02857] |
+| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `baseline` | 18.33% | 95.83% | 19.17% | -0.03943 | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00000 [+0.00000, +0.00000] |
+| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `internal_qformer_hook_noop` | 18.33% | 95.83% | 19.17% | -0.03943 | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00000 [+0.00000, +0.00000] |
+| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `internal_qformer_top4_norm_mask` | 21.67% | 95.83% | 22.50% | -0.03885 | +3.33 pp [-1.67, +8.33] | +0.00 pp [+0.00, +0.00] | +3.33 pp [-1.67, +8.33] | +0.00059 [-0.00085, +0.00187] |
+| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `internal_qformer_sham_rand4_mask` | 17.50% | 95.83% | 18.33% | -0.03897 | -0.83 pp [-5.00, +2.50] | +0.00 pp [+0.00, +0.00] | -0.83 pp [-5.00, +2.50] | +0.00046 [-0.00019, +0.00117] |
+| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `gallery_token_score_order_ablation` | 20.00% | 95.83% | 20.83% | -0.03859 | +1.67 pp [-3.33, +6.67] | +0.00 pp [+0.00, +0.00] | +1.67 pp [-3.33, +6.67] | +0.00085 [-0.00096, +0.00260] |
+| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `gallery_token_score_order_sham` | 19.17% | 95.83% | 20.00% | -0.03955 | +0.83 pp [-1.67, +4.17] | +0.00 pp [+0.00, +0.00] | +0.83 pp [-1.67, +4.17] | -0.00012 [-0.00066, +0.00047] |
+| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `roi_oracle` | 17.50% | 95.83% | 18.33% | -0.03867 | -0.83 pp [-5.00, +2.50] | +0.00 pp [+0.00, +0.00] | -0.83 pp [-5.00, +2.50] | +0.00076 [-0.00072, +0.00223] |
+| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `roi_oracle_sham` | 19.17% | 95.83% | 20.00% | -0.04012 | +0.83 pp [-1.67, +4.17] | +0.00 pp [+0.00, +0.00] | +0.83 pp [-1.67, +4.17] | -0.00068 [-0.00170, +0.00024] |
+| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `roi_clip` | 18.33% | 95.83% | 19.17% | -0.03977 | +0.00 pp [-4.17, +4.17] | +0.00 pp [+0.00, +0.00] | +0.00 pp [-4.17, +4.17] | -0.00033 [-0.00135, +0.00069] |
+| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `roi_clip_sham` | 16.67% | 95.83% | 17.50% | -0.03974 | -1.67 pp [-4.17, +0.00] | +0.00 pp [+0.00, +0.00] | -1.67 pp [-4.17, +0.00] | -0.00030 [-0.00179, +0.00120] |
+| `conesep` | `edir_v03_holdout` (`independent_confirmation`) | `vis_zero` | 0.83% | 2.50% | 35.83% | -0.00904 | -17.50 pp [-25.00, -10.83] | -93.33 pp [-97.50, -88.33] | +16.67 pp [+5.83, +26.67] | +0.03039 [+0.01814, +0.04420] |
+| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `baseline` | 36.67% | 97.50% | 37.50% | -0.00664 | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00000 [+0.00000, +0.00000] |
+| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `internal_qformer_hook_noop` | 36.67% | 97.50% | 37.50% | -0.00664 | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00000 [+0.00000, +0.00000] |
+| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `internal_qformer_top4_norm_mask` | 39.17% | 97.50% | 40.00% | -0.00648 | +2.50 pp [-1.67, +7.50] | +0.00 pp [+0.00, +0.00] | +2.50 pp [-1.67, +7.50] | +0.00017 [-0.00145, +0.00187] |
+| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `internal_qformer_sham_rand4_mask` | 40.00% | 97.50% | 40.83% | -0.00667 | +3.33 pp [-0.83, +8.33] | +0.00 pp [+0.00, +0.00] | +3.33 pp [-0.83, +8.33] | -0.00003 [-0.00136, +0.00135] |
+| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `gallery_token_score_order_ablation` | 37.50% | 96.67% | 38.33% | -0.00646 | +0.83 pp [-6.67, +8.35] | -0.83 pp [-2.50, +0.00] | +0.83 pp [-6.67, +8.35] | +0.00018 [-0.00279, +0.00310] |
+| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `gallery_token_score_order_sham` | 35.83% | 97.50% | 36.67% | -0.00718 | -0.83 pp [-2.50, +0.00] | +0.00 pp [+0.00, +0.00] | -0.83 pp [-2.50, +0.00] | -0.00054 [-0.00127, +0.00005] |
+| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `roi_oracle` | 38.33% | 96.67% | 39.17% | -0.00490 | +1.67 pp [-2.50, +6.67] | -0.83 pp [-2.50, +0.00] | +1.67 pp [-2.50, +6.67] | +0.00174 [+0.00048, +0.00318] |
+| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `roi_oracle_sham` | 35.83% | 97.50% | 36.67% | -0.00713 | -0.83 pp [-5.00, +2.50] | +0.00 pp [+0.00, +0.00] | -0.83 pp [-5.00, +2.50] | -0.00049 [-0.00175, +0.00077] |
+| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `roi_clip` | 37.50% | 96.67% | 38.33% | -0.00650 | +0.83 pp [-2.50, +5.00] | -0.83 pp [-2.50, +0.00] | +0.83 pp [-2.50, +5.00] | +0.00014 [-0.00110, +0.00144] |
+| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `roi_clip_sham` | 38.33% | 97.50% | 39.17% | -0.00551 | +1.67 pp [-2.50, +5.83] | +0.00 pp [+0.00, +0.00] | +1.67 pp [-2.50, +5.83] | +0.00113 [+0.00015, +0.00220] |
+| `sprc` | `test_v03` (`reanalysis_of_seen_test`) | `vis_zero` | 5.83% | 29.17% | 49.17% | 0.01458 | -30.83 pp [-39.17, -21.67] | -68.33 pp [-75.83, -60.00] | +11.67 pp [+2.50, +21.67] | +0.02122 [+0.01087, +0.03324] |
+| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `baseline` | 39.17% | 93.33% | 40.83% | -0.01490 | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00000 [+0.00000, +0.00000] |
+| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `internal_qformer_hook_noop` | 39.17% | 93.33% | 40.83% | -0.01490 | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00000 [+0.00000, +0.00000] |
+| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `internal_qformer_top4_norm_mask` | 34.17% | 93.33% | 36.67% | -0.01460 | -5.00 pp [-10.00, -0.83] | +0.00 pp [-3.33, +3.33] | -4.17 pp [-9.17, +0.00] | +0.00030 [-0.00175, +0.00225] |
+| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `internal_qformer_sham_rand4_mask` | 35.83% | 94.17% | 38.33% | -0.01533 | -3.33 pp [-9.17, +1.67] | +0.83 pp [-1.67, +3.33] | -2.50 pp [-8.33, +2.50] | -0.00043 [-0.00228, +0.00128] |
+| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `gallery_token_score_order_ablation` | 34.17% | 95.83% | 35.00% | -0.01643 | -5.00 pp [-12.50, +1.67] | +2.50 pp [+0.00, +5.83] | -5.83 pp [-12.50, +0.83] | -0.00153 [-0.00525, +0.00209] |
+| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `gallery_token_score_order_sham` | 37.50% | 93.33% | 39.17% | -0.01513 | -1.67 pp [-5.00, +1.67] | +0.00 pp [+0.00, +0.00] | -1.67 pp [-5.00, +1.67] | -0.00024 [-0.00142, +0.00094] |
+| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `roi_oracle` | 37.50% | 95.00% | 39.17% | -0.01415 | -1.67 pp [-5.83, +1.67] | +1.67 pp [+0.00, +4.17] | -1.67 pp [-5.83, +1.67] | +0.00075 [-0.00081, +0.00256] |
+| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `roi_oracle_sham` | 36.67% | 94.17% | 38.33% | -0.01548 | -2.50 pp [-6.67, +0.83] | +0.83 pp [-1.67, +3.33] | -2.50 pp [-6.67, +0.83] | -0.00058 [-0.00334, +0.00165] |
+| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `roi_clip` | 38.33% | 93.33% | 40.00% | -0.01505 | -0.83 pp [-5.00, +3.33] | +0.00 pp [-2.50, +2.50] | -0.83 pp [-5.00, +3.33] | -0.00016 [-0.00127, +0.00094] |
+| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `roi_clip_sham` | 36.67% | 92.50% | 38.33% | -0.01593 | -2.50 pp [-6.67, +0.83] | -0.83 pp [-2.50, +0.00] | -2.50 pp [-6.67, +0.83] | -0.00104 [-0.00365, +0.00092] |
+| `sprc` | `edir_v03_holdout` (`independent_confirmation`) | `vis_zero` | 11.67% | 29.17% | 52.50% | 0.01824 | -27.50 pp [-36.67, -18.33] | -64.17 pp [-72.50, -55.81] | +11.67 pp [+1.67, +20.83] | +0.03314 [+0.02083, +0.04568] |
+| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `baseline` | 27.50% | 99.17% | 27.50% | -0.01437 | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00000 [+0.00000, +0.00000] |
+| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `internal_qformer_hook_noop` | `unsupported` | - | - | - | - | - | - | - |
+| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `internal_qformer_top4_norm_mask` | `unsupported` | - | - | - | - | - | - | - |
+| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `internal_qformer_sham_rand4_mask` | `unsupported` | - | - | - | - | - | - | - |
+| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `gallery_token_score_order_ablation` | `unsupported` | - | - | - | - | - | - | - |
+| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `gallery_token_score_order_sham` | `unsupported` | - | - | - | - | - | - | - |
+| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `roi_oracle` | 31.67% | 91.67% | 34.17% | -0.01104 | +4.17 pp [-2.50, +10.83] | -7.50 pp [-12.50, -2.50] | +6.67 pp [+0.00, +13.33] | +0.00332 [+0.00116, +0.00607] |
+| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `roi_oracle_sham` | 26.67% | 96.67% | 27.50% | -0.01522 | -0.83 pp [-6.67, +5.00] | -2.50 pp [-5.83, +0.00] | +0.00 pp [-5.02, +5.83] | -0.00085 [-0.00218, +0.00033] |
+| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `roi_clip` | 30.00% | 95.00% | 30.83% | -0.01160 | +2.50 pp [-2.50, +7.50] | -4.17 pp [-8.33, -0.83] | +3.33 pp [-0.83, +8.33] | +0.00277 [+0.00090, +0.00481] |
+| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `roi_clip_sham` | 28.33% | 95.00% | 30.83% | -0.01338 | +0.83 pp [-5.00, +7.50] | -4.17 pp [-8.33, -0.83] | +3.33 pp [-1.67, +9.17] | +0.00099 [-0.00101, +0.00319] |
+| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `vis_zero` | 1.67% | 9.17% | 36.67% | -0.00648 | -25.83 pp [-33.35, -17.50] | -90.00 pp [-95.00, -84.17] | +9.17 pp [-0.83, +19.17] | +0.00789 [+0.00293, +0.01357] |
+| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `combiner_mlp_zero` | 27.50% | 99.17% | 28.33% | -0.01502 | +0.00 pp [-4.17, +4.17] | +0.00 pp [+0.00, +0.00] | +0.83 pp [-3.33, +5.00] | -0.00066 [-0.00155, +0.00025] |
+| `clip4cir` | `test_v03` (`reanalysis_of_seen_test`) | `combiner_convex_zero` | 0.00% | 0.00% | 20.83% | -0.02087 | -27.50 pp [-35.00, -19.17] | -99.17 pp [-100.00, -97.50] | -6.67 pp [-18.33, +5.00] | -0.00650 [-0.01321, +0.00067] |
+| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `baseline` | 29.17% | 93.33% | 30.83% | -0.02247 | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00 pp [+0.00, +0.00] | +0.00000 [+0.00000, +0.00000] |
+| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `internal_qformer_hook_noop` | `unsupported` | - | - | - | - | - | - | - |
+| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `internal_qformer_top4_norm_mask` | `unsupported` | - | - | - | - | - | - | - |
+| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `internal_qformer_sham_rand4_mask` | `unsupported` | - | - | - | - | - | - | - |
+| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `gallery_token_score_order_ablation` | `unsupported` | - | - | - | - | - | - | - |
+| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `gallery_token_score_order_sham` | `unsupported` | - | - | - | - | - | - | - |
+| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `roi_oracle` | 24.17% | 85.83% | 30.83% | -0.01784 | -5.00 pp [-11.67, +0.83] | -7.50 pp [-13.33, -2.48] | +0.00 pp [-5.83, +5.02] | +0.00464 [+0.00119, +0.00802] |
+| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `roi_oracle_sham` | 25.83% | 90.83% | 27.50% | -0.02317 | -3.33 pp [-10.00, +2.50] | -2.50 pp [-6.67, +0.83] | -3.33 pp [-10.00, +2.50] | -0.00070 [-0.00270, +0.00146] |
+| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `roi_clip` | 26.67% | 91.67% | 28.33% | -0.02056 | -2.50 pp [-8.33, +3.33] | -1.67 pp [-5.83, +1.67] | -2.50 pp [-8.33, +3.33] | +0.00191 [-0.00025, +0.00423] |
+| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `roi_clip_sham` | 25.83% | 88.33% | 27.50% | -0.02149 | -3.33 pp [-10.00, +3.33] | -5.00 pp [-9.17, -1.67] | -3.33 pp [-9.17, +2.50] | +0.00098 [-0.00177, +0.00409] |
+| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `vis_zero` | 4.17% | 21.67% | 41.67% | -0.00489 | -25.00 pp [-33.33, -17.50] | -71.67 pp [-79.17, -63.33] | +10.83 pp [+0.00, +20.83] | +0.01758 [+0.01005, +0.02603] |
+| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `combiner_mlp_zero` | 27.50% | 91.67% | 29.17% | -0.02301 | -1.67 pp [-7.50, +4.17] | -1.67 pp [-5.00, +1.67] | -1.67 pp [-7.50, +3.33] | -0.00054 [-0.00143, +0.00029] |
+| `clip4cir` | `edir_v03_holdout` (`independent_confirmation`) | `combiner_convex_zero` | 0.00% | 0.00% | 18.33% | -0.01899 | -29.17 pp [-37.50, -21.67] | -93.33 pp [-97.50, -89.17] | -12.50 pp [-23.33, -1.67] | +0.00348 [-0.00542, +0.01296] |
 
-| Model | Stratum (`n`) | `baseline R@1 / FWS` | `top4_mask R@1 / FWS` | `sham4 R@1 / FWS` | `vis_zero R@1 / FWS` | `vis_zero ΔFWS vs base` |
-|---|---|---|---|---|---|---|
-| `conesep` | `blip_hit_clip_miss` (`30`) | 70.00% / 70.00% | 63.33% / 63.33% | 70.00% / 70.00% | 0.00% / 53.33% | -16.67 pp [-36.67, +6.67] |
-| `conesep` | `clip_hit_blip_miss` (`30`) | 0.00% / 0.00% | 0.00% / 0.00% | 0.00% / 0.00% | 0.00% / 10.00% | +10.00 pp [+0.00, +23.33] |
-| `conesep` | `regression_q1665` (`1`) | 0.00% / 0.00% | 0.00% / 0.00% | 0.00% / 0.00% | 0.00% / 0.00% | +0.00 pp [+0.00, +0.00] |
-| `conesep` | `representative` (`59`) | 32.20% / 32.20% | 33.90% / 33.90% | 35.59% / 35.59% | 1.69% / 37.29% | +5.08 pp [-11.86, +22.03] |
-| `sprc` | `blip_hit_clip_miss` (`30`) | 70.00% / 70.00% | 73.33% / 73.33% | 76.67% / 76.67% | 10.00% / 73.33% | +3.33 pp [-13.33, +20.00] |
-| `sprc` | `clip_hit_blip_miss` (`30`) | 0.00% / 3.33% | 0.00% / 3.33% | 0.00% / 3.33% | 0.00% / 26.67% | +23.33 pp [+10.00, +40.00] |
-| `sprc` | `regression_q1665` (`1`) | 0.00% / 0.00% | 0.00% / 0.00% | 0.00% / 0.00% | 0.00% / 100.00% | +100.00 pp [+100.00, +100.00] |
-| `sprc` | `representative` (`59`) | 38.98% / 38.98% | 42.37% / 42.37% | 42.37% / 42.37% | 6.78% / 47.46% | +8.47 pp [-5.08, +23.73] |
+### 3.2. Paired Treatment-vs-Sham Trực Tiếp (Tính Từ Raw Per-Query JSONLs, `seed=42`, Cluster CI)
 
-## 4. Bảng Theo Từng Seed (`42, 43, 44`) Cho `V06` & `E16`
+| Model | Cohort | So sánh (`A - B`) | `Rescue / Harm (R@1)` | `ΔR@1` `[95% CI]` | `ΔR@10` `[95% CI]` | `ΔFWS_R@1` `[95% CI]` | `Δmargin` `[95% CI]` |
+|---|---|---|---|---|---|---|---|
+| `conesep` | `test_v03` | `internal_top4_minus_sham` | 3/6 (`-3`) | -2.50 pp [-7.50, +2.50] | +0.00 pp [+0.00, +0.00] | -2.50 pp [-7.50, +2.50] | +0.00046 [-0.00062, +0.00158] |
+| `conesep` | `test_v03` | `gallery_tok5_minus_sham` | 4/8 (`-4`) | -3.33 pp [-9.17, +1.69] | +0.00 pp [+0.00, +0.00] | -3.33 pp [-9.17, +1.69] | -0.00151 [-0.00287, -0.00014] |
+| `conesep` | `test_v03` | `roi_oracle_minus_sham` | 3/3 (`+0`) | +0.00 pp [-4.17, +4.17] | +0.00 pp [+0.00, +0.00] | +0.00 pp [-4.17, +4.17] | +0.00195 [+0.00062, +0.00351] |
+| `conesep` | `test_v03` | `roi_clip_minus_sham` | 1/4 (`-3`) | -2.50 pp [-6.67, +0.83] | +0.83 pp [+0.00, +2.50] | -2.50 pp [-6.67, +0.83] | +0.00081 [-0.00052, +0.00236] |
+| `conesep` | `test_v03` | `vis_zero_minus_baseline` | 1/40 (`-39`) | -32.50 pp [-41.67, -24.17] | -93.33 pp [-97.50, -88.33] | +0.83 pp [-10.00, +11.67] | +0.01619 [+0.00658, +0.02857] |
+| `conesep` | `edir_v03_holdout` | `internal_top4_minus_sham` | 6/1 (`+5`) | +4.17 pp [+0.00, +8.35] | +0.00 pp [+0.00, +0.00] | +4.17 pp [+0.00, +8.35] | +0.00013 [-0.00121, +0.00135] |
+| `conesep` | `edir_v03_holdout` | `gallery_tok5_minus_sham` | 6/5 (`+1`) | +0.83 pp [-5.00, +5.83] | +0.00 pp [+0.00, +0.00] | +0.83 pp [-5.00, +5.83] | +0.00097 [-0.00087, +0.00271] |
+| `conesep` | `edir_v03_holdout` | `roi_oracle_minus_sham` | 2/4 (`-2`) | -1.67 pp [-5.83, +2.50] | +0.00 pp [+0.00, +0.00] | -1.67 pp [-5.83, +2.50] | +0.00145 [-0.00065, +0.00350] |
+| `conesep` | `edir_v03_holdout` | `roi_clip_minus_sham` | 3/1 (`+2`) | +1.67 pp [-1.67, +5.00] | +0.00 pp [+0.00, +0.00] | +1.67 pp [-1.67, +5.00] | -0.00003 [-0.00221, +0.00208] |
+| `conesep` | `edir_v03_holdout` | `vis_zero_minus_baseline` | 1/22 (`-21`) | -17.50 pp [-25.00, -10.83] | -93.33 pp [-97.50, -88.33] | +16.67 pp [+5.83, +26.67] | +0.03039 [+0.01814, +0.04420] |
+| `sprc` | `test_v03` | `internal_top4_minus_sham` | 3/4 (`-1`) | -0.83 pp [-5.00, +3.33] | +0.00 pp [+0.00, +0.00] | -0.83 pp [-5.00, +3.33] | +0.00020 [-0.00126, +0.00174] |
+| `sprc` | `test_v03` | `gallery_tok5_minus_sham` | 13/11 (`+2`) | +1.67 pp [-5.83, +9.17] | -0.83 pp [-2.50, +0.00] | +1.67 pp [-5.83, +9.17] | +0.00072 [-0.00227, +0.00375] |
+| `sprc` | `test_v03` | `roi_oracle_minus_sham` | 6/3 (`+3`) | +2.50 pp [-1.67, +7.50] | -0.83 pp [-2.50, +0.00] | +2.50 pp [-1.67, +7.50] | +0.00223 [+0.00023, +0.00448] |
+| `sprc` | `test_v03` | `roi_clip_minus_sham` | 5/6 (`-1`) | -0.83 pp [-5.83, +4.17] | -0.83 pp [-2.50, +0.00] | -0.83 pp [-5.83, +4.17] | -0.00099 [-0.00258, +0.00069] |
+| `sprc` | `test_v03` | `vis_zero_minus_baseline` | 2/39 (`-37`) | -30.83 pp [-39.17, -21.67] | -68.33 pp [-75.83, -60.00] | +11.67 pp [+2.50, +21.67] | +0.02122 [+0.01087, +0.03324] |
+| `sprc` | `edir_v03_holdout` | `internal_top4_minus_sham` | 2/4 (`-2`) | -1.67 pp [-5.83, +1.67] | -0.83 pp [-2.50, +0.00] | -1.67 pp [-5.83, +1.67] | +0.00073 [-0.00101, +0.00238] |
+| `sprc` | `edir_v03_holdout` | `gallery_tok5_minus_sham` | 7/11 (`-4`) | -3.33 pp [-10.00, +3.33] | +2.50 pp [+0.00, +5.83] | -4.17 pp [-10.83, +2.50] | -0.00129 [-0.00516, +0.00238] |
+| `sprc` | `edir_v03_holdout` | `roi_oracle_minus_sham` | 5/4 (`+1`) | +0.83 pp [-3.33, +5.83] | +0.83 pp [+0.00, +2.50] | +0.83 pp [-3.33, +5.83] | +0.00133 [-0.00160, +0.00479] |
+| `sprc` | `edir_v03_holdout` | `roi_clip_minus_sham` | 6/4 (`+2`) | +1.67 pp [-3.33, +6.67] | +0.83 pp [+0.00, +2.50] | +1.67 pp [-3.33, +6.67] | +0.00088 [-0.00128, +0.00379] |
+| `sprc` | `edir_v03_holdout` | `vis_zero_minus_baseline` | 5/38 (`-33`) | -27.50 pp [-36.67, -18.33] | -64.17 pp [-72.50, -55.81] | +11.67 pp [+1.67, +20.83] | +0.03314 [+0.02083, +0.04568] |
+| `clip4cir` | `test_v03` | `roi_oracle_minus_sham` | 10/4 (`+6`) | +5.00 pp [-0.83, +10.83] | -5.00 pp [-10.00, +0.00] | +6.67 pp [+0.83, +12.50] | +0.00417 [+0.00181, +0.00679] |
+| `clip4cir` | `test_v03` | `roi_clip_minus_sham` | 8/6 (`+2`) | +1.67 pp [-4.17, +7.50] | +0.00 pp [-4.17, +4.17] | +0.00 pp [-5.83, +5.83] | +0.00177 [-0.00067, +0.00427] |
+| `clip4cir` | `test_v03` | `vis_zero_minus_baseline` | 1/32 (`-31`) | -25.83 pp [-33.35, -17.50] | -90.00 pp [-95.00, -84.17] | +9.17 pp [-0.83, +19.17] | +0.00789 [+0.00293, +0.01357] |
+| `clip4cir` | `edir_v03_holdout` | `roi_oracle_minus_sham` | 6/8 (`-2`) | -1.67 pp [-7.50, +4.17] | -5.00 pp [-10.83, +0.00] | +3.33 pp [-2.50, +9.17] | +0.00533 [+0.00208, +0.00864] |
+| `clip4cir` | `edir_v03_holdout` | `roi_clip_minus_sham` | 8/7 (`+1`) | +0.83 pp [-5.83, +6.67] | +3.33 pp [-0.83, +8.33] | +0.83 pp [-5.83, +6.67] | +0.00093 [-0.00159, +0.00323] |
+| `clip4cir` | `edir_v03_holdout` | `vis_zero_minus_baseline` | 1/31 (`-30`) | -25.00 pp [-33.33, -17.50] | -71.67 pp [-79.17, -63.33] | +10.83 pp [+0.00, +20.83] | +0.01758 [+0.01005, +0.02603] |
 
-### 4.1. `V06 / F14` EDIR (`paired_stochastic_repeats` trên `322` Caliper Subset) & Direct Ep1 `Scene@1`
+### 3.3. Phân Tầng `test_v03` Theo `by_stratum` (Đủ Cả `conesep`, `sprc`, VÀ `clip4cir` Non-QFormer Control)
+
+| Model | Stratum (`n`) | `baseline R@1 / R@10 / FWS` | `top4_mask R@1 / FWS` | `sham4 R@1 / FWS` | `vis_zero R@1 / R@10 / FWS` | `vis_zero ΔFWS vs base` | `vis_zero ΔR@10 vs base` |
+|---|---|---|---|---|---|---|---|
+| `conesep` | `blip_hit_clip_miss` (`30`) | 70.00% / 100.00% / 70.00% | 63.33% / 63.33% | 70.00% / 70.00% | 0.00% / 0.00% / 53.33% | -16.67 pp [-36.67, +6.67] | -100.00 pp [-100.00, -100.00] |
+| `conesep` | `clip_hit_blip_miss` (`30`) | 0.00% / 93.33% / 0.00% | 0.00% / 0.00% | 0.00% / 0.00% | 0.00% / 0.00% / 10.00% | +10.00 pp [+0.00, +23.33] | -93.33 pp [-100.00, -83.33] |
+| `conesep` | `regression_q1665` (`1`) | 0.00% / 100.00% / 0.00% | 0.00% / 0.00% | 0.00% / 0.00% | 0.00% / 0.00% / 0.00% | +0.00 pp [+0.00, +0.00] | -100.00 pp [-100.00, -100.00] |
+| `conesep` | `representative` (`59`) | 32.20% / 100.00% / 32.20% | 33.90% / 33.90% | 35.59% / 35.59% | 1.69% / 10.17% / 37.29% | +5.08 pp [-11.86, +22.03] | -89.83 pp [-96.61, -81.36] |
+| `sprc` | `blip_hit_clip_miss` (`30`) | 70.00% / 100.00% / 70.00% | 73.33% / 73.33% | 76.67% / 76.67% | 10.00% / 40.00% / 73.33% | +3.33 pp [-13.33, +20.00] | -60.00 pp [-76.67, -40.00] |
+| `sprc` | `clip_hit_blip_miss` (`30`) | 0.00% / 96.67% / 3.33% | 0.00% / 3.33% | 0.00% / 3.33% | 0.00% / 6.67% / 26.67% | +23.33 pp [+10.00, +40.00] | -90.00 pp [-100.00, -76.67] |
+| `sprc` | `regression_q1665` (`1`) | 0.00% / 100.00% / 0.00% | 0.00% / 0.00% | 0.00% / 0.00% | 0.00% / 0.00% / 100.00% | +100.00 pp [+100.00, +100.00] | -100.00 pp [-100.00, -100.00] |
+| `sprc` | `representative` (`59`) | 38.98% / 96.61% / 38.98% | 42.37% / 42.37% | 42.37% / 42.37% | 6.78% / 35.59% / 47.46% | +8.47 pp [-5.08, +23.73] | -61.02 pp [-74.58, -49.15] |
+| `clip4cir` | `blip_hit_clip_miss` (`30`) | 0.00% / 100.00% / 0.00% | `unsupported` | `unsupported` | 0.00% / 10.00% / 40.00% | +40.00 pp [+20.00, +56.67] | -90.00 pp [-100.00, -76.67] |
+| `clip4cir` | `clip_hit_blip_miss` (`30`) | 53.33% / 100.00% / 53.33% | `unsupported` | `unsupported` | 0.00% / 6.67% / 33.33% | -20.00 pp [-40.00, -3.33] | -93.33 pp [-100.00, -83.33] |
+| `clip4cir` | `regression_q1665` (`1`) | 0.00% / 100.00% / 0.00% | `unsupported` | `unsupported` | 0.00% / 0.00% / 100.00% | +100.00 pp [+100.00, +100.00] | -100.00 pp [-100.00, -100.00] |
+| `clip4cir` | `representative` (`59`) | 28.81% / 98.31% / 28.81% | `unsupported` | `unsupported` | 3.39% / 10.17% / 35.59% | +6.78 pp [-6.78, +20.34] | -88.14 pp [-94.92, -79.66] |
+
+## 4. Bảng Theo Từng Seed (`42, 43, 44`) Cho `V06`, `E16` & Hồ Sơ Định Lượng `F24`
+
+### 4.1. `V06 / F14` EDIR (`63/63` Runs Train Strictly Trên `n=322/3,500` [`9.20%`] `caliper_schema=v2.1`) & Direct Ep1 `Scene@1`
+
+> **Phân biệt hai bộ số liệu `322` vs `1,066`:** Toàn bộ `63/63` run lịch sử trong `v06_training/edir/*/*.json` đều dùng `caliper_schema = v2.1` với `n_train_caliper_queries = 322` (`9.20%`), cho ra các delta ở bảng bên dưới trên full EDIR test `n=1,003`. Kiểm toán CPU hậu kiểm `v06_e17_reanalysis.json` chỉ đếm khả năng ghép all-sibling caliper-`0.06` (`1,066/3,500 = 30.46%`; `741` post-prune `SMD=0.0500`; `2,434` unmatched) với **`0` mô hình nào được train hoặc đánh giá lại trên `1,066` hay `741`**.
 
 | Model | Seed | `hard_samescene_25% R@1` | `hard_other_25% R@1` | `ΔF14` | Đạt `>=2.00 pp`? | Base Ep1 `Scene@1` | Base Ep1 `CondR@1` (`denom`) | Base Ep1 `FWS_R@1` |
 |---|---|---:|---:|---:|---|---:|---|---:|
@@ -239,6 +281,31 @@
 | `sprc` | `42` | 0.1740 / 14.96% | 0.0754 / 0.75% | 76.14% -> 71.59% | 0.3115 | 0.3128 | +0.0013 |
 | `sprc` | `43` | 0.1745 / 19.15% | 0.0916 / 0.52% | 73.86% -> 72.73% | 0.2997 | 0.2893 | -0.0104 |
 | `sprc` | `44` | 0.1631 / 16.01% | 0.0773 / 0.52% | 71.59% -> 72.73% | 0.2987 | 0.2988 | +0.0001 |
+
+### 4.3. `F24 (Limb Pose Blindness)` — Tách Bạch 3 Phép Đo (`E10 I_ref ROI`, `E04 text_tag_only`, `E05 F24 n=45 vs Non-F24 n=958`)
+
+- **E10 `I_ref` diff-ROI masking (`n=45` EDIR regex episodes, box `0.38×0.38` area med=0.1440):** `mean_delta_roi_mask` med=+0.000816, `mean_delta_3rand_sham` med=+0.004062, `roi_minus_3sham` med=-0.001346 (`11/16 < 0`, `5/16 > 0`); chứa `11/45` (24.44%) ca regex false positive rõ rệt (VD: `query_id`: `1045`, `1273`, `1330`, `1998`, `2351`, `3165`).
+- **E04 `F24_is_pose_text` (`text_tag_only`):** `16/16` fixed B=999, `5/5` refit B=99; native bal_acc `0.7273–0.8713` (med `0.8326`) vs lexical `0.7906`; `image_only_control` yếu `0.5801–0.6838` (med `0.5887`).
+- **E05 hành vi trực tiếp trên EDIR `F24 (n=45)` vs `Non-F24 (n=958)` (`16` raw JSONLs):** `14/16` model đạt full-gallery `R@1` cao hơn trên `F24` (med `36.67%` vs `26.36%`, per-model diff med `+9.74 pp`); `score_add_dev R@1` med `61.11%` vs `39.09%`; pairwise med `63.33%` vs `57.25%`.
+
+| Model | `F24 R@1 (n=45)` | `Non-F24 R@1 (n=958)` | `ΔR@1 (F24 - Non)` | `F24 adddev R@1` | `Non adddev R@1` | `F24 pair` vs `Non pair` | E10 `roi - 3sham` |
+|---|---:|---:|---:|---:|---:|---|---:|
+| `clip4cir` | 35.56% | 26.62% | +8.94 pp | 44.44% | 27.87% | 64.44% vs 58.14% | -0.00030 |
+| `encoder` | 11.11% | 16.39% | -5.28 pp | 33.33% | 29.23% | 46.67% vs 49.58% | +0.00912 |
+| `tgcir` | 17.78% | 17.64% | +0.14 pp | 35.56% | 25.89% | 44.44% vs 49.27% | +0.00338 |
+| `limn` | 28.89% | 22.76% | +6.13 pp | 46.67% | 35.07% | 60.00% vs 56.26% | +0.00054 |
+| `clvcnet` | 8.89% | 13.57% | -4.68 pp | 8.89% | 12.11% | 53.33% vs 45.93% | +0.00480 |
+| `dcnet` | 22.22% | 14.20% | +8.03 pp | 13.33% | 13.57% | 46.67% vs 47.18% | -0.28393 |
+| `qure` | 46.67% | 28.29% | +18.38 pp | 64.44% | 36.33% | 82.22% vs 59.81% | +0.00013 |
+| `sprc` | 48.89% | 35.59% | +13.29 pp | 71.11% | 44.26% | 77.78% vs 66.49% | -0.00133 |
+| `mtst_ptha` | 55.56% | 37.58% | +17.98 pp | 71.11% | 42.38% | 84.44% vs 66.08% | -0.00098 |
+| `csmcir` | 40.00% | 25.16% | +14.84 pp | 57.78% | 36.95% | 73.33% vs 57.10% | -0.00328 |
+| `hint` | 37.78% | 27.77% | +10.01 pp | 48.89% | 42.07% | 66.67% vs 59.39% | -0.00168 |
+| `habit` | 40.00% | 26.72% | +13.28 pp | 64.44% | 41.23% | 60.00% vs 56.68% | -0.00554 |
+| `intent` | 35.56% | 26.10% | +9.46 pp | 64.44% | 41.34% | 62.22% vs 57.41% | -0.00462 |
+| `conesep` | 31.11% | 24.84% | +6.27 pp | 71.11% | 42.80% | 60.00% vs 56.78% | -0.00469 |
+| `airknow` | 37.78% | 27.04% | +10.74 pp | 66.67% | 41.75% | 64.44% vs 59.19% | -0.00382 |
+| `tme` | 53.33% | 33.92% | +19.41 pp | 66.67% | 41.75% | 84.44% vs 63.26% | -0.00136 |
 
 ## 5. `V05` Legacy 4-Combination & Leave-One-Combination-Out (LOO) Sensitivity (`effective_independent_units = 4`)
 

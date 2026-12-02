@@ -1,7 +1,7 @@
 {
   "schema_version": "v3.0",
   "run_id": "20261201_repair_v3",
-  "generated_utc": "2026-12-02T00:45:52Z",
+  "generated_utc": "2026-12-02T04:54:53Z",
   "audit_verdict_counts": {
     "CONFIRMED": 37,
     "PARTIALLY_CONFIRMED": 3,
@@ -77,7 +77,7 @@
         "A09b_clip_iou_ci:CONFIRMED"
       ],
       "old_v2": "G\u1eafn `test_v03` (tr\u00f9ng 60/120 v1 + q1665) l\u00e0 `independent_confirmation`; g\u1ecdi `gallery_token_score_order` l\u00e0 'x\u00f3a top-4 token Q-Former'; thi\u1ebfu per-query/CI; n\u00f3i 'b\u00e1c b\u1ecf s\u1ea1ch ROI'.",
-      "new_v3": "**`A09b_targetpad` REFUTED** (`_map_box_targetpad` kh\u1edbp ch\u00ednh x\u00e1c 99.17% vs sham). T\u00e1ch `test_v03` (`diagnostic_enriched_sample`) kh\u1ecfi **`edir_v03_holdout (n=120, 0 overlap scene, independent_confirmation)`**; hook Q-Former `layer.5` tokens `0:32` (`noop diff=0.00e+00`): **`internal_qformer_top4_norm_mask` KH\u00d4NG kh\u00e1c `sham_rand4_mask`** (sprc holdout `dR1=-1.67 pp`), `vis_zero` x\u00e1c nh\u1eadn l\u1eb7p l\u1ea1i t\u0103ng m\u1ea1nh `FWS_R@1` (`sprc holdout +11.67 pp`, `conesep holdout +16.67 pp`) & `margin` trong khi s\u1eadp `Scene@1`.",
+      "new_v3": "**`A09b_targetpad` REFUTED** (`_map_box_targetpad` kh\u1edbp ch\u00ednh x\u00e1c 99.17% vs sham). T\u00e1ch `test_v03` (`diagnostic_enriched_sample`) kh\u1ecfi **`edir_v03_holdout (n=120, 0 overlap scene, independent_confirmation)`** v\u00e0 th\u1ed1ng nh\u1ea5t bootstrap `seed=42` (`max_abs_diff=0.0e+00` vs summary). Hook m\u1ed9t t\u1ea7ng `Qformer.bert.encoder.layer[5]` `K=4` (`noop=0.00e+00`, `0` TOST, `0` FDR): **`conesep` holdout `+4.17 pp [+0.00, +8.35]` (`seed=20261201`: `+4.17 pp [+0.81, +8.33]`) nh\u01b0ng `test_v03` \u0111\u1ea3o d\u1ea5u `-2.50 pp [-7.50, +2.50]`**; **`sprc` holdout `-1.67 pp [-5.83, +1.67]` & `test_v03 -0.83 pp [-5.00, +3.33]`** -> underpowered/inconclusive tr\u01b0\u1edbc sham (KH\u00d4NG tuy\u00ean b\u1ed1 \u0111\u1ed3ng nh\u1ea5t). `vis_zero` t\u0103ng `FWS_R@1` nh\u01b0ng \u0111\u00e1nh s\u1eadp c\u1ea3 `R@1` l\u1eabn **`R@10` (`-64.17 pp..-93.33 pp`)** tr\u00ean **c\u1ea3 BLIP-2 l\u1eabn CLIP `clip4cir` (`holdout FWS +10.83 pp, R@10 -71.67 pp`)** \u2014 kh\u00f4ng \u0111\u1eb7c hi\u1ec7u BLIP-2.",
       "scope": "V03 mechanism (`conesep`, `sprc`, `clip4cir`) tr\u00ean c\u1ea3 `test_v03 (120)` v\u00e0 `edir_v03_holdout (120)` (`1` GPU job); sweep E10/E11 kh\u00e1c `deferred_out_of_scope`.",
       "artifact": "`workbench/artifacts/probe_runs/20261201_repair_v3/v03_mechanism/v03_mechanism_and_holdout_summary.json`"
     },
@@ -90,7 +90,7 @@
         "A10d:PARTIALLY_CONFIRMED"
       ],
       "old_v2": "N\u00f3i 322/3500 ch\u1ee9ng minh 90.8% kh\u00f4ng \u0111\u1ecbnh danh; g\u1ecdi `epoch_1_val_r10>=0.90` l\u00e0 `Scene@1`; b\u1ecf qua ng\u01b0\u1ee1ng `2 pp` \u1edf ConeSep (+1.50 pp); kh\u00f4ng n\u00eau V06 reset c\u00f9ng `base_state`.",
-      "new_v3": "`A10d` `PARTIALLY_CONFIRMED` (v2 \u0111\u00e3 b\u00e1o SPRC \u0111\u1ea3o chi\u1ec1u \u00e2m `-1.728 pp`). All-sibling caliper `0.06` \u0111\u1ea1t **`1066/3,500 (30.46%)`** (nhi\u1ec1u h\u01a1n 322 t\u1edbi `744` ca; c\u00f2n `69.54%` ngo\u00e0i support); \u00e1p chu\u1ea9n `2.00 pp` -> ConeSep **`+1.496 pp < 2.00 pp`** (`meets_practical_effect_2pp = false`); t\u00e1ch `epoch_1_val_r10_ge_090_proxy` kh\u1ecfi direct ep1 `Scene@1` (`clip4cir 95.45% / conesep 79.33% / sprc 24.69%`).",
+      "new_v3": "`A10d` `PARTIALLY_CONFIRMED` (v2 \u0111\u00e3 b\u00e1o SPRC \u0111\u1ea3o chi\u1ec1u \u00e2m `-1.728 pp`). T\u00e1ch r\u00f5: (a) **`63/63` run train th\u1ef1c t\u1ebf (`caliper_schema=v2.1`) ch\u1ea1y strictly tr\u00ean t\u1eadp con `n=322/3,500 (9.20%)` median-sibling**, \u00e1p chu\u1ea9n `2.00 pp` -> ConeSep **`+1.496 pp < 2.00 pp`** (`meets_practical_effect_2pp = false`), `clip4cir +0.13 pp`, `sprc -1.73 pp`; (b) **audit CPU h\u1eadu ki\u1ec3m all-sibling caliper `0.06`** \u0111\u1ea1t **`1,066/3,500 (30.46%)`** (`741` post-prune SMD<=0.05; `69.54%` unmatched; **`0` model train l\u1ea1i tr\u00ean `1,066` ho\u1eb7c `741`**). T\u00e1ch `epoch_1_val_r10_ge_090_proxy` kh\u1ecfi direct ep1 `Scene@1` (`clip4cir 95.45% / conesep 79.33% / sprc 24.69%`).",
       "scope": "`reanalysis_of_seen_test` tr\u00ean d\u1eef li\u1ec7u V06/E17 c\u0169; ho\u00e0n t\u1ea5t ma tr\u1eadn l\u1ecbch s\u1eed 63+36 V06 `deferred_out_of_scope`.",
       "artifact": "`workbench/artifacts/probe_runs/20261201_repair_v3/recompute/v06_e17_reanalysis.json`"
     },
@@ -148,7 +148,7 @@
       "deferred_id": "V06_HISTORICAL_MATRIX_COMPLETION",
       "item": "Ch\u1ea1y b\u1ed5 sung ph\u1ea7n thi\u1ebfu c\u1ee7a ma tr\u1eadn `63 EDIR + 36 PP + 18 E16`, th\u00eam model ngo\u00e0i `clip4cir/conesep/sprc`, th\u00eam li\u1ec1u hay m\u1edf r\u1ed9ng ngo\u00e0i caliper",
       "reason": "Kh\u00f4ng ho\u00e0n t\u1ea5t ma tr\u1eadn l\u1ecbch s\u1eed ch\u1ec9 \u0111\u1ec3 l\u1ea5p \u00f4 (M\u1ee5c 9.2).",
-      "impact": "C\u00e1c \u00f4 ngo\u00e0i ph\u1ea1m vi gi\u1eef `deferred_out_of_scope`; t\u00e1i ph\u00e2n t\u00edch all-sibling caliper (`1,066/3,500`) v\u00e0 ng\u01b0\u1ee1ng `2 pp` tr\u00ean s\u1ed1 \u0111o s\u1eb5n c\u00f3."
+      "impact": "C\u00e1c \u00f4 ngo\u00e0i ph\u1ea1m vi gi\u1eef `deferred_out_of_scope`; t\u00e1ch ri\u00eang k\u1ebft qu\u1ea3 V06 c\u0169 (`63/63` run `v2.1` tr\u00ean `322/3,500`), audit CPU all-sibling (`1,066/3,500`, `0` model train l\u1ea1i) v\u00e0 ng\u01b0\u1ee1ng `2 pp`."
     },
     {
       "deferred_id": "E13_ROUTER_TRAINING",

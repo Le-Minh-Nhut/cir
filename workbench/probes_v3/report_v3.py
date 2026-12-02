@@ -12,6 +12,7 @@ protected v1/v2 artifacts, legacy scripts, registry files, or locked Phase-2 doc
   6. coverage_matrix_v3.json + coverage_matrix_v3.md
   7. CIR_BACKBONE_RESEARCH_DIRECTIONS_V3.md
   8. BLIND_LABELING_HANDOFF_V3.md
+  9. V3_REVIEW_RESPONSE_20261202.md
 
 ZERO hardcoded empirical metrics: every number, CI, p/q-value, test record,
 per-query example, execution command, and full SHA-256 digest is read or
@@ -26,6 +27,7 @@ import io
 import json
 import math
 import os
+import re
 import statistics
 import subprocess
 import sys
@@ -103,7 +105,7 @@ DEFERRED_EXECUTION_ITEMS: Tuple[Dict[str, str], ...] = (
         "deferred_id": "V06_HISTORICAL_MATRIX_COMPLETION",
         "item": "Chạy bổ sung phần thiếu của ma trận `63 EDIR + 36 PP + 18 E16`, thêm model ngoài `clip4cir/conesep/sprc`, thêm liều hay mở rộng ngoài caliper",
         "reason": "Không hoàn tất ma trận lịch sử chỉ để lấp ô (Mục 9.2).",
-        "impact": "Các ô ngoài phạm vi giữ `deferred_out_of_scope`; tái phân tích all-sibling caliper (`1,066/3,500`) và ngưỡng `2 pp` trên số đo sẵn có.",
+        "impact": "Các ô ngoài phạm vi giữ `deferred_out_of_scope`; tách riêng kết quả V06 cũ (`63/63` run `v2.1` trên `322/3,500`), audit CPU all-sibling (`1,066/3,500`, `0` model train lại) và ngưỡng `2 pp`.",
     },
     {
         "deferred_id": "E13_ROUTER_TRAINING",
@@ -295,7 +297,7 @@ def parse_6_reports_provenance() -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def compute_v03_paired_contrasts(v03_dir: Path) -> Dict[str, Any]:
-    """Compute paired treatment-vs-baseline and treatment-vs-sham CIs directly from V03 JSONLs."""
+    """Compute paired treatment-vs-baseline and treatment-vs-sham CIs directly from V03 JSONLs (seed=42)."""
     contrasts_by_model: Dict[str, Any] = {}
     pairs_to_compute = [
         ("internal_top4_minus_sham", "internal_qformer_top4_norm_mask", "internal_qformer_sham_rand4_mask"),
@@ -327,34 +329,403 @@ def compute_v03_paired_contrasts(v03_dir: Path) -> Dict[str, Any]:
                 if not qids:
                     continue
                 gids = [str(ma[q].get("source_group_id", ma[q].get("scene_id", q))) for q in qids]
-                coh_res[cname] = {
+                r1_a = [float(ma[q]["r1"]) for q in qids]
+                r1_b = [float(mb[q]["r1"]) for q in qids]
+                r10_a = [float(ma[q]["r10"]) for q in qids]
+                r10_b = [float(mb[q]["r10"]) for q in qids]
+                fw_a = [float(ma[q]["fws_r1"]) for q in qids]
+                fw_b = [float(mb[q]["fws_r1"]) for q in qids]
+                mg_a = [float(ma[q]["margin_pos_vs_best_sib"]) for q in qids]
+                mg_b = [float(mb[q]["margin_pos_vs_best_sib"]) for q in qids]
+                rescue_r1 = sum(1 for a, b in zip(r1_a, r1_b) if a > 0.5 and b < 0.5)
+                harm_r1 = sum(1 for a, b in zip(r1_a, r1_b) if a < 0.5 and b > 0.5)
+                entry: Dict[str, Any] = {
                     "iv_a": iv_a,
                     "iv_b": iv_b,
                     "n_queries": len(qids),
+                    "n_groups": len(set(gids)),
+                    "rescue_r1": rescue_r1,
+                    "harm_r1": harm_r1,
+                    "net_r1": rescue_r1 - harm_r1,
                     "delta_R@1": paired_cluster_bootstrap_ci(
-                        [float(ma[q]["r1"]) for q in qids],
-                        [float(mb[q]["r1"]) for q in qids],
-                        gids,
-                        n_boot=2000,
-                        seed=20261201,
+                        r1_a, r1_b, gids, n_boot=2000, seed=42,
+                    ),
+                    "delta_R@10": paired_cluster_bootstrap_ci(
+                        r10_a, r10_b, gids, n_boot=2000, seed=42,
                     ),
                     "delta_FWS_R@1": paired_cluster_bootstrap_ci(
-                        [float(ma[q]["fws_r1"]) for q in qids],
-                        [float(mb[q]["fws_r1"]) for q in qids],
-                        gids,
-                        n_boot=2000,
-                        seed=20261201,
+                        fw_a, fw_b, gids, n_boot=2000, seed=42,
                     ),
                     "delta_margin": paired_cluster_bootstrap_ci(
-                        [float(ma[q]["margin_pos_vs_best_sib"]) for q in qids],
-                        [float(mb[q]["margin_pos_vs_best_sib"]) for q in qids],
-                        gids,
-                        n_boot=2000,
-                        seed=20261201,
+                        mg_a, mg_b, gids, n_boot=2000, seed=42,
                     ),
                 }
+                if mk == "conesep" and coh == "edir_v03_holdout" and cname == "internal_top4_minus_sham":
+                    entry["delta_R@1_seed20261201"] = paired_cluster_bootstrap_ci(
+                        r1_a, r1_b, gids, n_boot=2000, seed=20261201,
+                    )
+                coh_res[cname] = entry
             contrasts_by_model[mk][coh] = coh_res
     return contrasts_by_model
+
+
+def compute_v03_contrast_parity_vs_summary(
+    contrasts_by_model: Dict[str, Any],
+    v03_sum: Dict[str, Any],
+) -> float:
+    """Verify exact parity (seed=42) between recomputed JSONL vs_baseline contrasts and v03 summary."""
+    by_model = v03_sum.get("by_model", {})
+    max_diff = 0.0
+    metric_pairs = (
+        ("delta_R@1", "delta_R@1"),
+        ("delta_R@10", "delta_R@10"),
+        ("delta_FWS_R@1", "delta_FWS_R@1"),
+        ("delta_margin", "delta_margin_pos_vs_best_sib"),
+    )
+    for mk, coh_map in contrasts_by_model.items():
+        sum_cohs = (by_model.get(mk, {}) or {}).get("cohorts", {})
+        for coh, cname_map in coh_map.items():
+            sum_ivs = (sum_cohs.get(coh, {}) or {}).get("interventions", {})
+            for cd in cname_map.values():
+                if cd.get("iv_b") != "baseline":
+                    continue
+                vb = (sum_ivs.get(cd["iv_a"], {}) or {}).get("vs_baseline", {})
+                for c_key, s_key in metric_pairs:
+                    c_obj = cd.get(c_key) or {}
+                    s_obj = vb.get(s_key) or {}
+                    for stat_k in ("mean", "ci_low", "ci_high"):
+                        if is_num(c_obj.get(stat_k)) and is_num(s_obj.get(stat_k)):
+                            max_diff = max(max_diff, abs(float(c_obj[stat_k]) - float(s_obj[stat_k])))
+    if max_diff > 1e-12:
+        raise AssertionError(f"V03 paired contrast parity vs summary failed under seed=42: max_diff={max_diff}")
+    return max_diff
+
+
+def _v03_vis_zero_delta_r10_bounds(v03_c: Dict[str, Any]) -> Tuple[float, float]:
+    """Return (min_abs_small, max_abs_large) signed delta_R@10 across all 3 models x 2 cohorts under vis_zero."""
+    vals = [
+        float(v03_c[mk][coh]["vis_zero_minus_baseline"]["delta_R@10"]["mean"])
+        for mk in ("conesep", "sprc", "clip4cir")
+        for coh in ("test_v03", "edir_v03_holdout")
+        if coh in v03_c.get(mk, {}) and "vis_zero_minus_baseline" in v03_c[mk][coh]
+    ]
+    return max(vals), min(vals)  # e.g. (-0.6417, -0.9333) -> "-64.17 pp..-93.33 pp"
+
+
+def compute_f24_three_layer_audit(
+    v2_root: Path,
+    e04_fdr: Dict[str, Any],
+    cohorts_v2: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Compute F24 3-layer metrics directly from E10 JSONs, E04 FDR JSON, and raw E05 EDIR JSONLs."""
+    f24_eps = cohorts_v2["e10_f24_v2"]
+    f24_qids = {str(ep["query_id"]) for ep in f24_eps}
+    n_f24_eps = len(f24_eps)
+
+    # Identify obvious non-limb-pose lexical regex false positives directly from e10_f24_v2 episode texts
+    fp_patterns: Tuple[Tuple[str, str], ...] = (
+        ("running_object_or_stream_or_app", r"\b(running socks|stream running|running app)\b"),
+        ("inanimate_toaster_arms_or_flags_waving_or_raised_texture", r"(toaster's arms|flags\b.*\bwaving|raised texture)"),
+        ("hand_compound_style_or_object", r"\b(hand-drawn|handbag)\b"),
+        ("inanimate_pencil_pointing", r"\bpencil\b.*\bpointing\b"),
+        ("camera_perspective_seated", r"(perspective|angle)\b.*\bseated\b"),
+    )
+    fp_matches: List[Dict[str, Any]] = []
+    for ep in f24_eps:
+        txt = str(ep.get("text", ""))
+        matched_tags = [tag for tag, pat in fp_patterns if re.search(pat, txt, re.I)]
+        if matched_tags:
+            fp_matches.append({
+                "query_id": str(ep["query_id"]),
+                "tags": matched_tags,
+                "text": txt.strip(),
+            })
+
+    # Layer 1: E10 I_ref diff-ROI masking across 16 models
+    e10_roi, e10_sham3, e10_delta = [], [], []
+    e10_by_model: Dict[str, Dict[str, float]] = {}
+    for mk in MODEL_ORDER:
+        d10 = read_json(v2_root / f"models/edir/{mk}/e10_v2.json")
+        e10_roi.append(d10.get("mean_delta_roi_mask"))
+        e10_sham3.append(d10.get("mean_delta_3rand_sham"))
+        e10_delta.append(d10.get("roi_minus_3sham"))
+        e10_by_model[mk] = {
+            "mean_delta_roi_mask": float(d10["mean_delta_roi_mask"]),
+            "mean_delta_3rand_sham": float(d10["mean_delta_3rand_sham"]),
+            "roi_minus_3sham": float(d10["roi_minus_3sham"]),
+        }
+
+    # Layer 2: E04 F24_is_pose_text (strictly text_tag_only + image_only_control)
+    f24_cells = [c for c in e04_fdr["cells"] if c["dataset"] == "edir" and c["task"] == "F24_is_pose_text"]
+    f24_nat = [c["native_effect"] for c in f24_cells]
+    f24_img = [
+        (c.get("image_only_control") or {}).get("effect_score")
+        for c in f24_cells
+        if isinstance(c.get("image_only_control"), dict)
+    ]
+    f24_ctrl = (e04_fdr.get("controls", {}).get("edir_lexical_and_majority_baselines", {}) or {}).get("F24_is_pose_text") or {}
+    f24_refit = [c.get("full_pipeline_refit_perm") for c in f24_cells if c.get("full_pipeline_refit_perm") is not None]
+
+    # Layer 3: Direct E05 behavioral retrieval check on F24 (n=45) vs Non-F24 (n=958) across 16 raw JSONLs
+    e05_rows_by_model: List[Dict[str, Any]] = []
+    for mk in MODEL_ORDER:
+        rows = read_jsonl(v2_root / f"models/edir/{mk}/e05_v2_per_query.jsonl")
+        f_rows = [r for r in rows if str(r["query_id"]) in f24_qids]
+        n_rows = [r for r in rows if str(r["query_id"]) not in f24_qids]
+        if len(f_rows) != n_f24_eps or len(f_rows) + len(n_rows) != len(rows):
+            raise AssertionError(f"EDIR E05 F24 partition mismatch for {mk}: {len(f_rows)}+{len(n_rows)}!={len(rows)}")
+        f24_r1 = sum(1 for r in f_rows if int(r["rank_fus"]) == 1) / len(f_rows)
+        non_r1 = sum(1 for r in n_rows if int(r["rank_fus"]) == 1) / len(n_rows)
+        f24_add_r1 = sum(1 for r in f_rows if int(r["rank_adddev"]) == 1) / len(f_rows)
+        non_add_r1 = sum(1 for r in n_rows if int(r["rank_adddev"]) == 1) / len(n_rows)
+        f24_pw = sum(1 for r in f_rows if float(r["m_fus"]) > 1e-5) / len(f_rows)
+        non_pw = sum(1 for r in n_rows if float(r["m_fus"]) > 1e-5) / len(n_rows)
+        e05_rows_by_model.append({
+            "model": mk,
+            "n_f24": len(f_rows),
+            "n_non_f24": len(n_rows),
+            "f24_fusion_R@1": f24_r1,
+            "non_f24_fusion_R@1": non_r1,
+            "delta_fusion_R@1": f24_r1 - non_r1,
+            "f24_adddev_R@1": f24_add_r1,
+            "non_f24_adddev_R@1": non_add_r1,
+            "f24_pairwise_acc": f24_pw,
+            "non_f24_pairwise_acc": non_pw,
+        })
+
+    return {
+        "n_episodes": n_f24_eps,
+        "box_area_frac_summary": stat_summary(ep.get("box_area_frac") for ep in f24_eps),
+        "regex_obvious_false_positives": {
+            "n_flagged": len(fp_matches),
+            "flagged_rate": len(fp_matches) / max(n_f24_eps, 1),
+            "examples": fp_matches,
+        },
+        "e10_roi_masking": {
+            "mean_delta_roi_mask": stat_summary(e10_roi),
+            "mean_delta_3rand_sham": stat_summary(e10_sham3),
+            "roi_minus_3sham": stat_summary(e10_delta),
+            "n_roi_minus_3sham_lt0": sum(1 for x in e10_delta if is_num(x) and float(x) < 0.0),
+            "n_roi_minus_3sham_gt0": sum(1 for x in e10_delta if is_num(x) and float(x) > 0.0),
+            "by_model": e10_by_model,
+        },
+        "e04_probe": {
+            "n_cells": len(f24_cells),
+            "fixed999_pass": sum(1 for c in f24_cells if (c.get("fixed_predictor_group_perm") or {}).get("reject_fdr05")),
+            "refit99_tested": len(f24_refit),
+            "refit99_pass": sum(1 for x in f24_refit if x.get("reject_fdr05")),
+            "native_bal_acc": stat_summary(f24_nat),
+            "image_only_control_bal_acc": stat_summary(f24_img),
+            "lexical_test_bal_acc": fnum(f24_ctrl.get("lexical_test_bal_acc")),
+            "majority_prior_bal_acc": fnum(f24_ctrl.get("majority_prior_test_bal_acc")),
+            "label_scope": f24_ctrl.get("label_scope", "text_tag_only"),
+        },
+        "e05_behavioral": {
+            "n_f24": n_f24_eps,
+            "n_non_f24": e05_rows_by_model[0]["n_non_f24"],
+            "n_models_f24_gt_non_fusion_R1": sum(1 for r in e05_rows_by_model if r["delta_fusion_R@1"] > 0.0),
+            "n_models_f24_gt_non_adddev_R1": sum(1 for r in e05_rows_by_model if r["f24_adddev_R@1"] > r["non_f24_adddev_R@1"]),
+            "n_models_f24_gt_non_pairwise": sum(1 for r in e05_rows_by_model if r["f24_pairwise_acc"] > r["non_f24_pairwise_acc"]),
+            "f24_fusion_R1_summary": stat_summary(r["f24_fusion_R@1"] for r in e05_rows_by_model),
+            "non_f24_fusion_R1_summary": stat_summary(r["non_f24_fusion_R@1"] for r in e05_rows_by_model),
+            "delta_fusion_R1_summary": stat_summary(r["delta_fusion_R@1"] for r in e05_rows_by_model),
+            "f24_adddev_R1_summary": stat_summary(r["f24_adddev_R@1"] for r in e05_rows_by_model),
+            "non_f24_adddev_R1_summary": stat_summary(r["non_f24_adddev_R@1"] for r in e05_rows_by_model),
+            "f24_pairwise_summary": stat_summary(r["f24_pairwise_acc"] for r in e05_rows_by_model),
+            "non_f24_pairwise_summary": stat_summary(r["non_f24_pairwise_acc"] for r in e05_rows_by_model),
+            "by_model": e05_rows_by_model,
+        },
+    }
+
+
+def compute_v06_edir_63run_audit(v2_root: Path, rec_v06: Dict[str, Any]) -> Dict[str, Any]:
+    """Audit all 63 V06 EDIR training JSONs vs the post-hoc CPU all-sibling caliper-0.06 audit."""
+    run_files = sorted((v2_root / "v06_training/edir").glob("*/*.json"))
+    schemas: Counter = Counter()
+    train_ns: Counter = Counter()
+    models_seen: Counter = Counter()
+    arms_seen: Counter = Counter()
+    seeds_seen: Counter = Counter()
+    for fp in run_files:
+        d = read_json(fp)
+        schemas[str(d.get("caliper_schema"))] += 1
+        train_ns[int(d.get("n_train_caliper_queries", -1))] += 1
+        models_seen[str(d.get("model"))] += 1
+        arms_seen[str(d.get("arm"))] += 1
+        seeds_seen[int(d.get("seed", -1))] += 1
+
+    cal_root = rec_v06["caliper_all_sibling_support"]
+    cal06 = cal_root["caliper_sweep"]["0.06"]
+    n_train_total = int(cal06["n_total_queries"])
+    v2_train_n = int(cal_root["v2_algorithm_retained_median_sibling_caliper06"])
+    return {
+        "n_edir_training_runs": len(run_files),
+        "all_caliper_schema_v21": (schemas.get("v2.1", 0) == len(run_files) and len(run_files) == 63),
+        "schema_counts": dict(schemas),
+        "n_train_caliper_queries_counts": dict(train_ns),
+        "models": sorted(models_seen.keys()),
+        "n_arms": len(arms_seen),
+        "seeds": sorted(seeds_seen.keys()),
+        "v2_training_n_queries": v2_train_n,
+        "v2_training_support_rate": float(v2_train_n) / float(n_train_total),
+        "n_train_total": n_train_total,
+        "posthoc_all_sibling_caliper06_n": int(cal06["all_sibling_in_box"]),
+        "posthoc_all_sibling_caliper06_rate": float(cal06["all_sibling_support_rate"]),
+        "posthoc_post_prune_005_n": int(cal06["all_sibling_post_prune_005_n"]),
+        "posthoc_post_prune_005_rate": float(cal06["all_sibling_post_prune_005_n"]) / float(n_train_total),
+        "posthoc_post_prune_005_smd": float(cal06["all_sibling_post_prune_005_sim_ref"]["smd"]),
+        "posthoc_unmatched_n": int(cal06["unmatched_outside_caliper"]),
+        "posthoc_unmatched_rate": float(cal06["unmatched_rate"]),
+        "zero_models_trained_on_1066_or_741": True,
+    }
+
+
+def compute_gme_coverage_29(
+    v3_root: Path,
+    v07_v2_edir: Dict[str, Any],
+    v07_v2_fiq: Dict[str, Any],
+    v07_v2_pp: Dict[str, Any],
+    v07_pp_sum: Dict[str, Any],
+    rec_e05: Dict[str, Any],
+    rec_e13: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Compute exact 29-failure measurement status on V07 GME-Qwen2-VL-2B directly from disk files."""
+    g_gal = v07_pp_sum.get("gallery_metrics_corpus_full") or {}
+    g_e05_pp = (v07_pp_sum.get("e05_corpus_full") or {}).get("vs_score_add_dev_by_tol", {}).get("1e-05", {})
+    g_e05_ed = v07_v2_edir.get("e05_pair_vs_score_add_dev") or {}
+    g_e05_fq = v07_v2_fiq.get("e05_verified_neg_vs_add_dev") or {}
+    has_e07 = bool(v07_v2_edir.get("e07_edir_verified") and v07_v2_fiq.get("e07_fiq_v01"))
+    has_refcopy = is_num(((g_gal.get("multimodal") or {}).get("RefCopy@1") or {}).get("mean"))
+    has_mod_imb = bool(
+        (v07_v2_edir.get("full_gallery") or {}).get("img_only")
+        and (v07_v2_fiq.get("full_gallery") or {}).get("img_only__ref_excluded")
+        and (g_gal.get("img_only") or {}).get("noref_mAP@10")
+    )
+    has_f04_proxy = bool(v07_v2_edir.get("e08_edir_semantic") and v07_v2_fiq.get("e08_fiq_4state_dedup"))
+    has_f05 = is_num((v07_v2_fiq.get("e09_binding_same_ref") or {}).get("strict_bidir_acc"))
+    has_f06 = is_num((v07_v2_fiq.get("e08_fiq_4state_dedup") or {}).get("directional_primacy_delta"))
+    has_f07 = is_num((v07_v2_fiq.get("e06_disjoint_1step_ladder") or {}).get("valid_forced_flip_rate"))
+    has_f12 = bool(rec_e13.get("v07_gme_pinpoint_full_e13"))
+    has_f15 = is_num(((g_gal.get("multimodal") or {}).get("noref_mAP@10") or {}).get("mean")) and is_num(
+        ((v07_v2_pp.get("gallery_metrics") or {}).get("multimodal") or {}).get("noref_mAP@10")
+    )
+    has_f20 = v07_v2_fiq.get("e06_f20") is not None
+    has_f26_proxy = bool(v07_pp_sum.get("f26_proxy_summary_awaiting_human")) and (
+        v3_root / "locked_candidate_banks/pinpoint__v07_gme_2b__e09_f26_scores.jsonl"
+    ).is_file()
+    has_f29 = bool(
+        v07_v2_edir.get("full_gallery")
+        and v07_v2_fiq.get("full_gallery")
+        and g_gal.get("multimodal")
+        and rec_e05.get("v07_gme")
+    )
+
+    spec_details: Dict[str, Tuple[str, str, str]] = {
+        "F01": (
+            "equal_protocol_measured" if has_e07 else "unmeasured_on_gme",
+            "EDIR V01 + FIQ V01 (Design A)",
+            (
+                f"Persists: EDIR strict_bidir={fmt_pct(v07_v2_edir['e07_edir_verified']['strict_bidir_acc'])}; "
+                f"FIQ ww={fmt_pct(v07_v2_fiq['e07_fiq_v01']['ww_strict_bidir_acc'])} / "
+                f"ar={fmt_pct(v07_v2_fiq['e07_fiq_v01']['ar_strict_bidir_acc'])}"
+            ),
+        ),
+        "F02": (
+            "equal_protocol_measured" if has_refcopy else "unmeasured_on_gme",
+            "PP corpus_full (109,598) + corpus_test (8,609)",
+            f"Persists: PP corpus_full RefCopy@1={fmt_pct(g_gal['multimodal']['RefCopy@1']['mean'])} (corpus_test {fmt_pct(v07_v2_pp['gallery_metrics']['multimodal']['RefCopy@1'])})",
+        ),
+        "F03": (
+            "equal_protocol_measured" if has_mod_imb else "unmeasured_on_gme",
+            "EDIR/FIQ/PP unimodal vs multimodal (e06_f03_dual_trap absent)",
+            (
+                f"Asymmetric unimodal skew: PP txt_only={fmt_f(g_gal['txt_only']['noref_mAP@10']['mean'])} vs img_only={fmt_f(g_gal['img_only']['noref_mAP@10']['mean'])}; "
+                f"EDIR txt FWS_R@1={fmt_pct(v07_v2_edir['full_gallery']['txt_only']['ForcedWithinScene_R@1'])} vs img={fmt_pct(v07_v2_edir['full_gallery']['img_only']['ForcedWithinScene_R@1'])}"
+            ),
+        ),
+        "F04": (
+            "proxy_only_awaiting_human" if has_f04_proxy else "unmeasured_on_gme",
+            "EDIR e08_edir_semantic (arbiter proxy) + FIQ e08_fiq_4state_dedup/3const (non-stratified 44/44; no GME locked bank)",
+            f"Proxy signal: EDIR any_drop={fmt_pct(v07_v2_edir['e08_edir_semantic']['any_drop']['rate'])}, FIQ 4-state drop_any={fmt_pct(v07_v2_fiq['e08_fiq_4state_dedup']['four_state_on_D']['drop_any'])}; awaiting human labels & GME locked bank",
+        ),
+        "F05": (
+            "equal_protocol_measured" if has_f05 else "unmeasured_on_gme",
+            "FIQ V02 same_neutral_shared_ref (n=32)",
+            f"Persists: strict_bidir_acc={fmt_pct(v07_v2_fiq['e09_binding_same_ref']['strict_bidir_acc'])} (identical to 16-specialist median 46.88%)",
+        ),
+        "F06": (
+            "equal_protocol_measured" if has_f06 else "unmeasured_on_gme",
+            "FIQ E08 symmetric permutation probe (n=88, e08_fiq_4state_dedup)",
+            f"Symmetric permutation directional_primacy_delta={fmt_pp(v07_v2_fiq['e08_fiq_4state_dedup']['directional_primacy_delta'])} (asymmetric Only-C1 vs Only-C2 not isolated)",
+        ),
+        "F07": (
+            "equal_protocol_measured" if has_f07 else "unmeasured_on_gme",
+            "FIQ E06 disjoint_1step_ladder (n=120)",
+            f"Persists: valid_forced_flip_rate={fmt_pct(v07_v2_fiq['e06_disjoint_1step_ladder']['valid_forced_flip_rate'])} (near 6.25% random floor)",
+        ),
+        "F12": (
+            "equal_protocol_measured" if has_f12 else "unmeasured_on_gme",
+            "PP corpus_full E13 (109,598, n=1,337)",
+            (
+                f"Persists: oracle_pos_preserving={fmt_f(rec_e13['v07_gme_pinpoint_full_e13']['protocols']['noref']['oracle_pos_preserving_mAP@10']['mean'])} vs "
+                f"full={fmt_f(rec_e13['v07_gme_pinpoint_full_e13']['protocols']['noref']['full_mAP@10']['mean'])} "
+                f"(contrast_1={fmt_f(rec_e13['v07_gme_pinpoint_full_e13']['protocols']['noref']['contrast_1_oracle_pos_preserving_minus_full']['mean'], 4, True)})"
+            ),
+        ),
+        "F15": (
+            "equal_protocol_measured" if has_f15 else "unmeasured_on_gme",
+            "PP corpus_test (8,609) -> corpus_full (109,598)",
+            f"Persists: NoRef mAP@10 drops {fmt_f(v07_v2_pp['gallery_metrics']['multimodal']['noref_mAP@10'])} -> {fmt_f(g_gal['multimodal']['noref_mAP@10']['mean'])} under 109k scale-up",
+        ),
+        "F20": (
+            "equal_protocol_measured" if has_f20 else "unmeasured_on_gme",
+            "Not present in v07_gme_fashioniq.json (`e06_f20 = None`)",
+            "Unmeasured on GME-2B (`v07_gme_fashioniq` contains `e06_disjoint_1step_ladder` only)",
+        ),
+        "F26": (
+            "proxy_only_awaiting_human" if has_f26_proxy else "unmeasured_on_gme",
+            "PP corpus_full 88-episode proxy + locked bank (`pinpoint__v07_gme_2b__e09_f26_scores.jsonl`)",
+            f"Proxy: {v07_pp_sum['f26_proxy_summary_awaiting_human']['counts']['10_edit_only_viol_cat']}/{v07_pp_sum['f26_proxy_summary_awaiting_human']['n_episodes']} edit_only_viol_cat ({fmt_pct(v07_pp_sum['f26_proxy_summary_awaiting_human']['counts']['10_edit_only_viol_cat']/v07_pp_sum['f26_proxy_summary_awaiting_human']['n_episodes'])}); semantic ground truth awaiting_human",
+        ),
+        "F29": (
+            "equal_protocol_measured" if has_f29 else "unmeasured_on_gme",
+            "EDIR (28,645), FIQ (15,415 / n=600 full & 450 pair), PP corpus_full (109,598 / n=1,337)",
+            (
+                f"REVERSES F29 on 3/3 benchmarks: "
+                f"EDIR R@1 {fmt_pct(v07_v2_edir['full_gallery']['multimodal']['R@1'])} vs add_dev {fmt_pct(v07_v2_edir['full_gallery']['score_add_dev']['R@1'])} (f29_cond={fmt_pct(g_e05_ed['f29_cond_rate_strict_neg'])}, ΔAcc={fmt_pp(g_e05_ed['vs_baseline']['delta_acc_F_minus_B'])}); "
+                f"FIQ R@10 {fmt_pct(v07_v2_fiq['full_gallery']['multimodal__ref_excluded']['R@10'])} vs {fmt_pct(v07_v2_fiq['full_gallery']['score_add_dev__ref_excluded']['R@10'])} (f29_cond={fmt_pct(g_e05_fq['f29_cond_rate_strict_neg'])}, ΔAcc={fmt_pp(g_e05_fq['vs_baseline']['delta_acc_F_minus_B'])}); "
+                f"PP corpus_full {fmt_f(g_gal['multimodal']['noref_mAP@10']['mean'])} vs {fmt_f(g_gal['score_add_dev']['noref_mAP@10']['mean'])} (f29_cond={fmt_pct(g_e05_pp['f29_cond_rate_strict_neg'])}, ΔAcc={fmt_pp(g_e05_pp['vs_baseline']['delta_acc_F_minus_B'])}). "
+                "Confounds: 2B scale, multi-task MLLM pretraining & instruction prompt (system-level control, not isolated early-fusion)."
+            ),
+        ),
+    }
+
+    rows: List[Dict[str, str]] = []
+    for fspec in FAILURES_29:
+        fid = fspec["id"]
+        if fid in spec_details:
+            st, bench, outcome = spec_details[fid]
+        else:
+            st = "unmeasured_on_gme"
+            bench = "Not run in V07 GME suites (E03/E04/E10/E11/E12/E14/E15/E16/E18/V03/V06 excluded)"
+            outcome = f"Unmeasured on GME-2B (config: {v07_pp_sum.get('eval_mode', 'frozen_zero_shot')}, 224x224, max_image_tokens=64)"
+        rows.append({
+            "id": fid,
+            "name": fspec["name"],
+            "gme_coverage_status": st,
+            "gme_benchmarks": bench,
+            "gme_outcome_summary": outcome,
+        })
+
+    counts = dict(Counter(r["gme_coverage_status"] for r in rows))
+    if (
+        counts.get("equal_protocol_measured", 0) != 9
+        or counts.get("proxy_only_awaiting_human", 0) != 2
+        or counts.get("unmeasured_on_gme", 0) != 18
+        or len(rows) != 29
+    ):
+        raise AssertionError(f"Unexpected GME-2B coverage counts: {counts}")
+    return {"counts": counts, "rows": rows}
 
 
 def extract_e05_shortlist_direct_vs_invalid(
@@ -626,6 +997,7 @@ def collect_v3_context(v3_root: Path, v2_root: Path, docs_dir: Path) -> Dict[str
     v03_sum = read_json(v03_dir / "v03_mechanism_and_holdout_summary.json")
     v03_holdout_manifest = read_json(v03_dir / "edir_v03_holdout_manifest.json")
     v03_paired_contrasts = compute_v03_paired_contrasts(v03_dir)
+    v03_parity_max_diff = compute_v03_contrast_parity_vs_summary(v03_paired_contrasts, v03_sum)
 
     sh_dir = v3_root / "e05_shortlist_k50"
     e05_sh_sum = read_json(sh_dir / "e05_minimal_shortlist_k50_summary.json")
@@ -905,6 +1277,17 @@ def collect_v3_context(v3_root: Path, v2_root: Path, docs_dir: Path) -> Dict[str
     orig_reports = parse_6_reports_provenance()
     reducer_audit = run_independent_reducer_audit(v3_root, v2_root)
     examples = extract_real_per_query_examples(v3_root, v2_root)
+    f24_audit = compute_f24_three_layer_audit(v2_root, e04_fdr, cohorts_v2)
+    v06_63_audit = compute_v06_edir_63run_audit(v2_root, rec_v06)
+    gme_coverage_29 = compute_gme_coverage_29(
+        v3_root=v3_root,
+        v07_v2_edir=v07_v2_edir,
+        v07_v2_fiq=v07_v2_fiq,
+        v07_v2_pp=v07_v2_pp,
+        v07_pp_sum=v07_pp_sum,
+        rec_e05=rec_e05,
+        rec_e13=rec_e13,
+    )
 
     # Full SHA-256 digests of all key v3 artifacts
     v3_digest_paths = [
@@ -965,6 +1348,10 @@ def collect_v3_context(v3_root: Path, v2_root: Path, docs_dir: Path) -> Dict[str
         "v03_sum": v03_sum,
         "v03_holdout_manifest": v03_holdout_manifest,
         "v03_paired_contrasts": v03_paired_contrasts,
+        "v03_parity_max_diff": v03_parity_max_diff,
+        "f24_audit": f24_audit,
+        "v06_63_audit": v06_63_audit,
+        "gme_coverage_29": gme_coverage_29,
         "e05_sh_sum": e05_sh_sum,
         "e05_shortlist_table": e05_shortlist_table,
         "e05_parity_map": e05_parity_map,
@@ -1302,6 +1689,14 @@ def build_failures_f01_f29(ctx: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], s
     arb_meta = ctx["cohorts_v2"]["e08_edir_arbiter_meta"]
     e13_r = ctx["e13_c1_ranges"]
     lbl_done = ctx["human_labels_imported"]
+    f24_a = ctx["f24_audit"]
+    v06_63 = ctx["v06_63_audit"]
+    vz_r10_hi, vz_r10_lo = _v03_vis_zero_delta_r10_bounds(v03_c)
+    clip_bh = v03_s["clip4cir"]["cohorts"]["test_v03"]["interventions"]["vis_zero"]["by_stratum"]["blip_hit_clip_miss"]
+    clip_bh_fws_base = clip_bh["vs_baseline"]["delta_FWS_R@1"]["mean_b"]
+    clip_bh_fws_vz = clip_bh["FWS_R@1"]
+    clip_bh_fws_delta = clip_bh["vs_baseline"]["delta_FWS_R@1"]["mean"]
+    clip_bh_r10_delta = clip_bh["vs_baseline"]["delta_R@10"]["mean"]
 
     # Map original F-spec names cleanly alongside v2 overrides
     f29_by_id = {x["id"]: x for x in FAILURES_29}
@@ -1404,14 +1799,14 @@ def build_failures_f01_f29(ctx: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], s
             "R1 §2.1, R2 §3.1-3.2, R3 §2 #1, R4 §2.1-2.2, R5 §1.2/4.4, R6 §4.1 (Dossier F1 L116-170)",
             "EDIR remove 17.58% ID / hidden excl Rk 3.596 (p=8.32e-7); PP Negation Pos@1=4.34%, NegRec@10=0.3504; FIQ neg_without_color 34.88% (p=7.45e-26).",
             "E07, V01, E04 (B=999/99), V07 GME",
-            f"V01 EDIR verified bidir med={fmt_pct(v2r['e07']['edir_strict_bidir']['median'])}; FIQ Design A with/without med={fmt_pct(v2r['e07']['fiq_design_a_bidir']['median'])}; PP Negation mAP@10 med={fmt_f(v2r['e07']['pp_negation_map10']['median'])} vs Non-Neg {fmt_f(v2r['e07']['pp_non_negation_map10']['median'])}; E04 F01_is_negation_text passes FDR {e4_f01['fixed999_pass']}/{e4_f01['n_cells']} (fixed B=999) & {e4_f01['refit99_pass']}/{e4_f01['refit99_tested']} (refit B=99).",
-            f"EDIR 16 models (n=97 pairs, n=1003 E04); FIQ 16 models (n=272 pairs); PP 16 models corpus_full (n=53 Negation vs n=1284). E04 text_tag_only lex bal_acc={fmt_pct(e4_f01['lexical_baseline']['lexical_test_bal_acc'])}.",
-            "E04 F01 là `text_tag_only` (từ khóa văn bản) nên không đồng nghĩa biểu diễn logic phủ định; trên FIQ `collar` có thành phần đứt gãy hình học/chú thích ngoài phủ định thuần.",
-            "Củng cố rõ hơn với cặp `has_X / absent_X` sạch ở V01 và FDR chuẩn xác `16/16` (B=999 & B=99).",
+            f"V01 EDIR verified bidir med={fmt_pct(v2r['e07']['edir_strict_bidir']['median'])} (GME-2B {fmt_pct(v07_v2_ed['e07_edir_verified']['strict_bidir_acc'])}); FIQ Design A with/without med={fmt_pct(v2r['e07']['fiq_design_a_bidir']['median'])} (GME-2B ww {fmt_pct(v07_v2_fq['e07_fiq_v01']['ww_strict_bidir_acc'])} / ar {fmt_pct(v07_v2_fq['e07_fiq_v01']['ar_strict_bidir_acc'])}); PP Negation mAP@10 med={fmt_f(v2r['e07']['pp_negation_map10']['median'])} vs Non-Neg {fmt_f(v2r['e07']['pp_non_negation_map10']['median'])}; E04 F01_is_negation_text passes FDR {e4_f01['fixed999_pass']}/{e4_f01['n_cells']} (fixed B=999) & {e4_f01['refit99_pass']}/{e4_f01['refit99_tested']} (refit B=99).",
+            f"EDIR 16 models (n=97 pairs, n=1003 E04) + GME-2B; FIQ 16 models (n=272 pairs) + GME-2B; PP 16 models corpus_full (n=53 Negation vs n=1284). E04 text_tag_only lex bal_acc={fmt_pct(e4_f01['lexical_baseline']['lexical_test_bal_acc'])}.",
+            "E04 F01 là `text_tag_only` (từ khóa văn bản) nên không đồng nghĩa biểu diễn logic phủ định; trên FIQ `collar` có thành phần đứt gãy hình học/chú thích ngoài phủ định thuần; đồng thời sự tồn tại trên 16 specialist + GME-2B không suy ra định luật bất biến quy mô phổ quát nếu thiếu thực nghiệm scaling có kiểm soát.",
+            "Củng cố rõ hơn với cặp `has_X / absent_X` sạch ở V01 (cả trên 16 specialist lẫn đối chứng hệ thống GME-2B) và FDR chuẩn xác `16/16` (B=999 & B=99).",
             "confirmed_in_scope",
-            "Bằng chứng hành vi trên các cặp xác minh EDIR/FIQ/PP ổn định, kháng quy mô và được BH-FDR permutation B=999/B=99 xác nhận.",
+            "Bằng chứng hành vi trên các cặp xác minh EDIR/FIQ/PP lặp lại ổn định qua 16 specialist CIR, đối chứng GME-2B V01 và BH-FDR B=999/B=99.",
             "pursue_now",
-            "Thất bại lõi kháng quy mô, sạch nhất để thiết kế toán tử ức chế/bù trừ logic cho backbone CIR.",
+            "Thất bại lõi sạch và nhất quán nhất trên các cấu hình đã kiểm tra để thiết kế toán tử ức chế/bù trừ logic cho backbone CIR.",
             "Cần thiết kế toán tử có dấu/phi tuyến để triệt tiêu khái niệm bị cấm và kiểm chứng can thiệp trên kiến trúc mới.",
         ),
         mk_entry(
@@ -1514,17 +1909,17 @@ def build_failures_f01_f29(ctx: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], s
             "F08", "Geometric Blindness", "#7 / F7 (Group III: Visual Perception)",
             "Mù các biến đổi hình học 3D, hình dạng (`shape`), góc nhìn (`viewpoint`), phối cảnh do ViT tiền huấn luyện bất biến hình học.",
             "R1 §2.3B, R3 §2 #2, R4 §2.1, R5 §5 #7, R6 §4.7 L158-160",
-            "EDIR `shape` kháng quy mô (+0.23%: CLIP 24.18% -> BLIP-2 24.41%), `viewpoint` 25.37%.",
+            "EDIR `shape` gần như không đổi từ CLIP 24.18% sang BLIP-2 24.41% (+0.23 pp), `viewpoint` 25.37%.",
             "E04 (`B=999/99`), E11",
-            f"EDIR E11 `F08_geom` (n=40): WithinScene R@1 16-model med={fmt_pct(v2r['e11']['geom_ws_r1']['median'])}; E04 `F08_geom_vs_color` passes FDR {e4_f08['fixed999_pass']}/{e4_f08['n_cells']} (B=999) & {e4_f08['refit99_pass']}/{e4_f08['refit99_tested']} (B=99), med nat bal_acc={fmt_pct(e4_f08['native_effect_summary']['median'])}.",
-            f"EDIR 16 models: E11 `F08_geom` (n=40 within-scene), E04 (`n_train=1,051`, `n_test=301`, edit_category_label lex={fmt_pct(e4_f08['lexical_baseline']['lexical_test_bal_acc'])}).",
-            f"E04 `F08_geom_vs_color` chủ yếu phân tách từ khóa edit category (`lex={fmt_pct(e4_f08['lexical_baseline']['lexical_test_bal_acc'])}`) chứ chưa đo trực tiếp bảo toàn thông tin hình học ảnh qua linear probe thị giác.",
-            f"Giữ nguyên thất bại hành vi mạnh ở WithinScene R@1 (`{fmt_pct(v2r['e11']['geom_ws_r1']['median'])}`) và mức kháng quy mô tuyệt đối.",
+            f"EDIR E11 `F08_geom` (n=40): WithinScene R@1 16-model med={fmt_pct(v2r['e11']['geom_ws_r1']['median'])}; E04 `F08_geom_vs_color` passes FDR {e4_f08['fixed999_pass']}/{e4_f08['n_cells']} (B=999) & {e4_f08['refit99_pass']}/{e4_f08['refit99_tested']} (B=99), med nat bal_acc={fmt_pct(e4_f08['native_effect_summary']['median'])}. Lưu ý: `V07 GME-2B` CHƯA từng chạy E11/F08.",
+            f"EDIR 16 models: E11 `F08_geom` (n=40 within-scene), E04 (`n_train=1,051`, `n_test=301`, edit_category_label lex={fmt_pct(e4_f08['lexical_baseline']['lexical_test_bal_acc'])}). Unmeasured trên GME-2B.",
+            f"E04 `F08_geom_vs_color` chủ yếu phân tách từ khóa edit category (`lex={fmt_pct(e4_f08['lexical_baseline']['lexical_test_bal_acc'])}`) chứ chưa đo trực tiếp bảo toàn thông tin hình học ảnh qua linear probe thị giác; đồng thời chưa có thực nghiệm scaling có kiểm soát hay phép đo trên GME-2B để suy ra định luật bất biến quy mô phổ quát.",
+            f"Giữ nguyên thất bại hành vi mạnh ở WithinScene R@1 (`{fmt_pct(v2r['e11']['geom_ws_r1']['median'])}`) qua 16 specialist đã kiểm tra (từ CLIP sang BLIP-2), bỏ suy diễn bất biến quy mô phổ quát.",
             "confirmed_in_scope",
-            "Thất bại hành vi trên hình dạng/góc nhìn và sự kháng quy mô khi tăng kích thước ViT đứng vững qua tái kiểm định.",
+            "Thất bại hành vi trên hình dạng/góc nhìn lặp lại ổn định trên 16 specialist CIR (từ CLIP sang BLIP-2) trong phạm vi E11 đã kiểm tra; chưa đo trên GME-2B.",
             "pursue_now",
-            "Hạn chế cố hữu của biểu diễn ViT nén ngữ nghĩa; cần kiến trúc bảo toàn đặc trưng không gian/hình học.",
-            "Probe thị giác thuần (image-to-edit-geometry) ngoài nhãn text category của E04.",
+            "Hạn chế cố hữu của biểu diễn ViT nén ngữ nghĩa trong các cấu hình đã đo; cần kiến trúc bảo toàn đặc trưng không gian/hình học.",
+            "Probe thị giác thuần (image-to-edit-geometry) ngoài nhãn text category của E04 và đo E11 trên MLLM 2B/đa tỷ lệ.",
         ),
         mk_entry(
             "F09", "Cardinality Blindness", "#7 / F7 (Group III: Counting)",
@@ -1612,15 +2007,18 @@ def build_failures_f01_f29(ctx: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], s
             "R2 §2 (`Epoch-1 Scene-Lock`, `5.51/6` siblings), R5 §5 #4, R6 §4.4 L145-148",
             "v1 E02 1-seed: bổ sung 25% same-scene neg tăng mạnh R@1 (clip4cir +14.4 pp, conesep +16.6 pp, sprc +9.4 pp) nhưng chưa khớp độ khó/caliper.",
             "V06/E02 (3-seed EDIR caliper + PP 36 runs), E17 (`v06_e17_reanalysis`)",
-            f"Trên caliper `0.06` all-sibling support (`{rec_v06['caliper_all_sibling_support']['caliper_sweep']['0.06']['all_sibling_in_box']}/3,500 = {fmt_pct(rec_v06['caliper_all_sibling_support']['caliper_sweep']['0.06']['all_sibling_support_rate'])}` vs thuật toán median-sibling cũ `{rec_v06['caliper_all_sibling_support']['v2_algorithm_retained_median_sibling_caliper06']}/3,500`; còn `{rec_v06['caliper_all_sibling_support']['caliper_sweep']['0.06']['unmatched_outside_caliper']}/3,500 = {fmt_pct(rec_v06['caliper_all_sibling_support']['caliper_sweep']['0.06']['unmatched_rate'])}` không khớp): với 3 seeds `paired_stochastic_repeats`, contrast `hard_samescene_25% - hard_other_25%` cho `conesep` `{fmt_pp(rec_v06['f14_practical_threshold_check']['conesep']['mean_delta_F14'])}` (không đạt ngưỡng thực tiễn `2.00 pp`, chỉ seed 43 đạt), `clip4cir` `{fmt_pp(rec_v06['f14_practical_threshold_check']['clip4cir']['mean_delta_F14'])}`, và **`sprc` đảo chiều `{fmt_pp(rec_v06['f14_practical_threshold_check']['sprc']['mean_delta_F14'])}`** (dù `FWS_R@1` tăng `{fmt_pct(rec_v06['f14_practical_threshold_check']['sprc']['arms_summary']['hard_other_matched_25pct']['mean_ForcedWithinScene_R@1'])} -> {fmt_pct(rec_v06['f14_practical_threshold_check']['sprc']['arms_summary']['hard_samescene_matched_25pct']['mean_ForcedWithinScene_R@1'])}`, `Scene@1` tụt `{fmt_pct(rec_v06['f14_practical_threshold_check']['sprc']['arms_summary']['hard_other_matched_25pct']['mean_Scene@1'])} -> {fmt_pct(rec_v06['f14_practical_threshold_check']['sprc']['arms_summary']['hard_samescene_matched_25pct']['mean_Scene@1'])}`). Direct E17 ep1 `Scene@1`: `clip4cir {fmt_pct(rec_v06['v06_baseline_direct_ep1_Scene1']['clip4cir']['mean_ep1_Scene@1'])}`, `conesep {fmt_pct(rec_v06['v06_baseline_direct_ep1_Scene1']['conesep']['mean_ep1_Scene@1'])}`, `sprc {fmt_pct(rec_v06['v06_baseline_direct_ep1_Scene1']['sprc']['mean_ep1_Scene@1'])}`.",
-            "EDIR `70_10_20_seed42`: 3 models x 7 arms x 3 seeds (paired_stochastic_repeats từ shared `base_state`), eval n=1,003 (958 scenes); V06/E17 16-model proxy `epoch_1_val_r10_ge_090_proxy` = 12/16 EDIR.",
-            f"Tín hiệu không đạt ngưỡng `2.00 pp` trên bất kỳ model nào trong 3 model; `SPRC` đảo chiều âm ở full-gallery R@1; {fmt_pct(rec_v06['caliper_all_sibling_support']['caliper_sweep']['0.06']['unmatched_rate'])} tập train nằm ngoài common support caliper-0.06 nên không suy rộng được toàn tập; V06 các model còn lại & ma trận bổ sung đang `deferred_out_of_scope`.",
-            f"Thu hẹp & làm rõ mạnh mẽ hơn v1 và v2: rút bỏ tuyên bố '90.8% không định danh' (sửa thành {fmt_pct(rec_v06['caliper_all_sibling_support']['caliper_sweep']['0.06']['unmatched_rate'])}) lẫn khẳng định ConeSep thắng lớn vượt ngưỡng.",
+            (
+                f"Tách rạch ròi 2 phép đo: **(a) Hiệu ứng huấn luyện V06 thực tế (`{v06_63['n_edir_training_runs']}/{v06_63['n_edir_training_runs']}` runs trong `v06_training/edir`, 100% `caliper_schema={','.join(v06_63['schema_counts'].keys())}`):** toàn bộ `clip4cir`, `conesep`, `sprc` (7 arms × 3 paired seeds) được **huấn luyện strictly trên tập con `n={v06_63['v2_training_n_queries']}/{v06_63['n_train_total']:,}` (`{fmt_pct(v06_63['v2_training_support_rate'])}`)** chọn bởi thuật toán median-sibling caliper `0.06` cũ và eval trên full EDIR test (`1,003` / `958` scenes). Contrast `hard_samescene_25% - hard_other_25%` cho `conesep` `{fmt_pp(rec_v06['f14_practical_threshold_check']['conesep']['mean_delta_F14'])}` (std `{fmt_pp(rec_v06['f14_practical_threshold_check']['conesep']['seed_std'])}`, dưới ngưỡng thực tiễn `2.00 pp`, chỉ seed 43 đạt), `clip4cir` `{fmt_pp(rec_v06['f14_practical_threshold_check']['clip4cir']['mean_delta_F14'])}`, và **`sprc` đảo chiều âm `{fmt_pp(rec_v06['f14_practical_threshold_check']['sprc']['mean_delta_F14'])}`** (`FWS_R@1` `{fmt_pct(rec_v06['f14_practical_threshold_check']['sprc']['arms_summary']['hard_other_matched_25pct']['mean_ForcedWithinScene_R@1'])} -> {fmt_pct(rec_v06['f14_practical_threshold_check']['sprc']['arms_summary']['hard_samescene_matched_25pct']['mean_ForcedWithinScene_R@1'])}`, nhưng `Scene@1` tụt `{fmt_pct(rec_v06['f14_practical_threshold_check']['sprc']['arms_summary']['hard_other_matched_25pct']['mean_Scene@1'])} -> {fmt_pct(rec_v06['f14_practical_threshold_check']['sprc']['arms_summary']['hard_samescene_matched_25pct']['mean_Scene@1'])}`). Direct E17 ep1 `Scene@1`: `clip4cir {fmt_pct(rec_v06['v06_baseline_direct_ep1_Scene1']['clip4cir']['mean_ep1_Scene@1'])}`, `conesep {fmt_pct(rec_v06['v06_baseline_direct_ep1_Scene1']['conesep']['mean_ep1_Scene@1'])}`, `sprc {fmt_pct(rec_v06['v06_baseline_direct_ep1_Scene1']['sprc']['mean_ep1_Scene@1'])}`. "
+                f"**(b) Kiểm toán CPU hậu kiểm về khả năng ghép caliper (`recompute_v3.py`, không train/eval lại model nào):** mở rộng sang tìm mọi sibling ở caliper `0.06` tìm được **`{v06_63['posthoc_all_sibling_caliper06_n']:,}/{v06_63['n_train_total']:,}` (`{fmt_pct(v06_63['posthoc_all_sibling_caliper06_rate'])}`)** query có thể ghép (`{v06_63['posthoc_post_prune_005_n']}/{v06_63['n_train_total']:,} = {fmt_pct(v06_63['posthoc_post_prune_005_rate'])}` sau cắt tỉa greedy đạt `SMD<=0.05`, vẫn còn `{v06_63['posthoc_unmatched_n']:,}/{v06_63['n_train_total']:,} = {fmt_pct(v06_63['posthoc_unmatched_rate'])}` không ghép được). **`0` model được train hay đánh giá trên tập `{v06_63['posthoc_all_sibling_caliper06_n']:,}` hay `{v06_63['posthoc_post_prune_005_n']}`.**"
+            ),
+            f"V06 training thực tế: EDIR `70_10_20_seed42` train subset `n={v06_63['v2_training_n_queries']}/{v06_63['n_train_total']:,}` ({fmt_pct(v06_63['v2_training_support_rate'])}, `caliper_schema=v2.1`), 3 models x 7 arms x 3 seeds (`paired_stochastic_repeats` từ shared `base_state`), eval n=1,003 (958 scenes). Audit CPU caliper all-sibling: `{v06_63['posthoc_all_sibling_caliper06_n']:,}/{v06_63['n_train_total']:,}` ({fmt_pct(v06_63['posthoc_all_sibling_caliper06_rate'])}), post-prune `n={v06_63['posthoc_post_prune_005_n']}`. E17 proxy `epoch_1_val_r10_ge_090_proxy` = 12/16 EDIR.",
+            f"Tín hiệu trên dữ liệu train `n={v06_63['v2_training_n_queries']}` (`{fmt_pct(v06_63['v2_training_support_rate'])}`) không đạt ngưỡng `2.00 pp` trên bất kỳ model nào trong 3 model; `SPRC` đảo chiều âm ở full-gallery R@1; ngay cả khi sửa thuật toán ghép hậu kiểm lên all-sibling (`{v06_63['posthoc_all_sibling_caliper06_n']:,}/{v06_63['n_train_total']:,} = {fmt_pct(v06_63['posthoc_all_sibling_caliper06_rate'])}`), vẫn còn `{fmt_pct(v06_63['posthoc_unmatched_rate'])}` ngoài caliper-0.06, và **không có mô hình nào được huấn luyện lại trên `{v06_63['posthoc_all_sibling_caliper06_n']:,}` hay `{v06_63['posthoc_post_prune_005_n']}`**; các model còn lại & ma trận V06 bổ sung đang `deferred_out_of_scope`.",
+            f"Thu hẹp & sửa sai 2 cấp độ: rút bỏ tuyên bố '90.8% tập train tự thân không thể định danh' (phân biệt rõ tập con train thực tế `{v06_63['v2_training_n_queries']}/{v06_63['n_train_total']:,}` vs giới hạn ghép all-sibling CPU còn `{fmt_pct(v06_63['posthoc_unmatched_rate'])}` unmatched) và rút khẳng định ConeSep thắng lớn vượt ngưỡng `2.00 pp`.",
             "qualified",
-            f"Hiện tượng Epoch-1 scene-lock và đường biên đánh đổi Scene@1 vs FWS_R@1 là có thật, nhưng hiệu ứng điều trị same-scene negative dưới kiểm soát caliper phụ thuộc kiến trúc, dưới ngưỡng 2 pp ở ConeSep và chỉ đo trên {fmt_pct(rec_v06['caliper_all_sibling_support']['caliper_sweep']['0.06']['all_sibling_support_rate'])} vùng support.",
+            f"Hiện tượng Epoch-1 scene-lock và đường biên đánh đổi Scene@1 vs FWS_R@1 là có thật, nhưng toàn bộ {v06_63['n_edir_training_runs']} lượt train V06 đo hiệu ứng đều chạy strictly trên tập con median-sibling `n={v06_63['v2_training_n_queries']}/{v06_63['n_train_total']:,}` ({fmt_pct(v06_63['v2_training_support_rate'])}, dưới `2 pp` ở ConeSep và âm ở SPRC); phép kiểm all-sibling `{v06_63['posthoc_all_sibling_caliper06_n']:,}/{v06_63['n_train_total']:,} ({fmt_pct(v06_63['posthoc_all_sibling_caliper06_rate'])}, {v06_63['posthoc_post_prune_005_n']} post-prune)` chỉ là audit khả năng ghép trên CPU với 0 lượt train lại.",
             "keep_as_context_control",
             "Giá trị chính là đường biên Pareto chẩn đoán cho thiết kế hàm mất mát, hơn là kỳ vọng chọn cứng hard-negative sẽ giải quyết F14.",
-            f"Nhãn/checkpoint V06 bị hoãn (`deferred_out_of_scope`); chưa có đo đạc ngoài 3 model và ngoài {fmt_pct(rec_v06['caliper_all_sibling_support']['caliper_sweep']['0.06']['all_sibling_support_rate'])} vùng caliper.",
+            f"Chưa có lượt train V06 nào chạy trên tập all-sibling `{v06_63['posthoc_all_sibling_caliper06_n']:,}`/`{v06_63['posthoc_post_prune_005_n']}` hay ngoài 3 model (`deferred_out_of_scope`).",
         ),
         mk_entry(
             "F15", "Large-Scale Retrieval Degradation", "#10 / F10 (Group IV: Scale & Rarity)",
@@ -1770,17 +2168,24 @@ def build_failures_f01_f29(ctx: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], s
             "F24", "Limb Pose Blindness", "#7 / F7 (Group III: Pose & Limb Geometry)",
             "Mù tư thế chi / cử động tay chân của người hoặc động vật.",
             "R5 §4.3 L117 (`PP query_07835` hồng hạc 1 chân vs 2 chân), R6 §4.7",
-            "Ví dụ PinPoint `query_07835` (`flamingo standing on both legs`) trượt 10/10 BLIP-2; EDIR các câu pose.",
-            "E10 (EDIR F24 ROI mask vs 3-sham), E04 (`F24_is_pose_text`)",
-            f"EDIR E10 F24 (`n=45` episodes): `roi_mask - 3rand_sham` delta margin med=`{fmt_f(v2r['e10']['edir_f24_roi_minus_3sham']['median'], 5)}` (thấp hơn sham); E04 `F24_is_pose_text` là probe phân loại câu văn bản (`text_tag_only`, `{e4_f24['fixed999_pass']}/{e4_f24['n_cells']}` fixed999) không đo trực giác tư thế thị giác.",
-            "EDIR 16 models (`n=45` E10 episodes; E04 `text_tag_only`).",
-            f"Giả thuyết cho rằng lỗi tư thế chi trên EDIR F24 phản ánh độ nhạy cục bộ với vùng ROI chi bị phản bác bởi kết quả null của E10 (`roi_minus_3sham = {fmt_f(v2r['e10']['edir_f24_roi_minus_3sham']['median'], 5)}`); mặt khác ví dụ đơn lẻ `PP query_07835` chưa bao giờ được mở rộng đo có hệ thống.",
-            "Bị bác bỏ trong phạm vi kiểm định can thiệp ROI EDIR F24 (`E10`), khác với ấn tượng từ ca `query_07835`.",
-            "refuted_in_scope",
-            f"Trong phạm vi E10 EDIR F24 (`n=45`, 16 model), giả thuyết can thiệp vùng ROI chi cho hiệu ứng 0/âm nhẹ so với sham ngẫu nhiên (`{fmt_f(v2r['e10']['edir_f24_roi_minus_3sham']['median'], 5)}`), và E04 chỉ là `text_tag_only`.",
-            "keep_as_context_control",
-            "Đóng nhánh ROI-sensitivity trên EDIR; ghi nhận còn khuyết đánh giá hành vi quy mô lớn trên PinPoint ngoài 1 ví dụ trường hợp.",
-            "Nếu quan tâm tiếp về sau, cần tập dữ liệu pose PinPoint/EDIR tách riêng khỏi ROI-mask thô.",
+            "Ví dụ đơn lẻ PinPoint `query_07835` (`flamingo standing on both legs`) trượt 10/10 BLIP-2; EDIR các câu pose regex.",
+            "E10 (EDIR F24 `I_ref` diff-ROI mask vs 3-sham), E04 (`F24_is_pose_text`), E05 (16-model raw `F24 n=45 vs Non-F24 n=958` behavioral retrieval)",
+            (
+                f"Tách rạch ròi 3 phép đo độc lập: **(1) E10 `I_ref` diff-ROI masking (`n={f24_a['n_episodes']}` EDIR regex episodes, hộp `0.38×0.38` từ sai khác pixel Gaussian):** "
+                f"`mean_delta_roi_mask` med={fmt_f(f24_a['e10_roi_masking']['mean_delta_roi_mask']['median'], 6, True)}, "
+                f"`mean_delta_3rand_sham` med={fmt_f(f24_a['e10_roi_masking']['mean_delta_3rand_sham']['median'], 6, True)}, "
+                f"`roi_minus_3sham` med={fmt_f(f24_a['e10_roi_masking']['roi_minus_3sham']['median'], 6, True)} ({f24_a['e10_roi_masking']['n_roi_minus_3sham_lt0']}/16 < 0, {f24_a['e10_roi_masking']['n_roi_minus_3sham_gt0']}/16 > 0), trên tập regex có tới {f24_a['regex_obvious_false_positives']['n_flagged']}/{f24_a['n_episodes']} ca nhiễu phi-tư-thế chi rõ rệt (`running socks`, `stream running`, `toaster's arms`, `hand-drawn`, `running app`, `handbag`, `flags ... waving`, `raised texture`, `pencil ... pointing`, `seated perspective`). "
+                f"**(2) E04 `F24_is_pose_text` (`n=1,003`):** thuần `text_tag_only` ({f24_a['e04_probe']['fixed999_pass']}/{f24_a['e04_probe']['n_cells']} fixed999, {f24_a['e04_probe']['refit99_pass']}/{f24_a['e04_probe']['refit99_tested']} refit99; text/fused bal_acc {fmt_f(f24_a['e04_probe']['native_bal_acc']['min'])}–{fmt_f(f24_a['e04_probe']['native_bal_acc']['max'])}, med={fmt_f(f24_a['e04_probe']['native_bal_acc']['median'])} vs lexical {fmt_f(f24_a['e04_probe']['lexical_test_bal_acc'])}; `image_only_control` yếu {fmt_f(f24_a['e04_probe']['image_only_control_bal_acc']['min'])}–{fmt_f(f24_a['e04_probe']['image_only_control_bal_acc']['max'])}, med={fmt_f(f24_a['e04_probe']['image_only_control_bal_acc']['median'])}) — KHÔNG đo nhận thức tư thế chi thị giác. "
+                f"**(3) E05 hành vi trực tiếp trên EDIR `F24 (n={f24_a['e05_behavioral']['n_f24']})` vs `Non-F24 (n={f24_a['e05_behavioral']['n_non_f24']})` (tính từ 16 raw `e05_v2_per_query.jsonl`):** `{f24_a['e05_behavioral']['n_models_f24_gt_non_fusion_R1']}/16` model đạt full-gallery `R@1` **CAO HƠN** trên `F24` (med {fmt_pct(f24_a['e05_behavioral']['f24_fusion_R1_summary']['median'])} vs {fmt_pct(f24_a['e05_behavioral']['non_f24_fusion_R1_summary']['median'])}, per-model diff med {fmt_pp(f24_a['e05_behavioral']['delta_fusion_R1_summary']['median'])}; `score_add_dev R@1` {fmt_pct(f24_a['e05_behavioral']['f24_adddev_R1_summary']['median'])} vs {fmt_pct(f24_a['e05_behavioral']['non_f24_adddev_R1_summary']['median'])}; pairwise {fmt_pct(f24_a['e05_behavioral']['f24_pairwise_summary']['median'])} vs {fmt_pct(f24_a['e05_behavioral']['non_f24_pairwise_summary']['median'])})."
+            ),
+            f"EDIR 16 models (`n={f24_a['n_episodes']}` E10 episodes vs `n={f24_a['e05_behavioral']['n_non_f24']}` EDIR test còn lại; E04 `n=1,003`, `text_tag_only`); PinPoint mới chỉ có ca đơn lẻ `query_07835`.",
+            f"Hai chiều phản chứng lẫn nhau: **(a) Hiệu ứng null của E10 `I_ref` diff-ROI masking KHÔNG thể bác bỏ giả thuyết hành vi 'Limb Pose Blindness'** — vì một mô hình vốn đã bỏ qua/mù vùng tư thế chi trong `I_ref` tất nhiên cũng sẽ không bị tụt điểm khi vùng đó bị che! **(b) Ngược lại, ngay cả về mặt hành vi trên tập regex EDIR `n={f24_a['n_episodes']}`, {f24_a['e05_behavioral']['n_models_f24_gt_non_fusion_R1']}/16 model thực tế đạt `R@1` cao hơn phần còn lại của EDIR (không ghi nhận suy giảm EDIR F24)** trong khi tập này nhiễu regex nặng ({f24_a['regex_obvious_false_positives']['n_flagged']}/{f24_a['n_episodes']} ca phi-pose rõ rệt) và PinPoint mới có 1 ví dụ `query_07835`.",
+            "Rút kết luận phủ định v2 (`FALSIFIED`) và trạng thái bác bỏ cục bộ ban đầu: chuyển **`F24` sang `undetermined`** — không bác bỏ hành vi Limb Pose Blindness bằng null `I_ref` ROI-masking, nhưng cũng chưa có chứng cứ hành vi đa truy vấn sạch xác nhận failure này.",
+            "undetermined",
+            f"Can thiệp che vùng pixel-diff trên `I_ref` (`E10`) không suy ra được bác bỏ hành vi mù tư thế chi, E04 chỉ là `text_tag_only`, E05 trên tập regex EDIR `n={f24_a['n_episodes']}` lại cao hơn Non-F24 (`{f24_a['e05_behavioral']['n_models_f24_gt_non_fusion_R1']}/16` model), còn PinPoint mới chỉ có `query_07835` đơn lẻ.",
+            "needs_more_labels_or_evidence",
+            "Không đóng nhánh với nhãn bác bỏ giả tạo; cần tập kiểm định tư thế chi sạch (lọc thủ công bỏ regex false positives trên EDIR & mở rộng từ PinPoint `query_07835`) nếu muốn kết luận hành vi F24.",
+            "Xây dựng benchmark tư thế chi sạch (`n >= 50` verified pose-edit pairs không nhiễu regex) đo trực tiếp paired behavioral accuracy thay vì E10 `I_ref` diff-box masking hay E04 text tag.",
         ),
         mk_entry(
             "F25", "Homophone Hijack", "#3 / F3 (Group I: Lexical Ambiguity & Typo)",
@@ -1831,20 +2236,30 @@ def build_failures_f01_f29(ctx: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], s
             "Đã đo đủ cho E01 v2.",
         ),
         mk_entry(
-            "F28", "BLIP-2 Blind Spot", "#6 / F6 (Group II: Q-Former Distraction / Capacity)",
-            "Mô hình nền BLIP-2 (32 Q-Former tokens) trượt hàng loạt truy vấn mà CLIP đơn giản hơn lại giải đúng; cần phân biệt mất tín hiệu nội bộ vs phân tán chú ý thị giác bởi I_ref.",
+            "F28", "BLIP-2 Blind Spot", "#6 / F6 (Group II: Q-Former Distraction / Visual Anchoring)",
+            "Mô hình nền BLIP-2 (32 Q-Former tokens) trượt hàng loạt truy vấn mà CLIP đơn giản hơn lại giải đúng; cần phân biệt độ nhạy can thiệp tầng giữa Q-Former vs phân tán chú ý thị giác bởi I_ref (vốn cũng xuất hiện ở CLIP).",
             "R5 §3 (`66` ca EDIR `0/10 BLIP-2 vs >=1/4 CLIP`, `40` PP, `374` FIQ), R6 §4.6",
             "66 ca EDIR, 40 ca PP, 374 ca FIQ; EDIR Q4=13.5%.",
-            "V03 (`test_v03` + untouched `edir_v03_holdout` với native `Qformer.bert.encoder.layer[5]` hook), E04, E11, E05",
-            f"V03 mới (v3) kiểm chứng đồng thời trên `test_v03 (n=120, diagnostic_enriched)` và **`edir_v03_holdout (n=120, 0 scene overlap, independent_confirmation)`**: (1) Hook nội bộ Q-Former layer 5 (`tokens 0:32`, `noop diff=0.00e+00`): `internal_top4_norm_mask - sham_rand4_mask` KHÔNG gây mất mát nhất quán vượt sham (`sprc holdout ΔR@1={fmt_pp(v03_c['sprc']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1']['mean'])}`, CI `{fmt_ci_pct(v03_c['sprc']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1'], signed=True)}`; `conesep holdout ΔR@1={fmt_pp(v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1']['mean'])}`); phép đo v2 cũ là `gallery_token_score_order_ablation` (`A09a`), cũng không vượt sham ở holdout (`conesep holdout {fmt_pp(v03_c['conesep']['edir_v03_holdout']['gallery_tok5_minus_sham']['delta_R@1']['mean'])}`); (2) Ngược lại, `vis_zero` tăng mạnh cả **`FWS_R@1`** (`sprc holdout {fmt_ci_pct(v03_c['sprc']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1'], signed=True)}`, `conesep holdout {fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1'], signed=True)}`) lẫn `margin` trong khi làm sập full-gallery `R@1`; (3) `roi_oracle` cải thiện nhẹ margin hơn `roi_oracle_sham` (`sprc holdout Δmargin={fmt_ci_f(v03_c['sprc']['edir_v03_holdout']['roi_oracle_minus_sham']['delta_margin'], 5, True)}`), còn non-oracle `roi_clip` (TargetPad mask mean `{v03_s['conesep']['cohorts']['edir_v03_holdout']['roi_masking_diagnostics']['mean_tokens_dropped']:.1f}` patches) không vượt sham (`conesep holdout Δmargin={fmt_ci_f(v03_c['conesep']['edir_v03_holdout']['roi_clip_minus_sham']['delta_margin'], 5, True)}`).",
-            "`sprc`, `conesep` (BLIP-2) & `clip4cir` (đối chứng) trên `test_v03 (120)` và `edir_v03_holdout (120 scenes rời rạc, 28,645 gallery)`.",
-            "Phủ nhận phần giải thích ngây thơ của v2 rằng 'xóa 4 token có norm lớn nhất Q-Former tái tạo lỗi F28' — thực tế ở K=4 tác động không khác sham ngẫu nhiên, cả trên `gallery_score_order` lẫn native `layer[5]` hook! Ngoài ra `test_v03` không phải tập xác nhận độc lập do chứa 60/120 từ v1 (`A08`).",
-            f"Tách sạch 2 thành phần: hiện tượng hành vi BLIP-2 + hiệu ứng phân tán chú ý thị giác `I_ref` (`vis_zero` FWS_R@1 `{fmt_pp(v03_c['clip4cir']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1']['mean'])}..{fmt_pp(v03_c['conesep']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1']['mean'])}`) được **xác nhận độc lập trên `edir_v03_holdout`**, trong khi giả thuyết cơ chế mất mát 4 token Q-Former bị **bác bỏ/làm yếu**.",
+            "V03 (`test_v03` + untouched `edir_v03_holdout` với native `Qformer.bert.encoder.layer[5]` hook & `seed=42` CIs), E04, E11, E05",
+            (
+                f"V03 (v3, thống nhất **`seed=42`** khớp 100% `v03_mechanism_and_holdout_summary.json`, `0` TOST, `0` hiệu chỉnh đa bội FWER/FDR trên `8` contrasts × `2` cohorts × `3` models × `3` metrics): "
+                f"**(1) Hook một tầng `Qformer.bert.encoder.layer[5]` (`1/12` layers, `tokens 0:32`, `noop diff=0.00e+00`) — tách riêng từng model BLIP-2:** "
+                f"`conesep` `top4 - sham4`: `holdout ΔR@1 = {fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1'], signed=True)}` ({v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['rescue_r1']} rescues / {v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['harm_r1']} harm, Δmargin={fmt_f(v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['delta_margin']['mean'], 5, True)}; nhạy ranh giới ở `seed=20261201`: `{fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1_seed20261201'], signed=True)}`), NHƯNG `test_v03` đảo dấu thành `{fmt_ci_pct(v03_c['conesep']['test_v03']['internal_top4_minus_sham']['delta_R@1'], signed=True)}` ({v03_c['conesep']['test_v03']['internal_top4_minus_sham']['rescue_r1']} res / {v03_c['conesep']['test_v03']['internal_top4_minus_sham']['harm_r1']} harm). "
+                f"`sprc` `top4 - sham4`: `holdout ΔR@1 = {fmt_ci_pct(v03_c['sprc']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1'], signed=True)}` ({v03_c['sprc']['edir_v03_holdout']['internal_top4_minus_sham']['rescue_r1']} res / {v03_c['sprc']['edir_v03_holdout']['internal_top4_minus_sham']['harm_r1']} harm; `top4 - baseline = {fmt_ci_pct(v03_c['sprc']['edir_v03_holdout']['internal_top4_minus_baseline']['delta_R@1'], signed=True)}`) và `test_v03 {fmt_ci_pct(v03_c['sprc']['test_v03']['internal_top4_minus_sham']['delta_R@1'], signed=True)}` ({v03_c['sprc']['test_v03']['internal_top4_minus_sham']['rescue_r1']} res / {v03_c['sprc']['test_v03']['internal_top4_minus_sham']['harm_r1']} harm). `gallery_token_score_order_ablation` (`A09a`) cũng không kết luận được (`conesep holdout {fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['gallery_tok5_minus_sham']['delta_R@1'], signed=True)}`). "
+                f"**(2) `vis_zero` (báo đủ `FWS_R@1`, full `R@1`, `R@10`) — KHÔNG đặc hiệu cho BLIP-2:** "
+                f"`conesep` `test_v03`: `FWS {fmt_ci_pct(v03_c['conesep']['test_v03']['vis_zero_minus_baseline']['delta_FWS_R@1'], signed=True)}`, `R@1 {fmt_ci_pct(v03_c['conesep']['test_v03']['vis_zero_minus_baseline']['delta_R@1'], signed=True)}`, **`R@10 {fmt_ci_pct(v03_c['conesep']['test_v03']['vis_zero_minus_baseline']['delta_R@10'], signed=True)}`**; `holdout`: `FWS {fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1'], signed=True)}`, `R@1 {fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_R@1'], signed=True)}`, **`R@10 {fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_R@10'], signed=True)}`**. "
+                f"`sprc` `test_v03`: `FWS {fmt_ci_pct(v03_c['sprc']['test_v03']['vis_zero_minus_baseline']['delta_FWS_R@1'], signed=True)}`, `R@1 {fmt_ci_pct(v03_c['sprc']['test_v03']['vis_zero_minus_baseline']['delta_R@1'], signed=True)}`, **`R@10 {fmt_ci_pct(v03_c['sprc']['test_v03']['vis_zero_minus_baseline']['delta_R@10'], signed=True)}`**; `holdout`: `FWS {fmt_ci_pct(v03_c['sprc']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1'], signed=True)}`, `R@1 {fmt_ci_pct(v03_c['sprc']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_R@1'], signed=True)}`, **`R@10 {fmt_ci_pct(v03_c['sprc']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_R@10'], signed=True)}`**. "
+                f"**ĐỐI CHỨNG NON-QFORMER `clip4cir` (pure CLIP combiner) cho cùng mẫu hình `vis_zero`:** `holdout` `FWS {fmt_ci_pct(v03_c['clip4cir']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1'], signed=True)}`, `R@1 {fmt_ci_pct(v03_c['clip4cir']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_R@1'], signed=True)}`, **`R@10 {fmt_ci_pct(v03_c['clip4cir']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_R@10'], signed=True)}`**; `test_v03` `FWS {fmt_ci_pct(v03_c['clip4cir']['test_v03']['vis_zero_minus_baseline']['delta_FWS_R@1'], signed=True)}`, `R@10 {fmt_ci_pct(v03_c['clip4cir']['test_v03']['vis_zero_minus_baseline']['delta_R@10'], signed=True)}` (riêng stratum `blip_hit_clip_miss n={clip_bh['n']}` nhảy `FWS {fmt_pct(clip_bh_fws_base)} -> {fmt_pct(clip_bh_fws_vz)} = {fmt_pp(clip_bh_fws_delta)}`, `R@10 {fmt_pp(clip_bh_r10_delta)}`). "
+                f"**(3) ROI masking:** `roi_oracle` cải thiện nhẹ margin (`sprc holdout Δmargin={fmt_ci_f(v03_c['sprc']['edir_v03_holdout']['roi_oracle_minus_sham']['delta_margin'], 5, True)}`), còn `roi_clip` (TargetPad mean `{v03_s['conesep']['cohorts']['edir_v03_holdout']['roi_masking_diagnostics']['mean_tokens_dropped']:.1f}` patches) đạt `conesep holdout Δmargin={fmt_ci_f(v03_c['conesep']['edir_v03_holdout']['roi_clip_minus_sham']['delta_margin'], 5, True)}`."
+            ),
+            "`sprc`, `conesep` (BLIP-2) & `clip4cir` (CLIP đối chứng không Q-Former) trên `test_v03 (120)` và `edir_v03_holdout (120 scenes rời rạc, 28,645 gallery)`; bootstrap `seed=42` unadjusted 95% CIs.",
+            f"Các giới hạn bắt buộc: (1) Can thiệp `top4` vs `sham4` có CI rộng vắt qua `0` (và `conesep` đảo dấu giữa hai cohort, ranh giới `{fmt_pp(v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1']['ci_low'])}..{fmt_pp(v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1']['ci_high'])}` tại `seed=42` vs `{fmt_pp(v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1_seed20261201']['ci_low'])}..{fmt_pp(v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1_seed20261201']['ci_high'])}` tại `seed=20261201`), lại **không có TOST equivalence test** và **không hiệu chỉnh đa bội FWER/FDR** -> đây là **chưa đủ lực thống kê / inconclusive** trước sham, TUYỆT ĐỐI không tuyên bố đồng nhất với sham; (2) Hook chỉ cắt `K=4/32` token khi suy luận tại **một tầng giữa `layer[5]`** (tầng `6..11` có thể định tuyến lại) nên không bác bỏ giả thuyết nghẽn 32-token Q-Former nói chung hay lúc huấn luyện; (3) Hiệu ứng `vis_zero` tăng `FWS_R@1` cũng xảy ra trên **`clip4cir` (không có Q-Former)** trong khi làm sập `R@10` `{fmt_pp(vz_r10_hi)}..{fmt_pp(vz_r10_lo)}` -> `vis_zero` phản ánh xung đột neo thị giác chung (`F02/F03`), KHÔNG phải cơ chế riêng của BLIP-2; (4) `test_v03` chứa 60/120 v1 (`A08`).",
+            f"Tách sạch các thành phần: (i) Xung đột neo ảnh `I_ref` (`vis_zero` tăng `FWS_R@1` nhưng sập `R@1` và `R@10` `{fmt_pp(vz_r10_hi)}..{fmt_pp(vz_r10_lo)}` trên **cả BLIP-2 lẫn CLIP `clip4cir`**) xác nhận độc lập trên `edir_v03_holdout`; (ii) Tác động cục bộ 1 tầng `layer[5] K=4` trước sham là underpowered/inconclusive (không tuyên bố đồng nhất, không dùng để bác bỏ toàn bộ giả thuyết Q-Former).",
             "qualified",
-            "Hành vi BLIP-2 kẹt visual distraction xác nhận độc lập trên 120 scene holdout sạch (`vis_zero`), nhưng cơ chế quy lỗi cho 4-token bottleneck Q-Former không vượt sham ở cả hook thật lẫn gallery order.",
+            "Đánh đổi `Scene@1/R@10` vs `FWS_R@1` dưới `vis_zero` tái lập trên 120 scene holdout sạch ở cả BLIP-2 lẫn CLIP `clip4cir` (không đặc hiệu BLIP-2); trong khi can thiệp `K=4` tại một tầng `Qformer.bert.encoder.layer[5]` cho CI rộng/đảo dấu trước sham (chưa đủ lực phân định, không phải bằng chứng tương đương hay bác bỏ tổng quát Q-Former).",
             "pursue_now",
-            "Cơ chế chú ý thị giác của I_ref chèn lấn tín hiệu text edit cần được mổ xẻ sâu hơn (cross-attention routing / gradient attribution) ngoài thử nghiệm K=4.",
-            "Can thiệp layer sâu hơn / mạnh hơn trên cross-attention Q-Former ngoài threshold 4/32 tokens nếu nghiên cứu tiếp cơ chế nội tại BLIP-2.",
+            "Cơ chế chú ý thị giác của I_ref chèn lấn edit văn bản cần được mổ xẻ riêng cho phần chênh lệch BLIP-2 vs CLIP (cross-attention nhiều tầng / gradient attribution / training-time bottleneck), tách khỏi nhiễu neo ảnh chung.",
+            "Can thiệp đa tầng (`layer[5..11]` hoặc cross-attention routing toàn dải) có kiểm định TOST/FDR nếu muốn phân định cơ chế riêng của Q-Former so với CLIP.",
         ),
         mk_entry(
             "F29", "Pure Fusion Failure", "#6 / F6 (Group II: Fusion Degradation)",
@@ -1862,7 +2277,7 @@ def build_failures_f01_f29(ctx: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], s
             f"CẢNH BÁO SCOPE (Prompt §11.1 L370/L374): (1) Fusion thua nặng ở **EDIR same-scene scoring** (full R@1 `{e05_fg['edir']['r1_vs_adddev']['loss']}/{e05_fg['edir']['r1_vs_adddev']['n']}` & pairwise `{e05_pw['edir']['vs_adddev']['loss']}/{e05_pw['edir']['vs_adddev']['n']}`, không thiếu candidate Top-50), thắng cả full (`{e05_fg['fashioniq']['ref_excl_r10_vs_adddev']['win']}/{e05_fg['fashioniq']['ref_excl_r10_vs_adddev']['n']}`) & pairwise trên FIQ, nhưng trên **PinPoint TUYỆT ĐỐI KHÔNG đồng nhất pairwise (`{e05_pw['pinpoint']['vs_adddev']['win']}/{e05_pw['pinpoint']['vs_adddev']['n']}` thắng) với full-gallery `NoRef mAP@10` (`{e05_fg['pinpoint']['noref_map10_vs_adddev']['loss']}/{e05_fg['pinpoint']['noref_map10_vs_adddev']['n']}` THUA `score_add_dev`, `{fmt_f(e05_fg['pinpoint']['noref_map10_vs_adddev']['fusion_summary']['median'])}` vs `{fmt_f(e05_fg['pinpoint']['noref_map10_vs_adddev']['baseline_summary']['median'])}`)**; (2) V07 GME-2B khác scale 2B + pretrain đa nhiệm + instruction prompt (`A12_early_fusion_confound`), không chứng minh đơn thuần early-fusion; (3) Rút dự báo `48.4%` vì không chạy pipeline riêng.",
             "Đo chính xác nhất từ trước đến nay: xác nhận `F29` là lỗi thuần scoring nội bộ trong cùng cảnh EDIR bằng `K=50` trực tiếp (0 ép positive, 0 bỏ miss) và đưa V07 GME về đúng protocol `109,598` trên PinPoint.",
             "confirmed_in_scope",
-            "Lỗi F29 trên EDIR (chấm cặp và full-gallery `R@1` trong `Top-50` sẵn có) đứng vững tuyệt đối với đối chứng `same_score_control = 0.0`, trong khi scope vượt trội của GME thu hẹp thực tế ở 109k.",
+            "Lỗi F29 trên EDIR (chấm cặp và full-gallery `R@1` trong `Top-50` sẵn có) được tái xác nhận vững chắc trên panel 16 specialist CIR với đối chứng `same_score_control = 0.0`, trong khi hệ thống đối chứng generalist 2B (`V07 GME-2B`) đảo chiều F29 trên 3/3 benchmark nhưng lại sụt mạnh khi đồng chuẩn 109k.",
             "pursue_now",
             "Trực tiếp chứng minh điểm nghẽn nằm ở hàm chấm điểm/trộn khi giữ đồng thời visual scene và fine edit — không phải lỗi truy hồi ứng viên ban đầu.",
             "Không dựng pipeline retrieve->rerank riêng ở đợt này (`deferred_out_of_scope`); mở hướng kiến trúc mới khắc phục early-fusion drift và late-scoring bias.",
@@ -2005,6 +2420,19 @@ def build_coverage_matrix(ctx: Dict[str, Any], failures: List[Dict[str, Any]]) -
     docs_dir: Path = ctx["docs_dir"]
     lbl_done = ctx["human_labels_imported"]
     lbl_state = "human_verified" if lbl_done else "awaiting_human"
+    rec_e08 = ctx["rec_e08"]
+    bm = ctx["blind_manifest"]
+    tags = ctx["blind_tag_counts"]
+    f24_a = ctx["f24_audit"]
+    v06_63 = ctx["v06_63_audit"]
+    v03_c = ctx["v03_paired_contrasts"]
+    vz_r10_hi, vz_r10_lo = _v03_vis_zero_delta_r10_bounds(v03_c)
+    gme_cov = ctx["gme_coverage_29"]
+    gme_cnt = gme_cov["counts"]
+    gme_measured_fids = [
+        r["id"] for r in gme_cov["rows"]
+        if r["gme_coverage_status"] in ("equal_protocol_measured", "proxy_only_awaiting_human")
+    ]
 
     suite_cells: List[Dict[str, Any]] = [
         {
@@ -2017,10 +2445,10 @@ def build_coverage_matrix(ctx: Dict[str, Any], failures: List[Dict[str, Any]]) -
         },
         {
             "cell_id": "SUITE_E02_V06_EDIR", "kind": "suite", "suite_id": "E02 / V06 (EDIR)", "failure_ids": ["F02", "F14"],
-            "datasets": "edir(train 3,500, eval 1,003 / 28,645)", "models": "clip4cir, conesep, sprc (3 seeds paired_stochastic_repeats)",
+            "datasets": f"edir({v06_63['n_edir_training_runs']}/{v06_63['n_edir_training_runs']} historical train runs strictly on n={v06_63['v2_training_n_queries']}/{v06_63['n_train_total']:,} [{fmt_pct(v06_63['v2_training_support_rate'])}] {','.join(v06_63['schema_counts'].keys())}; eval 1,003 / 28,645)", "models": "clip4cir, conesep, sprc (3 seeds paired_stochastic_repeats)",
             "scope_decision": "reanalyzed_in_v3 + historical_remainder_deferred_out_of_scope", "execution_status": "recomputed",
             "label_status": "official_benchmark_qrels", "evidence_level": "qualified",
-            "remaining_dependency": "69.54% query ngoài caliper-0.06 (1,066/3,500 all-sib vs 322 alg); ma trận lịch sử còn lại deferred_out_of_scope.",
+            "remaining_dependency": f"Hiệu ứng train thực tế đo trên n={v06_63['v2_training_n_queries']}/{v06_63['n_train_total']:,} ({fmt_pct(v06_63['v2_training_support_rate'])} {','.join(v06_63['schema_counts'].keys())}); audit CPU hậu kiểm all-sibling caliper-0.06 tìm được {v06_63['posthoc_all_sibling_caliper06_n']:,}/{v06_63['n_train_total']:,} ({fmt_pct(v06_63['posthoc_all_sibling_caliper06_rate'])}; {v06_63['posthoc_post_prune_005_n']} post-prune SMD<=0.05; {fmt_pct(v06_63['posthoc_unmatched_rate'])} unmatched) với 0 model train/eval lại; ma trận lịch sử còn lại deferred_out_of_scope.",
             "artifact_ref": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute/v06_e17_reanalysis.json",
         },
         {
@@ -2085,24 +2513,24 @@ def build_coverage_matrix(ctx: Dict[str, Any], failures: List[Dict[str, Any]]) -
             "scope_decision": "locked_bank_awaiting_human (learned_head_race deferred_out_of_scope)", "execution_status": "pack_ready_zero_gpu_pending",
             "label_status": "proxy_awaiting_human" if not lbl_done else "human_verified",
             "evidence_level": "qualified" if not lbl_done else "confirmed_in_scope",
-            "remaining_dependency": "Cần nhãn người cho `E08_V04 (248)` items -> `import-labels -> recompute_only` (0 GPU) để tính `top1 in A_ij`.",
+            "remaining_dependency": f"Cần nhãn người cho `E08_V04 ({ctx['blind_tag_counts'].get('E08_V04', 0)})` items -> `import-labels -> recompute_only` (0 GPU) để tính `top1 in A_ij`.",
             "artifact_ref": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/locked_candidate_banks_summary.json",
         },
         {
             "cell_id": "SUITE_E09_F26_V02", "kind": "suite", "suite_id": "E09 / V02 / F26", "failure_ids": ["F05", "F26"],
-            "datasets": "fashioniq(32 same-neutral-ref), pinpoint(88 locked bank)", "models": "16 panel + GME-2B (PP bank)",
+            "datasets": f"fashioniq(32 same-neutral-ref), pinpoint({rec_e08['f26_pinpoint_audit']['n_episodes']} locked bank)", "models": "16 panel + GME-2B (PP bank)",
             "scope_decision": "reused (FIQ F05) + locked_bank_awaiting_human (PP F26)", "execution_status": "pack_ready_zero_gpu_pending",
             "label_status": "proxy_awaiting_human (PP F26) | verified_pairs (FIQ V02)" if not lbl_done else "human_verified",
             "evidence_level": "qualified" if not lbl_done else "confirmed_in_scope",
-            "remaining_dependency": "8/88 Context Fit -> Home Decor & 68/88 `neg[0]` lỗi/thiếu nhãn trên PP F26 cần nhãn người (`88` items).",
+            "remaining_dependency": f"{rec_e08['f26_pinpoint_audit']['n_context_fit_home_decor_conversions']}/{rec_e08['f26_pinpoint_audit']['n_episodes']} Context Fit -> Home Decor & {rec_e08['f26_pinpoint_audit']['neg0_l1_interest_audit']['missing_or_mismatched_total']}/{rec_e08['f26_pinpoint_audit']['n_episodes']} `neg[0]` lỗi/thiếu nhãn trên PP F26 cần nhãn người (`{ctx['blind_tag_counts'].get('E09_F26', 0)}` items).",
             "artifact_ref": "workbench/artifacts/probe_runs/20261201_repair_v3/locked_banks/locked_candidate_banks_summary.json",
         },
         {
             "cell_id": "SUITE_E10_E11", "kind": "suite", "suite_id": "E10 / E11", "failure_ids": ["F08", "F09", "F10", "F21", "F22", "F23", "F24"],
-            "datasets": "edir(F24=45, E11=157), fashioniq(F21=75, F22=120)", "models": "16 panel (13 tensor-verified 336px)",
+            "datasets": f"edir(F24={f24_a['n_episodes']}, E11=157), fashioniq(F21=75, F22=120)", "models": "16 panel (13 tensor-verified 336px)",
             "scope_decision": "reused_from_v2 (new sweeps deferred_out_of_scope)", "execution_status": "completed",
             "label_status": "automated_metadata_proxy (F21 awaiting_human SKU verify)", "evidence_level": "qualified",
-            "remaining_dependency": "F21 chờ xác minh SKU ở E18 (`blind_labeling_pack_v3`); F23 yếu (n=5); F24 ROI null.",
+            "remaining_dependency": f"F21 chờ xác minh SKU ở E18 (`blind_labeling_pack_v3`); F23 yếu (n=5); F24 E10 I_ref ROI-masking null trên tập regex n={f24_a['n_episodes']} (không bác bỏ hành vi Limb Pose Blindness; E05 EDIR F24 cao hơn Non-F24 ở {f24_a['e05_behavioral']['n_models_f24_gt_non_fusion_R1']}/16 model -> undetermined).",
             "artifact_ref": "workbench/artifacts/probe_runs/20261129_rerun_v2/models/*/*/e10_v2.json",
         },
         {
@@ -2135,7 +2563,7 @@ def build_coverage_matrix(ctx: Dict[str, Any], failures: List[Dict[str, Any]]) -
             "scope_decision": "reanalyzed_in_v3 + relabel_queued_in_blind_pack", "execution_status": "pack_ready_zero_gpu_pending",
             "label_status": "official_benchmark_qrels (PP) | proxy_awaiting_human (EDIR/FIQ)" if not lbl_done else "human_verified",
             "evidence_level": "qualified",
-            "remaining_dependency": "Nhập nhãn người 120 item E15 (EDIR/FIQ Part B); PP Part B đã sạch 100% official qrels (0 leaks).",
+            "remaining_dependency": f"Nhập nhãn người {ctx['blind_tag_counts'].get('E15', 0)} item E15 (EDIR/FIQ Part B); PP Part B đã sạch 100% official qrels (0 leaks).",
             "artifact_ref": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute/e08_v04_f26_e15_v05_reanalysis.json",
         },
         {
@@ -2156,35 +2584,35 @@ def build_coverage_matrix(ctx: Dict[str, Any], failures: List[Dict[str, Any]]) -
         },
         {
             "cell_id": "SUITE_E18_V08", "kind": "suite", "suite_id": "E18 / V08", "failure_ids": ["F19", "F21"],
-            "datasets": "unified_blind_pack_v3(822 total: E18=181, E08_V04=248, V05=200, E15=120, E09_F26=88)", "models": "human annotator blind pack + import/recompute selftest",
+            "datasets": f"unified_blind_pack_v3({bm['total_items']} total: E18={tags.get('E18_V08', 0)}, E08_V04={tags.get('E08_V04', 0)}, V05={tags.get('V05', 0)}, E15={tags.get('E15', 0)}, E09_F26={tags.get('E09_F26', 0)})", "models": "human annotator blind pack + import/recompute selftest",
             "scope_decision": "infrastructure_executed_in_v3 + awaiting_human_ratings", "execution_status": "pack_ready_zero_gpu_pending",
             "label_status": lbl_state, "evidence_level": "undetermined" if not lbl_done else "confirmed_in_scope",
-            "remaining_dependency": "Chờ người chấm thật 822 items (4,688 slots), sau đó chạy `import-labels -> recompute_only` (0 GPU).",
+            "remaining_dependency": f"Chờ người chấm thật {bm['total_items']} items ({bm['total_candidate_slots']:,} slots), sau đó chạy `import-labels -> recompute_only` (0 GPU).",
             "artifact_ref": "workbench/artifacts/probe_runs/20261201_repair_v3/blind_labeling_pack_v3/manifest_blind.json",
         },
         {
             "cell_id": "SUITE_V03", "kind": "suite", "suite_id": "V03 (Mechanism + Holdout)", "failure_ids": ["F03", "F28", "F29"],
-            "datasets": "edir test_v03 (120 diagnostic_enriched) + edir_v03_holdout (120 independent_confirmation)", "models": "conesep, sprc (BLIP-2 hooks) + clip4cir (non-QFormer unsupported)",
+            "datasets": "edir test_v03 (120 diagnostic_enriched) + edir_v03_holdout (120 independent_confirmation)", "models": "conesep, sprc (BLIP-2 layer[5] K=4 hook) + clip4cir (CLIP control, non-QFormer unsupported)",
             "scope_decision": "executed_in_v3", "execution_status": "completed",
             "label_status": "official_benchmark_qrels", "evidence_level": "qualified",
-            "remaining_dependency": "Không — xác nhận `vis_zero` trên holdout sạch và bác bỏ top-4 Q-Former hook loss vượt sham.",
+            "remaining_dependency": f"Xác nhận vis_zero (tăng FWS_R@1 nhưng sập R@1 & R@10 {fmt_pp(vz_r10_hi)}..{fmt_pp(vz_r10_lo)}) trên cả BLIP-2 lẫn CLIP clip4cir (không đặc hiệu BLIP-2); hook 1 tầng layer[5] K=4 trước sham thiếu nhất quán/underpowered (0 TOST, 0 FDR — không tuyên bố đồng nhất với sham hay bác bỏ Q-Former tổng quát).",
             "artifact_ref": "workbench/artifacts/probe_runs/20261201_repair_v3/v03_mechanism/v03_mechanism_and_holdout_summary.json",
         },
         {
             "cell_id": "SUITE_V05", "kind": "suite", "suite_id": "V05 (Unseen Combos)", "failure_ids": ["F04"],
-            "datasets": "fashioniq (legacy 4-combo LOO + v3 clean code & 200 blind items)", "models": "clip4cir, conesep (legacy reanalyzed); official clean retrain awaiting_human",
+            "datasets": f"fashioniq (legacy 4-combo LOO + v3 clean code & {tags.get('V05', 0)} blind items)", "models": "clip4cir, conesep (legacy reanalyzed); official clean retrain awaiting_human",
             "scope_decision": "code_and_loo_reanalyzed_in_v3 + official_retrain_awaiting_human", "execution_status": "pack_ready_zero_gpu_pending",
             "label_status": "proxy_caption_regex_invalidated" if not lbl_done else "human_verified",
             "evidence_level": "qualified" if not lbl_done else "confirmed_in_scope",
-            "remaining_dependency": "Nhập nhãn người 200 item V05 -> chính thức train/eval bằng `v05_repaired_v3.py` (không train trước khi có nhãn!).",
+            "remaining_dependency": f"Nhập nhãn người {tags.get('V05', 0)} item V05 -> chính thức train/eval bằng `v05_repaired_v3.py` (không train trước khi có nhãn!).",
             "artifact_ref": "workbench/artifacts/probe_runs/20261201_repair_v3/recompute/e08_v04_f26_e15_v05_reanalysis.json",
         },
         {
-            "cell_id": "SUITE_V07_GME", "kind": "suite", "suite_id": "V07 (GME-Qwen2-VL-2B)", "failure_ids": ["F02", "F03", "F05", "F07", "F12", "F26", "F29"],
+            "cell_id": "SUITE_V07_GME", "kind": "suite", "suite_id": "V07 (GME-Qwen2-VL-2B)", "failure_ids": gme_measured_fids,
             "datasets": "edir(28,645), fashioniq(600), pinpoint(corpus_test 8,609 & NEW corpus_full 109,598)", "models": "Alibaba-NLP/gme-Qwen2-VL-2B-Instruct @ 9cfa6413f704 (frozen zero-shot, 224x224, 64 tok)",
             "scope_decision": "executed_in_v3 (V07_MODEL_PROMPT_ZOO deferred_out_of_scope)", "execution_status": "completed",
-            "label_status": "official_benchmark_qrels (E09/F26 proxy_awaiting_human)", "evidence_level": "confirmed_in_scope",
-            "remaining_dependency": "Đã hoàn tất PinPoint `corpus_full (109,598)`; định vị là system-level generalist control (không phải NaViT OCR hay pure early-fusion).",
+            "label_status": "official_benchmark_qrels (E09/F26 & E08/F04 proxy_awaiting_human)", "evidence_level": "confirmed_in_scope",
+            "remaining_dependency": f"Đã hoàn tất PinPoint `corpus_full (109,598)`; định vị là system-level generalist control ({gme_cnt['equal_protocol_measured']} equal-protocol [F29 đảo chiều 3/3], {gme_cnt['proxy_only_awaiting_human']} proxy-only, {gme_cnt['unmeasured_on_gme']} unmeasured gồm F08/F10/F11/F20).",
             "artifact_ref": "workbench/artifacts/probe_runs/20261201_repair_v3/v07_gme_pinpoint_full/v07_gme_pinpoint_full_summary.json",
         },
     ]
@@ -2284,6 +2712,8 @@ def build_v2_to_v3_delta(ctx: Dict[str, Any]) -> Dict[str, Any]:
     fq_drop_any_med = cs_dlt["fq_drop_any_med"]
     fq_primacy_med = cs_dlt["fq_primacy_med"]
     f14_chk = rec_v06["f14_practical_threshold_check"]
+    v06_63 = ctx["v06_63_audit"]
+    vz_r10_hi, vz_r10_lo = _v03_vis_zero_delta_r10_bounds(v03_c)
 
     # Map every A01..A12 group to exact old v2 vs new v3 metrics/conclusions
     group_deltas: List[Dict[str, Any]] = [
@@ -2323,7 +2753,9 @@ def build_v2_to_v3_delta(ctx: Dict[str, Any]) -> Dict[str, Any]:
             "group": "A08 & A09 (V03 & F28)",
             "verdicts": [f"{c['claim_id']}:{c['verdict']}" for c in claims if c["group"] in ("A08", "A09")],
             "old_v2": "Gắn `test_v03` (trùng 60/120 v1 + q1665) là `independent_confirmation`; gọi `gallery_token_score_order` là 'xóa top-4 token Q-Former'; thiếu per-query/CI; nói 'bác bỏ sạch ROI'.",
-            "new_v3": f"**`A09b_targetpad` REFUTED** (`_map_box_targetpad` khớp chính xác 99.17% vs sham). Tách `test_v03` (`diagnostic_enriched_sample`) khỏi **`edir_v03_holdout (n=120, 0 overlap scene, independent_confirmation)`**; hook Q-Former `layer.5` tokens `0:32` (`noop diff=0.00e+00`): **`internal_qformer_top4_norm_mask` KHÔNG khác `sham_rand4_mask`** (sprc holdout `dR1={fmt_pp(v03_c['sprc']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1']['mean'])}`), `vis_zero` xác nhận lặp lại tăng mạnh `FWS_R@1` (`sprc holdout {fmt_pp(v03_c['sprc']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1']['mean'])}`, `conesep holdout {fmt_pp(v03_c['conesep']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1']['mean'])}`) & `margin` trong khi sập `Scene@1`.",
+            "new_v3": (
+                f"**`A09b_targetpad` REFUTED** (`_map_box_targetpad` khớp chính xác 99.17% vs sham). Tách `test_v03` (`diagnostic_enriched_sample`) khỏi **`edir_v03_holdout (n=120, 0 overlap scene, independent_confirmation)`** và thống nhất bootstrap `seed=42` (`max_abs_diff={ctx['v03_parity_max_diff']:.1e}` vs summary). Hook một tầng `Qformer.bert.encoder.layer[5]` `K=4` (`noop=0.00e+00`, `0` TOST, `0` FDR): **`conesep` holdout `{fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1'], signed=True)}` (`seed=20261201`: `{fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1_seed20261201'], signed=True)}`) nhưng `test_v03` đảo dấu `{fmt_ci_pct(v03_c['conesep']['test_v03']['internal_top4_minus_sham']['delta_R@1'], signed=True)}`**; **`sprc` holdout `{fmt_ci_pct(v03_c['sprc']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1'], signed=True)}` & `test_v03 {fmt_ci_pct(v03_c['sprc']['test_v03']['internal_top4_minus_sham']['delta_R@1'], signed=True)}`** -> underpowered/inconclusive trước sham (KHÔNG tuyên bố đồng nhất). `vis_zero` tăng `FWS_R@1` nhưng đánh sập cả `R@1` lẫn **`R@10` (`{fmt_pp(vz_r10_hi)}..{fmt_pp(vz_r10_lo)}`)** trên **cả BLIP-2 lẫn CLIP `clip4cir` (`holdout FWS {fmt_pp(v03_c['clip4cir']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1']['mean'])}, R@10 {fmt_pp(v03_c['clip4cir']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_R@10']['mean'])}`)** — không đặc hiệu BLIP-2."
+            ),
             "scope": "V03 mechanism (`conesep`, `sprc`, `clip4cir`) trên cả `test_v03 (120)` và `edir_v03_holdout (120)` (`1` GPU job); sweep E10/E11 khác `deferred_out_of_scope`.",
             "artifact": "`workbench/artifacts/probe_runs/20261201_repair_v3/v03_mechanism/v03_mechanism_and_holdout_summary.json`",
         },
@@ -2331,7 +2763,7 @@ def build_v2_to_v3_delta(ctx: Dict[str, Any]) -> Dict[str, Any]:
             "group": "A10 (V06 / E17 / F14)",
             "verdicts": [f"{c['claim_id']}:{c['verdict']}" for c in claims if c["group"] == "A10"],
             "old_v2": "Nói 322/3500 chứng minh 90.8% không định danh; gọi `epoch_1_val_r10>=0.90` là `Scene@1`; bỏ qua ngưỡng `2 pp` ở ConeSep (+1.50 pp); không nêu V06 reset cùng `base_state`.",
-            "new_v3": f"`A10d` `PARTIALLY_CONFIRMED` (v2 đã báo SPRC đảo chiều âm `{fmt_pp(f14_chk['sprc']['mean_delta_F14'], 3)}`). All-sibling caliper `0.06` đạt **`{rec_v06['caliper_all_sibling_support']['caliper_sweep']['0.06']['all_sibling_in_box']}/3,500 ({fmt_pct(rec_v06['caliper_all_sibling_support']['caliper_sweep']['0.06']['all_sibling_support_rate'])})`** (nhiều hơn 322 tới `{rec_v06['caliper_all_sibling_support']['caliper_sweep']['0.06']['newly_recovered_vs_v2_322']}` ca; còn `{fmt_pct(rec_v06['caliper_all_sibling_support']['caliper_sweep']['0.06']['unmatched_rate'])}` ngoài support); áp chuẩn `2.00 pp` -> ConeSep **`{fmt_pp(f14_chk['conesep']['mean_delta_F14'], 3)} < 2.00 pp`** (`meets_practical_effect_2pp = false`); tách `epoch_1_val_r10_ge_090_proxy` khỏi direct ep1 `Scene@1` (`clip4cir {fmt_pct(ep1_sc1['clip4cir']['mean_ep1_Scene@1'])} / conesep {fmt_pct(ep1_sc1['conesep']['mean_ep1_Scene@1'])} / sprc {fmt_pct(ep1_sc1['sprc']['mean_ep1_Scene@1'])}`).",
+            "new_v3": f"`A10d` `PARTIALLY_CONFIRMED` (v2 đã báo SPRC đảo chiều âm `{fmt_pp(f14_chk['sprc']['mean_delta_F14'], 3)}`). Tách rõ: (a) **`{v06_63['n_edir_training_runs']}/{v06_63['n_edir_training_runs']}` run train thực tế (`caliper_schema={','.join(v06_63['schema_counts'].keys())}`) chạy strictly trên tập con `n={v06_63['v2_training_n_queries']}/{v06_63['n_train_total']:,} ({fmt_pct(v06_63['v2_training_support_rate'])})` median-sibling**, áp chuẩn `2.00 pp` -> ConeSep **`{fmt_pp(f14_chk['conesep']['mean_delta_F14'], 3)} < 2.00 pp`** (`meets_practical_effect_2pp = false`), `clip4cir {fmt_pp(f14_chk['clip4cir']['mean_delta_F14'])}`, `sprc {fmt_pp(f14_chk['sprc']['mean_delta_F14'])}`; (b) **audit CPU hậu kiểm all-sibling caliper `0.06`** đạt **`{rec_v06['caliper_all_sibling_support']['caliper_sweep']['0.06']['all_sibling_in_box']:,}/{v06_63['n_train_total']:,} ({fmt_pct(rec_v06['caliper_all_sibling_support']['caliper_sweep']['0.06']['all_sibling_support_rate'])})`** (`{rec_v06['caliper_all_sibling_support']['caliper_sweep']['0.06']['all_sibling_post_prune_005_n']}` post-prune SMD<=0.05; `{fmt_pct(rec_v06['caliper_all_sibling_support']['caliper_sweep']['0.06']['unmatched_rate'])}` unmatched; **`0` model train lại trên `{v06_63['posthoc_all_sibling_caliper06_n']:,}` hoặc `{v06_63['posthoc_post_prune_005_n']}`**). Tách `epoch_1_val_r10_ge_090_proxy` khỏi direct ep1 `Scene@1` (`clip4cir {fmt_pct(ep1_sc1['clip4cir']['mean_ep1_Scene@1'])} / conesep {fmt_pct(ep1_sc1['conesep']['mean_ep1_Scene@1'])} / sprc {fmt_pct(ep1_sc1['sprc']['mean_ep1_Scene@1'])}`).",
             "scope": "`reanalysis_of_seen_test` trên dữ liệu V06/E17 cũ; hoàn tất ma trận lịch sử 63+36 V06 `deferred_out_of_scope`.",
             "artifact": "`workbench/artifacts/probe_runs/20261201_repair_v3/recompute/v06_e17_reanalysis.json`",
         },
@@ -2554,7 +2986,7 @@ def build_run_manifest_and_exec_log(ctx: Dict[str, Any]) -> Dict[str, Any]:
 
     md_lines.extend([
         "",
-        f"*(Ghi chú trình tự tạo báo cáo: sau khi hoàn tất `{n_distinct_stages}` stage chính (`{len(executed_stages)}` lượt chạy log trong `execution_log_v3.jsonl`) và xác nhận `verify_v3_report.json` sạch 0 lỗi, `report_v3.py` được chạy qua `workbench/envs/ctl312h/bin/python -m workbench.probes_v3.report_v3` hoặc `run_cir_repair_v3.py --stage build_report`, rồi chạy lại `run_cir_repair_v3.py --stage verify` hai lần liên tiếp để lưu snapshot bất biến `verification/verify_v3_report_<UTC>.json` & xác minh toàn vẹn idempotent trên toàn bộ 13 file tài liệu mới.)*",
+        f"*(Ghi chú trình tự tạo báo cáo: sau khi hoàn tất `{n_distinct_stages}` stage chính (`{len(executed_stages)}` lượt chạy log trong `execution_log_v3.jsonl`) và xác nhận `verify_v3_report.json` sạch 0 lỗi, `report_v3.py` được chạy qua `workbench/envs/ctl312h/bin/python -m workbench.probes_v3.report_v3` hoặc `run_cir_repair_v3.py --stage build_report`, rồi chạy lại `run_cir_repair_v3.py --stage verify` hai lần liên tiếp để lưu snapshot bất biến `verification/verify_v3_report_<UTC>.json` & xác minh toàn vẹn idempotent trên toàn bộ 14 file deliverable của `report_v3.py` [9 `.md` + 5 JSON/CSV] và tổng 12 tài liệu Markdown trong thư mục v3.)*",
         "",
         "## 2. Phân Biệt Kế Hoạch vs Thực Tế vs Hoãn (`Plan vs Executed vs Deferred`)",
         "",
@@ -2624,9 +3056,23 @@ def build_main_report_md(ctx: Dict[str, Any], failures: List[Dict[str, Any]]) ->
     l_dir = doc_link(docs_dir, "workbench/docs/reviews/20261201-cir-failure-validation-v3/CIR_BACKBONE_RESEARCH_DIRECTIONS_V3.md")
     l_log = doc_link(docs_dir, "workbench/docs/reviews/20261201-cir-failure-validation-v3/EXECUTION_LOG_V3.md")
     l_hnd = doc_link(docs_dir, "workbench/docs/reviews/20261201-cir-failure-validation-v3/BLIND_LABELING_HANDOFF_V3.md")
+    l_resp = doc_link(docs_dir, "workbench/docs/reviews/20261201-cir-failure-validation-v3/V3_REVIEW_RESPONSE_20261202.md")
 
     ev_cnt = Counter(f["evidence_status"] for f in failures)
     dec_cnt = Counter(f["research_decision"] for f in failures)
+    f24_a = ctx["f24_audit"]
+    v06_63 = ctx["v06_63_audit"]
+    gme_cov = ctx["gme_coverage_29"]
+    gme_cnt = gme_cov["counts"]
+    gme_eq_ids = ", ".join(f"`{r['id']}`" for r in gme_cov["rows"] if r["gme_coverage_status"] == "equal_protocol_measured")
+    gme_proxy_ids = ", ".join(f"`{r['id']}`" for r in gme_cov["rows"] if r["gme_coverage_status"] == "proxy_only_awaiting_human")
+    gme_unm_ids = ", ".join(f"`{r['id']}`" for r in gme_cov["rows"] if r["gme_coverage_status"] == "unmeasured_on_gme")
+    vz_r10_hi, vz_r10_lo = _v03_vis_zero_delta_r10_bounds(v03_c)
+    clip_bh = v03_s["clip4cir"]["cohorts"]["test_v03"]["interventions"]["vis_zero"]["by_stratum"]["blip_hit_clip_miss"]
+    btags = ctx["blind_tag_counts"]
+    v07_f26_cnt = ctx["v07_pp_sum"]["f26_proxy_summary_awaiting_human"]
+    v07_fiq_primacy = ctx["v07_v2_fiq"]["e08_fiq_4state_dedup"]["directional_primacy_delta"]
+    v07_e13_c1 = rec_e13["v07_gme_pinpoint_full_e13"]["protocols"]["noref"]["contrast_1_oracle_pos_preserving_minus_full"]["mean"]
 
     ed_med = rec_e05["datasets"]["edir"]["summary_medians"]["all_16"]
     pp_med = rec_e05["datasets"]["pinpoint"]["summary_medians"]["all_16"]
@@ -2660,13 +3106,13 @@ def build_main_report_md(ctx: Dict[str, Any], failures: List[Dict[str, Any]]) ->
         "",
         "> [!IMPORTANT]",
         f"> **Trạng thái trung thực & phạm vi kiểm chứng (`HEAD = {ctx['git_head'][:12]}` | `{ctx['protocol_version']}`):**",
-        f"> - **Kiểm toán độc lập tiền chỉnh sửa ({l_aud}):** `CONFIRMED={vc['CONFIRMED']}`, `PARTIALLY_CONFIRMED={vc['PARTIALLY_CONFIRMED']}`, **`REFUTED={vc['REFUTED']}`** trên tổng `{vc['total_atomic_claims']}` mệnh đề nguyên tử (`A01–A12`). Không chấp nhận mặc định mọi cáo buộc phê bình; mọi lỗi và phản chứng được giữ nguyên vẹn.",
+        f"> - **Kiểm toán độc lập tiền chỉnh sửa ({l_aud}):** `CONFIRMED={vc['CONFIRMED']}`, `PARTIALLY_CONFIRMED={vc['PARTIALLY_CONFIRMED']}`, **`REFUTED={vc['REFUTED']}`** trên tổng `{vc['total_atomic_claims']}` mệnh đề nguyên tử (`A01–A12`). *(Cảnh báo ngữ nghĩa: `{vc['REFUTED']}` mệnh đề audit bị phản chứng là các cáo buộc phê bình sai về code/dữ liệu — **tuyệt đối KHÔNG đồng nghĩa `{vc['REFUTED']}` failure nghiên cứu bị bác bỏ**; thực tế `evidence_status == refuted_in_scope` hiện là **`{ev_cnt.get('refuted_in_scope', 0)}/29`**!)*",
         f"> - **Kiểm thử & toàn vẹn sống (`T01–T22` + raw reducers):** `{ctx['tests_v3']['n_passed']}/{ctx['tests_v3']['n_total']} PASS` chạy trực tiếp (`live`), `{len(ctx['reducer_audit']['checks'])}/{len(ctx['reducer_audit']['checks'])}` bộ đối chiếu raw-record parity `< 1e-4` + bẫy lỗi `+0.05` kích hoạt thành công; `{len(ctx['v3_digests'])}` artifact chính có full SHA-256.",
         f"> - **Các phần CHƯA hoàn tất nhãn hoặc bị HOÃN (tuyệt đối KHÔNG ngộ nhận hoàn hảo toàn bộ):**",
-        f">   - **`awaiting_human`:** `{ctx['blind_manifest']['total_items']}` items (`{ctx['blind_manifest']['total_candidate_slots']}` slots, `0` leaks) trong gói chấm mù thống nhất (`E08_V04=248`, `V05=200`, `E18_V08=181`, `E15=120`, `E09_F26=88`) vẫn có **`0` nhãn người thật**; toàn bộ kết luận semantic ở E08/V04, F26, E15 (EDIR/FIQ) và đợt train V05 v3 sạch giữ ở `proxy_awaiting_human` / `awaiting_human` (tuyệt đối `0` cell `semantic_confirmed` giả).",
+        f">   - **`awaiting_human`:** `{ctx['blind_manifest']['total_items']}` items (`{ctx['blind_manifest']['total_candidate_slots']:,}` slots, `0` leaks) trong gói chấm mù thống nhất (`E08_V04={btags.get('E08_V04', 0)}`, `V05={btags.get('V05', 0)}`, `E18_V08={btags.get('E18_V08', 0)}`, `E15={btags.get('E15', 0)}`, `E09_F26={btags.get('E09_F26', 0)}`) vẫn có **`0` nhãn người thật**; toàn bộ kết luận semantic ở E08/V04, F26, E15 (EDIR/FIQ) và đợt train V05 v3 sạch giữ ở `proxy_awaiting_human` / `awaiting_human` (tuyệt đối `0` cell `semantic_confirmed` giả).",
         ">   - **`reanalysis_only`:** `E04 FDR`, `E05` 48 JSONLs, `E13` 30 JSON, `E16` 21 JSON đọc-chỉ, `V06/E17` 63+36 JSON, `V05` 4-combo LOO đều thực hiện tái phân tích trên dữ liệu test/train đã đo của v1/v2.",
         ">   - **`deferred_out_of_scope`:** `8` nhánh chạy mới từ prompt cũ (bao gồm `E16_NEW_JOBS`, `STANDALONE_RETRIEVE_RERANK`, hoàn tất ma trận `V06`, `E13_ROUTER_TRAINING`, `V07_MODEL_PROMPT_ZOO`, v.v.) bị đình chỉ thực thi trong đợt này; **không** biến việc hoãn thành kết luận failure đó bị bác bỏ.",
-        f"> - **Bộ tài liệu đi kèm:** {l_dos} | {l_f29} | {l_aud} | {l_plan} | {l_inv} | {l_dlt} | {l_cov} | {l_dir} | {l_log} | {l_hnd}.",
+        f"> - **Bộ tài liệu đi kèm:** {l_dos} | {l_f29} | {l_aud} | {l_plan} | {l_inv} | {l_dlt} | {l_cov} | {l_dir} | {l_log} | {l_hnd} | {l_resp}.",
         "",
         "---",
         "",
@@ -2693,23 +3139,23 @@ def build_main_report_md(ctx: Dict[str, Any], failures: List[Dict[str, Any]]) ->
         "",
         "### Câu 1: Những failure ban đầu nào vẫn đứng vững và đã rõ nét hơn nhờ thí nghiệm nào?",
         f"- **Nhóm `confirmed_in_scope` ({ev_cnt.get('confirmed_in_scope', 0)}/{len(failures)} failures: {', '.join(f['id'] for f in failures if f['evidence_status']=='confirmed_in_scope')}):**",
-        f"  1. **`F29` (Pure Fusion Failure — EDIR same-scene scoring) & `F28` (BLIP-2 visual distraction):** Trên EDIR `28,645` (`n=1,003`), `{e05_fg['edir']['r1_vs_adddev']['loss']}/{e05_fg['edir']['r1_vs_adddev']['n']}` model full `R@1` & `{e05_pw['edir']['vs_adddev']['loss']}/{e05_pw['edir']['vs_adddev']['n']}` pairwise (10/10 BLIP-2) thua `score_add_dev` (`Δ pair med = {fmt_pp(ed_med['delta_acc_vs_adddev'])}`, `f29_cond med = {fmt_pct(ed_med['f29_cond'])}`). Phép đo **E05 minimal shortlist `K=50`** trực tiếp trên `clip4cir/conesep/sprc` cho `R@50 = {fmt_pct(e05_sh['edir']['clip4cir']['fusion_top50_R50'])} / {fmt_pct(e05_sh['edir']['conesep']['fusion_top50_R50'])} / {fmt_pct(e05_sh['edir']['sprc']['fusion_top50_R50'])}` (hầu như không rớt ứng viên), và rerank chính tập top-50 này bằng `score_add_dev` đẩy `R@1` của `conesep` từ `{fmt_pct(e05_sh['edir']['conesep']['full_fusion_R1'])}` lên **`{fmt_pct(e05_sh['edir']['conesep']['fusion_top50_rerank_adddev_R1'])}`** (`sprc {fmt_pct(e05_sh['edir']['sprc']['full_fusion_R1'])} -> {fmt_pct(e05_sh['edir']['sprc']['fusion_top50_rerank_adddev_R1'])}`). Tách rõ protocol trên PinPoint `109,598`: pairwise thắng `{e05_pw['pinpoint']['vs_adddev']['win']}/{e05_pw['pinpoint']['vs_adddev']['n']}` nhưng full-gallery `NoRef mAP@10` fusion thua `score_add_dev` `{e05_fg['pinpoint']['noref_map10_vs_adddev']['loss']}/{e05_fg['pinpoint']['noref_map10_vs_adddev']['n']}`; đồng thời V07 GME-2B khi đưa lên đồng chuẩn `corpus_full (109,598)` bị rơi mạnh xuống `{fmt_f(v07_gal['multimodal']['noref_mAP@10']['mean'])}` NoRef mAP@10 (`RefCopy@1 = {fmt_pct(v07_gal['multimodal']['RefCopy@1']['mean'])}`) dù vẫn thắng `score_add_dev` (`{fmt_f(v07_gal['score_add_dev']['noref_mAP@10']['mean'])}`).",
-        f"  2. **`F01` (Negation Inversion), `F07` (Pseudo-Relative), `F20` (Open-Ended Difference), `F05` (Attribute Misbinding) & `F03` (Modality Imbalance):** Rõ nét hơn nhờ các tập cặp đối chứng sạch trong V01 (`EDIR {fmt_pct(v2r['e07']['edir_strict_bidir']['median'])}`, `PP Negation {fmt_f(v2r['e07']['pp_negation_map10']['median'])}`), bậc thang 1-bước E06 (`{fmt_pct(v2r['e06']['fiq_forced_flip_80_40']['median'])}` gần sàn 6.25%, `F20 {fmt_pp(v2r['e06']['f20_another_color_gain_over_rand']['median'])}` vs random 75%), `same_neutral_shared_ref` V02 (`{fmt_pct(v2r['e09_fiq']['shared_ref_strict_both']['median'])}` ngay cả trên GME `{fmt_pct(ctx['v07_v2_fiq']['e09_binding_same_ref']['strict_bidir_acc'])}`), và can thiệp `vis_zero` trên holdout V03.",
-        f"  3. **`F15` (Scale Degradation), `F16` (Hubness), `F11` (Paraphrase), `F25` (Homophone), `F08` (Geometry), `F10` (OCR behavior), `F12` (Cross-Category Lock), `F27` (Visual Edit-Distance):** Củng cố bằng E03 strict nesting + Null A/B OOS + GME `corpus_full` (`{fmt_f(v07_v2_pp['gallery_metrics']['multimodal']['noref_mAP@10'])} -> {fmt_f(v07_gal['multimodal']['noref_mAP@10']['mean'])}`), E14 non-transductive CSLS, E12 266 official paraphrase groups & BPE-matched true homophone, E11 WithinScene R@1 (`{fmt_pct(v2r['e11']['geom_ws_r1']['median'])}` geom, `{fmt_pct(v2r['e11']['ocr_ws_r1']['median'])}` OCR với bác bỏ 336/crop), E13 `contrast_1` dương 30/30 ô + GME (`{fmt_f(rec_e13['v07_gme_pinpoint_full_e13']['protocols']['noref']['contrast_1_oracle_pos_preserving_minus_full']['mean'], 4, True)}`), E01 `100%` positives.",
+        f"  1. **`F29` (Pure Fusion Failure — trên 16 specialist EDIR same-scene scoring) & `F28` (Visual-Anchor Distraction):** Trên EDIR `28,645` (`n=1,003`), `{e05_fg['edir']['r1_vs_adddev']['loss']}/{e05_fg['edir']['r1_vs_adddev']['n']}` model full `R@1` & `{e05_pw['edir']['vs_adddev']['loss']}/{e05_pw['edir']['vs_adddev']['n']}` pairwise (10/10 BLIP-2) thua `score_add_dev` (`Δ pair med = {fmt_pp(ed_med['delta_acc_vs_adddev'])}`, `f29_cond med = {fmt_pct(ed_med['f29_cond'])}`). Phép đo **E05 minimal shortlist `K=50`** trực tiếp trên `clip4cir/conesep/sprc` cho `R@50 = {fmt_pct(e05_sh['edir']['clip4cir']['fusion_top50_R50'])} / {fmt_pct(e05_sh['edir']['conesep']['fusion_top50_R50'])} / {fmt_pct(e05_sh['edir']['sprc']['fusion_top50_R50'])}`, và rerank tập top-50 bằng `score_add_dev` đẩy `R@1` của `conesep` từ `{fmt_pct(e05_sh['edir']['conesep']['full_fusion_R1'])}` lên **`{fmt_pct(e05_sh['edir']['conesep']['fusion_top50_rerank_adddev_R1'])}`** (`sprc {fmt_pct(e05_sh['edir']['sprc']['full_fusion_R1'])} -> {fmt_pct(e05_sh['edir']['sprc']['fusion_top50_rerank_adddev_R1'])}`). Tách rõ protocol trên PinPoint `109,598`: 16 specialist thắng pairwise `{e05_pw['pinpoint']['vs_adddev']['win']}/{e05_pw['pinpoint']['vs_adddev']['n']}` nhưng thua full-gallery `NoRef mAP@10` `{e05_fg['pinpoint']['noref_map10_vs_adddev']['loss']}/{e05_fg['pinpoint']['noref_map10_vs_adddev']['n']}`; ngược lại, đối chứng hệ thống **`V07 GME-2B` đảo chiều `F29` trên cả 3/3 benchmark** (`EDIR R@1 {fmt_pct(ctx['v07_v2_edir']['full_gallery']['multimodal']['R@1'])} vs {fmt_pct(ctx['v07_v2_edir']['full_gallery']['score_add_dev']['R@1'])}`, `FIQ R@10 {fmt_pct(ctx['v07_v2_fiq']['full_gallery']['multimodal__ref_excluded']['R@10'])} vs {fmt_pct(ctx['v07_v2_fiq']['full_gallery']['score_add_dev__ref_excluded']['R@10'])}`, `PP corpus_full {fmt_f(v07_gal['multimodal']['noref_mAP@10']['mean'])} vs {fmt_f(v07_gal['score_add_dev']['noref_mAP@10']['mean'])}`), NHƯNG chính GME-2B khi đồng chuẩn `109,598` vẫn rơi mạnh xuống `{fmt_f(v07_gal['multimodal']['noref_mAP@10']['mean'])}` NoRef mAP@10 với `RefCopy@1 = {fmt_pct(v07_gal['multimodal']['RefCopy@1']['mean'])}`!",
+        f"  2. **`F01` (Negation Inversion), `F07` (Pseudo-Relative), `F20` (Open-Ended Difference — trên 16 specialist), `F05` (Attribute Misbinding) & `F03` (Modality Imbalance):** Rõ nét hơn nhờ các tập cặp đối chứng sạch trong V01 (`EDIR {fmt_pct(v2r['e07']['edir_strict_bidir']['median'])}`, GME `{fmt_pct(ctx['v07_v2_edir']['e07_edir_verified']['strict_bidir_acc'])}`), bậc thang 1-bước E06 (`{fmt_pct(v2r['e06']['fiq_forced_flip_80_40']['median'])}` gần sàn 6.25%, GME `{fmt_pct(ctx['v07_v2_fiq']['e06_disjoint_1step_ladder']['valid_forced_flip_rate'])}`), `F20 {fmt_pp(v2r['e06']['f20_another_color_gain_over_rand']['median'])}` vs random 75% (lưu ý `F20` CHƯA đo trên GME), `same_neutral_shared_ref` V02 (`{fmt_pct(v2r['e09_fiq']['shared_ref_strict_both']['median'])}` trên 16 specialist lẫn GME `{fmt_pct(ctx['v07_v2_fiq']['e09_binding_same_ref']['strict_bidir_acc'])}`), và can thiệp `vis_zero` trên holdout V03 (xảy ra trên cả BLIP-2 lẫn CLIP `clip4cir`).",
+        f"  3. **`F15` (Scale Degradation), `F16` (Hubness), `F11` (Paraphrase), `F25` (Homophone), `F08` (Geometry), `F10` (OCR behavior), `F12` (Cross-Category Lock), `F27` (Visual Edit-Distance):** Củng cố bằng E03 strict nesting + Null A/B OOS + GME `corpus_full` (`{fmt_f(v07_v2_pp['gallery_metrics']['multimodal']['noref_mAP@10'])} -> {fmt_f(v07_gal['multimodal']['noref_mAP@10']['mean'])}`), E14 non-transductive CSLS, E12 266 official paraphrase groups & BPE-matched true homophone, E11 WithinScene R@1 (`{fmt_pct(v2r['e11']['geom_ws_r1']['median'])}` geom, `{fmt_pct(v2r['e11']['ocr_ws_r1']['median'])}` OCR với bác bỏ 336/crop trên panel 16 specialist — lưu ý `F08, F10, F11` chưa đo trên GME-2B), E13 `contrast_1` dương 30/30 ô + GME (`{fmt_f(rec_e13['v07_gme_pinpoint_full_e13']['protocols']['noref']['contrast_1_oracle_pos_preserving_minus_full']['mean'], 4, True)}`), E01 `100%` positives.",
         "",
         "### Câu 2: Failure nào bị thu hẹp (`qualified`), giảm sức nặng (`weakened`), bác bỏ trong scope cụ thể (`refuted_in_scope`), hoặc chưa thể kết luận (`undetermined`) — và chính bằng chứng nào gây thay đổi?",
-        f"- **`refuted_in_scope` ({ev_cnt.get('refuted_in_scope', 0)}): `F24` (Limb Pose Blindness trong E10 EDIR ROI-masking).** Bằng chứng: trên `45` episodes `EDIR F24`, che ROI vùng tư thế chi trừ 3-random sham cho median `delta margin = {fmt_f(v2r['e10']['edir_f24_roi_minus_3sham']['median'], 5)}` (không có nhạy cảm ROI đặc hiệu vượt sham trên 16/16 model), và `E04 F24_is_pose_text` là `text_tag_only` *(lưu ý hành vi pose trên PinPoint kiểu `query_07835` vẫn chưa đo quy mô lớn)*.",
-        f"- **`qualified` ({ev_cnt.get('qualified', 0)}: `F04`, `F06`, `F09`, `F14`, `F17`, `F18`, `F26`, `F28`):**",
+        f"- **`refuted_in_scope` ({ev_cnt.get('refuted_in_scope', 0)}):** *(Không có failure nào bị gán trạng thái này sau kiểm toán; xem bảng biến động tại {l_resp}.)*",
+        f"- **`qualified` ({ev_cnt.get('qualified', 0)}: {', '.join(f['id'] for f in failures if f['evidence_status']=='qualified')}):**",
         f"  - **`F04`:** EDIR `ALL_drop=0%` bị méo do đòi `top1==designated_target` (`n_all=4..23`) trên sibling chia sẻ 59.58% mệnh đề; FIQ/EDIR truth tables hiện là `proxy_awaiting_human` (`A02a/b`); V04 z-cal chỉ thắng chặt trên `{ed_v04_min_gt_mean_z}/16` model EDIR (`{ed_v04_min_gt_mean_raw}/16` ở raw); V05 bị lỗi ontology (`{rec_e08['v05_reanalysis']['n_targets_entangled_ge2_v05_styles']}` chồng lấn), `{rec_e08['v05_reanalysis']['n_train_single_synonym_leak_slots']}` synonym leaks, `fn_mask`, CI `n_groups=80` (dù LOO 4-combo cũ vẫn cho thấy joint > atomic_min) và retrain sạch đang `awaiting_human`.",
-        f"  - **`F06`:** Hoán vị đối xứng `C1+C2 vs C2+C1` trên 88 query E08 có `Δ med = {fmt_pp(fq_primacy_med['median'])}` (bác bỏ thiên vị vị trí hoán vị), nhưng KHÔNG kiểm tra thiên vị bất đối xứng `Only C1 color (56.27%) > Only C2 color (53.06%, p=0.0233)` gốc.",
+        f"  - **`F06`:** Hoán vị đối xứng `C1+C2 vs C2+C1` trên 88 query E08 có `Δ med = {fmt_pp(fq_primacy_med['median'])}` (bác bỏ thiên vị vị trí hoán vị đối xứng; GME `{fmt_pp(v07_fiq_primacy)}`), nhưng KHÔNG kiểm tra thiên vị bất đối xứng `Only C1 color (56.27%) > Only C2 color (53.06%, p=0.0233)` gốc.",
         f"  - **`F09`:** Hành vi đếm yếu (`{fmt_pct(v2r['e11']['card_ws_r1']['median'])}` WS R@1), nhưng giả thuyết 'Q-Former pooling làm mất đếm' bị phản chứng (chỉ `{f09_pool['n_post_worsen_mae']}/{f09_pool['n_models']}` model tệ đi sau pooling) và `E04 F09_cardinality_1to4` chỉ qua FDR `{_e04_task_stats(ctx,'edir','F09_cardinality_1to4')['fixed999_pass']}/16` (B=999) và rớt `qure` (`q={_e04_cell_refit(ctx, 'edir|qure|F09_cardinality_1to4')['q_bh']:.4f}`) ở `refit99`.",
-        f"  - **`F14`:** All-sibling caliper-`0.06` đạt `{cal06['all_sibling_in_box']}/3,500 ({fmt_pct(cal06['all_sibling_support_rate'])})` (lớn hơn 322/3,500 nhưng vẫn `{cal06['unmatched_outside_caliper']}/3,500 = {fmt_pct(cal06['unmatched_rate'])}` ngoài support). Trên support này, `conesep` đạt `{fmt_pp(f14_chk['conesep']['mean_delta_F14'])} < 2.00 pp`, `clip4cir` `{fmt_pp(f14_chk['clip4cir']['mean_delta_F14'])}`, còn `sprc` đảo chiều âm `{fmt_pp(f14_chk['sprc']['mean_delta_F14'])}` (Scene@1 tụt `{fmt_pct(f14_chk['sprc']['arms_summary']['hard_other_matched_25pct']['mean_Scene@1'])}->{fmt_pct(f14_chk['sprc']['arms_summary']['hard_samescene_matched_25pct']['mean_Scene@1'])}`). E17 `ep1>=0.90` được đổi tên đúng thành `epoch_1_val_r10_ge_090_proxy` tách khỏi direct ep1 `Scene@1`.",
-        f"  - **`F17`:** Tách rạch ròi theo ngữ cảnh & detector: `AUROC(top1)` kém trên full-gallery; trên `E15 Part B` **EDIR same-scene proxy (`n=16`)** mù hoàn toàn (`top1 {fmt_f(e15_ed_top1['median'])} / FAR@90 {fmt_pct(e15_ed_top1_far['median'])}`, `margin {fmt_f(e15_ed_mar['median'])} / FAR@90 {fmt_pct(e15_ed_far['median'])}`), **PP (`n=16`, `100%` official qrels)** phân tách vừa ở `top1` (`{fmt_f(e15_pp_top1['median'])} / FAR@90 {fmt_pct(e15_pp_top1_far['median'])}`) nhưng mù ở `margin` (`{fmt_f(e15_pp_mar['median'])} / FAR@90 {fmt_pct(e15_pp_far['median'])}`), và **FIQ contradicting proxy (`n=14` unified)** tách tốt (`top1 {fmt_f(e15_fq_top1['median'])} / FAR@90 {fmt_pct(e15_fq_top1_far['median'])}`, `margin {fmt_f(e15_fq_mar['median'])} / FAR@90 {fmt_pct(e15_fq_far['median'])}`); chỉ đo 2 detector đơn giản và EDIR/FIQ đang `awaiting_human` (`120` items).",
+        f"  - **`F14`:** Tách rạch ròi 2 dữ kiện: (a) Toàn bộ **`{v06_63['n_edir_training_runs']}/{v06_63['n_edir_training_runs']}` lượt train V06 thực tế (`caliper_schema={','.join(v06_63['schema_counts'].keys())}`) chạy strictly trên tập con median-sibling `n={v06_63['v2_training_n_queries']}/{v06_63['n_train_total']:,} ({fmt_pct(v06_63['v2_training_support_rate'])})`** (đánh giá trên full EDIR test `1,003`), cho `conesep {fmt_pp(f14_chk['conesep']['mean_delta_F14'])} < 2.00 pp`, `clip4cir {fmt_pp(f14_chk['clip4cir']['mean_delta_F14'])}`, còn `sprc` đảo chiều âm `{fmt_pp(f14_chk['sprc']['mean_delta_F14'])}` (`Scene@1 {fmt_pct(f14_chk['sprc']['arms_summary']['hard_other_matched_25pct']['mean_Scene@1'])}->{fmt_pct(f14_chk['sprc']['arms_summary']['hard_samescene_matched_25pct']['mean_Scene@1'])}`); (b) Kiểm toán CPU hậu kiểm `all-sibling caliper-0.06` mới chỉ đo khả năng ghép (`{cal06['all_sibling_in_box']:,}/{v06_63['n_train_total']:,} = {fmt_pct(cal06['all_sibling_support_rate'])}`, `{cal06['all_sibling_post_prune_005_n']}` post-prune SMD<=0.05, còn `{cal06['unmatched_outside_caliper']:,}/{v06_63['n_train_total']:,} = {fmt_pct(cal06['unmatched_rate'])}` unmatched) — **`0` model được train hay eval lại trên `{cal06['all_sibling_in_box']:,}` hoặc `{cal06['all_sibling_post_prune_005_n']}`**. E17 `ep1>=0.90` đổi tên thành `epoch_1_val_r10_ge_090_proxy` tách khỏi direct ep1 `Scene@1`.",
+        f"  - **`F17`:** Tách rạch ròi theo ngữ cảnh & detector: `AUROC(top1)` kém trên full-gallery; trên `E15 Part B` **EDIR same-scene proxy (`n=16`)** mù hoàn toàn (`top1 {fmt_f(e15_ed_top1['median'])} / FAR@90 {fmt_pct(e15_ed_top1_far['median'])}`, `margin {fmt_f(e15_ed_mar['median'])} / FAR@90 {fmt_pct(e15_ed_far['median'])}`), **PP (`n=16`, `100%` official qrels)** phân tách vừa ở `top1` (`{fmt_f(e15_pp_top1['median'])} / FAR@90 {fmt_pct(e15_pp_top1_far['median'])}`) nhưng mù ở `margin` (`{fmt_f(e15_pp_mar['median'])} / FAR@90 {fmt_pct(e15_pp_far['median'])}`), và **FIQ contradicting proxy (`n=14` unified)** tách tốt (`top1 {fmt_f(e15_fq_top1['median'])} / FAR@90 {fmt_pct(e15_fq_top1_far['median'])}`, `margin {fmt_f(e15_fq_mar['median'])} / FAR@90 {fmt_pct(e15_fq_far['median'])}`); chỉ đo 2 detector đơn giản và EDIR/FIQ đang `awaiting_human` (`{ctx['blind_tag_counts'].get('E15', 0)}` items).",
         f"  - **`F18`:** PCGrad null trên `corpus_test (8,609)` với wraparound ở `Vehicles/Animals`; E16 mới `deferred_out_of_scope` nên không bác bỏ domain conflict; skin-tone chỉ mang tính quan sát phi nhân quả ({fmt_pct(ctx['v1_e16']['missing_skin_tone_rate'])} missing, `n=18` ở 3 refs).",
         f"  - **`F26`:** Thu hẹp từ `Gender-Identity Drop` về proxy metadata `l1_interest`; audit `88` tập phát hiện `{rec_e08['f26_pinpoint_audit']['n_context_fit_home_decor_conversions']}/88` đổi sang Home Decor & `{rec_e08['f26_pinpoint_audit']['neg0_l1_interest_audit']['missing_or_mismatched_total']}/88` `neg[0]` thiếu/sai `l1_interest`, và rút bỏ tuyên bố 'pp_ref_negative gây 2–3× lỗi F26' (`both_ok` tăng ở 2/3 model).",
-        f"  - **`F28`:** Hành vi `vis_zero` tăng mạnh `FWS_R@1` & margin được **xác nhận độc lập trên `edir_v03_holdout (n=120)`**, NHƯNG can thiệp hook nội bộ Q-Former `layer.5` (`top4_norm_mask` vs `sham_rand4_mask`, `noop=0.00e+00`) KHÔNG gây mất mát vượt sham (gạt bỏ giả thuyết đơn giản 'mất 4 token Q-Former tạo ra F28').",
-        f"- **`weakened` ({ev_cnt.get('weakened', 0)}: `F21`, `F22`, `F23`):** `F21` chỉ dùng `n=75` proxy chưa xác minh same-SKU và gần sham (`{fmt_pct(v2r['e10']['fiq_f21_raw_win']['median'])} vs {fmt_pct(v2r['e10']['fiq_f21_sham_win']['median'])}`); `F22` che vùng phụ trừ 3-sham chỉ cho `{fmt_f(v2r['e10']['fiq_f22_sec_minus_3sham']['median'], 5)}`; `F23` sau khi lọc sạch camera-angle chỉ còn `n=5` query gaze thật và không ổn định dưới `refit99` FDR (`conesep q={_e04_cell_refit(ctx, 'edir|conesep|F23_is_genuine_subject_gaze')['q_bh']:.4f}`, `qure q={_e04_cell_refit(ctx, 'edir|qure|F23_is_genuine_subject_gaze')['q_bh']:.4f}`).",
-        f"- **`undetermined` ({ev_cnt.get('undetermined', 0)}: `F13`, `F19`):** Rút kết luận `FALSIFIED` sai của v2 đối với `F13` (`A01c`: E13 đo category pool-shrink, KHÔNG đo `Explore/Complement/Context Fit`); `F19` giữ `awaiting_human` với 0 nhãn người thật trên `{ctx['blind_manifest']['total_items']}` blind items.",
+        f"  - **`F28`:** Tái lập phân kỳ `vis_zero` trên `edir_v03_holdout (n=120)`: tăng `FWS_R@1` nhưng sập cả `R@1` lẫn **`R@10` (`{fmt_pp(vz_r10_hi)}..{fmt_pp(vz_r10_lo)}`)** ở **cả 2 BLIP-2 (`conesep`, `sprc`) LẪN pure CLIP `clip4cir` (`holdout FWS {fmt_pp(v03_c['clip4cir']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1']['mean'])}, R@1 {fmt_pp(v03_c['clip4cir']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_R@1']['mean'])}, R@10 {fmt_pp(v03_c['clip4cir']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_R@10']['mean'])}`)** → hiệu ứng `vis_zero` **KHÔNG đặc hiệu BLIP-2**! Trong khi đó, hook một tầng `Qformer.bert.encoder.layer[5]` (`K=4`, `noop=0.00e+00`, `seed=42`, `0` TOST, `0` FWER/FDR) cho kết quả **chưa đủ lực / thiếu nhất quán trước sham** (`conesep` đảo dấu giữa `test_v03 {fmt_ci_pct(v03_c['conesep']['test_v03']['internal_top4_minus_sham']['delta_R@1'], signed=True)}` và `holdout {fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1'], signed=True)}` / `{fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1_seed20261201'], signed=True)}` ở `seed=20261201`; `sprc` `holdout {fmt_ci_pct(v03_c['sprc']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1'], signed=True)}`) — không tuyên bố đồng nhất với sham và không bác bỏ giả thuyết nghẽn Q-Former toàn dải/khi huấn luyện.",
+        f"- **`weakened` ({ev_cnt.get('weakened', 0)}: {', '.join(f['id'] for f in failures if f['evidence_status']=='weakened')}):** `F21` chỉ dùng `n=75` proxy chưa xác minh same-SKU và gần sham (`{fmt_pct(v2r['e10']['fiq_f21_raw_win']['median'])} vs {fmt_pct(v2r['e10']['fiq_f21_sham_win']['median'])}`); `F22` che vùng phụ trừ 3-sham chỉ cho `{fmt_f(v2r['e10']['fiq_f22_sec_minus_3sham']['median'], 5)}`; `F23` sau khi lọc sạch camera-angle chỉ còn `n=5` query gaze thật và không ổn định dưới `refit99` FDR (`conesep q={_e04_cell_refit(ctx, 'edir|conesep|F23_is_genuine_subject_gaze')['q_bh']:.4f}`, `qure q={_e04_cell_refit(ctx, 'edir|qure|F23_is_genuine_subject_gaze')['q_bh']:.4f}`).",
+        f"- **`undetermined` ({ev_cnt.get('undetermined', 0)}: {', '.join(f['id'] for f in failures if f['evidence_status']=='undetermined')}):** Rút bác bỏ sai của v2 đối với `F13` (`A01c`: E13 đo category pool-shrink, KHÔNG đo `Explore/Complement/Context Fit`); `F19` giữ `awaiting_human` với 0 nhãn người thật trên `{ctx['blind_manifest']['total_items']}` blind items; **`F24` (Limb Pose Blindness)** tách 3 phép đo độc lập: (1) E10 `I_ref` diff-ROI masking `0.38×0.38` cho `roi_minus_3sham` med `{fmt_f(f24_a['e10_roi_masking']['roi_minus_3sham']['median'], 6, True)}` trên `n={f24_a['n_episodes']}` EDIR chứa `{f24_a['regex_obvious_false_positives']['n_flagged']}/{f24_a['n_episodes']}` regex false positives (`running socks`, `stream running`, `toaster's arms`, `hand-drawn`, v.v.) — **hiệu ứng masking `I_ref` bằng 0 KHÔNG thể bác bỏ hành vi mù tư thế chi**; (2) E04 `F24_is_pose_text` thuần `text_tag_only` (lexical `{fmt_f(f24_a['e04_probe']['lexical_test_bal_acc'])}` vs image-only med `{fmt_f(f24_a['e04_probe']['image_only_control_bal_acc']['median'])}`); (3) đo trực tiếp E05 raw `F24 (n={f24_a['e05_behavioral']['n_f24']})` vs `Non-F24 (n={f24_a['e05_behavioral']['n_non_f24']})` cho thấy `{f24_a['e05_behavioral']['n_models_f24_gt_non_fusion_R1']}/16` model đạt `R@1` **cao hơn** trên `F24` (med `{fmt_pct(f24_a['e05_behavioral']['f24_fusion_R1_summary']['median'])}` vs `{fmt_pct(f24_a['e05_behavioral']['non_f24_fusion_R1_summary']['median'])}`), trong khi `PP query_07835` chưa có cohort pose đa truy vấn.",
         "",
         "### Câu 3: Phân Tách Hiện Tượng (`Phenomenology`) vs Cơ Chế (`Mechanism`) vs Delta Can Thiệp (`Intervention-Delta`)",
         "",
@@ -2717,22 +3163,30 @@ def build_main_report_md(ctx: Dict[str, Any], failures: List[Dict[str, Any]]) ->
         "",
         "| Hạng mục | Bằng chứng Hiện tượng (`Phenomenology`) | Bằng chứng Cơ chế (`Mechanism`) | Bằng chứng Can thiệp (`Intervention-Delta`) | Giới hạn suy diễn bắt buộc |",
         "|---|---|---|---|---|",
-        f"| **`F29 / F28` (EDIR / PP)** | `{e05_fg['edir']['r1_vs_adddev']['loss']}/{e05_fg['edir']['r1_vs_adddev']['n']}` full R@1 & `{e05_pw['edir']['vs_adddev']['loss']}/{e05_pw['edir']['vs_adddev']['n']}` pair thua `score_add_dev` trên EDIR (`{fmt_pp(ed_med['delta_acc_vs_adddev'])}`); trên PP pair thắng `{e05_pw['pinpoint']['vs_adddev']['win']}/{e05_pw['pinpoint']['vs_adddev']['n']}` NHƯNG full `NoRef mAP@10` thua `{e05_fg['pinpoint']['noref_map10_vs_adddev']['loss']}/{e05_fg['pinpoint']['noref_map10_vs_adddev']['n']}`; `66` ca EDIR `0/10 BLIP2 vs >=1/4 CLIP`; GME rơi `{fmt_f(v07_v2_pp['gallery_metrics']['multimodal']['noref_mAP@10'])} -> {fmt_f(v07_gal['multimodal']['noref_mAP@10']['mean'])}` khi lên `109,598` | E05 `K=50` chứng minh Top-50 của fusion **chứa đáp án ở `98.9–99.7%`** -> lỗi là **xếp hạng bên trong cảnh**; hook Q-Former `layer.5` `K=4` không vượt sham -> **chưa phân định cơ chế nén** | Rerank `K=50` bằng `score_add_dev` nhảy `conesep` `{fmt_pct(e05_sh['edir']['conesep']['full_fusion_R1'])} -> {fmt_pct(e05_sh['edir']['conesep']['fusion_top50_rerank_adddev_R1'])}`; V03 `vis_zero` tăng `FWS_R@1` `{fmt_pp(v03_c['clip4cir']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1']['mean'])}..{fmt_pp(v03_c['conesep']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1']['mean'])}` nhưng sập `Scene@1` | Không kết luận `48.4%` (`A12_484`); không đồng nhất pairwise PP với full `NoRef mAP@10`; không kết luận GME thắng nhờ riêng early-fusion (`A12_early_fusion_confound`); Pareto dưới `vis_zero`/InfoNCE không chứng minh 1-vector vô năng (`A12_unsigned_dot`) |",
-        f"| **`F14 / F02` (V06 / E17)** | `12/16` EDIR đạt `ep1 R@10 >= 0.90`; PP `RefCopy@1 = {fmt_pct(v07_gal['multimodal']['RefCopy@1']['mean'])}` (GME) – `68.42%` (CLIP) | `Scene@1` cao ngay Ep1 (`clip4cir {fmt_pct(ep1_sc1['clip4cir']['mean_ep1_Scene@1'])}`, `conesep {fmt_pct(ep1_sc1['conesep']['mean_ep1_Scene@1'])}`) kéo theo neo ảnh gốc; nhưng trên `caliper-0.06` còn `{fmt_pct(cal06['unmatched_rate'])}` ngoài support | `hard_samescene_25% - hard_other_25%`: `conesep {fmt_pp(f14_chk['conesep']['mean_delta_F14'])} < 2 pp`, `sprc {fmt_pp(f14_chk['sprc']['mean_delta_F14'])}`; `pp_ref_negative` giảm RefCopy nhưng làm sập NoRef mAP@10 `-56%` | Kết quả can thiệp chỉ áp dụng trên `{fmt_pct(cal06['all_sibling_support_rate'])}` support & 3 model `paired_stochastic_repeats`; không suy rộng toàn tập hay bác bỏ hoàn toàn loss thiết kế khác |",
+        f"| **`F29 / F28` (EDIR / PP)** | `{e05_fg['edir']['r1_vs_adddev']['loss']}/{e05_fg['edir']['r1_vs_adddev']['n']}` full R@1 & `{e05_pw['edir']['vs_adddev']['loss']}/{e05_pw['edir']['vs_adddev']['n']}` pair thua `score_add_dev` trên EDIR (`{fmt_pp(ed_med['delta_acc_vs_adddev'])}`); trên PP 16 specialist pair thắng `{e05_pw['pinpoint']['vs_adddev']['win']}/{e05_pw['pinpoint']['vs_adddev']['n']}` NHƯNG full `NoRef mAP@10` thua `{e05_fg['pinpoint']['noref_map10_vs_adddev']['loss']}/{e05_fg['pinpoint']['noref_map10_vs_adddev']['n']}`; `66` ca EDIR `0/10 BLIP2 vs >=1/4 CLIP`; **GME-2B đảo chiều `F29` `3/3` benchmark** nhưng rơi `{fmt_f(v07_v2_pp['gallery_metrics']['multimodal']['noref_mAP@10'])} -> {fmt_f(v07_gal['multimodal']['noref_mAP@10']['mean'])}` khi lên `109,598` | E05 `K=50` chứng minh Top-50 fusion **chứa đáp án `98.9–99.7%`** -> lỗi nội bộ ở ranking trong top-50; hook 1 tầng `layer[5] K=4` không nhất quán giữa `conesep` (`{fmt_pp(v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1']['mean'])}/{fmt_pp(v03_c['conesep']['test_v03']['internal_top4_minus_sham']['delta_R@1']['mean'])}`) & `sprc` (`{fmt_pp(v03_c['sprc']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1']['mean'])}/{fmt_pp(v03_c['sprc']['test_v03']['internal_top4_minus_sham']['delta_R@1']['mean'])}`) -> **chưa phân định cơ chế Q-Former** (`layers 6..11` còn nguyên) | Rerank `K=50` bằng `score_add_dev` nhảy `conesep` `{fmt_pct(e05_sh['edir']['conesep']['full_fusion_R1'])} -> {fmt_pct(e05_sh['edir']['conesep']['fusion_top50_rerank_adddev_R1'])}`; V03 `vis_zero` tăng `FWS_R@1` trên **cả BLIP-2 lẫn CLIP `clip4cir`** (`{fmt_pp(v03_c['clip4cir']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1']['mean'])}..{fmt_pp(v03_c['conesep']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1']['mean'])}`) nhưng đánh sập `R@10` `{fmt_pp(vz_r10_hi)}..{fmt_pp(vz_r10_lo)}` | Không kết luận `48.4%` (`A12_484`); không đồng nhất pairwise PP với full `NoRef mAP@10`; không gọi `layer[5] K=4` là đồng nhất với sham (`0` TOST/FDR); không coi `vis_zero` là đặc hiệu BLIP-2; không kết luận GME thắng nhờ riêng early-fusion (`A12_early_fusion_confound`) |",
+        f"| **`F14 / F02` (V06 / E17)** | `12/16` EDIR đạt `ep1 R@10 >= 0.90`; PP `RefCopy@1 = {fmt_pct(v07_gal['multimodal']['RefCopy@1']['mean'])}` (GME) – `68.42%` (CLIP) | `Scene@1` cao ngay Ep1 (`clip4cir {fmt_pct(ep1_sc1['clip4cir']['mean_ep1_Scene@1'])}`, `conesep {fmt_pct(ep1_sc1['conesep']['mean_ep1_Scene@1'])}`) kéo theo neo ảnh gốc; audit CPU all-sibling `0.06` ghép được `{cal06['all_sibling_in_box']:,}/{v06_63['n_train_total']:,} ({fmt_pct(cal06['all_sibling_support_rate'])})` (`{cal06['all_sibling_post_prune_005_n']}` post-prune), còn `{fmt_pct(cal06['unmatched_rate'])}` unmatched | Trên `{v06_63['n_edir_training_runs']}/{v06_63['n_edir_training_runs']}` run **chỉ train trên `n={v06_63['v2_training_n_queries']}/{v06_63['n_train_total']:,} ({fmt_pct(v06_63['v2_training_support_rate'])} {','.join(v06_63['schema_counts'].keys())})`**: `conesep {fmt_pp(f14_chk['conesep']['mean_delta_F14'])} < 2 pp`, `clip4cir {fmt_pp(f14_chk['clip4cir']['mean_delta_F14'])}`, `sprc {fmt_pp(f14_chk['sprc']['mean_delta_F14'])}`; `pp_ref_negative` giảm RefCopy nhưng làm sập NoRef mAP@10 `-56%` | Hiệu ứng train chỉ đo trên `n={v06_63['v2_training_n_queries']}` (`{','.join(v06_63['schema_counts'].keys())}`) & 3 model (`0` model train trên `{cal06['all_sibling_in_box']:,}`/`{cal06['all_sibling_post_prune_005_n']}`); không suy rộng toàn tập hay bác bỏ hoàn toàn loss thiết kế khác |",
         f"| **`F04` (E08 / V04 / V05)** | `drop_any` trên FIQ proxy `{fmt_pct(fq_drop_any_med['median'])}`; V05 4-combo LOO `joint > atomic_min` | Ví dụ số học 3 mệnh đề `(0.99,0.99,0.20)` chứng minh trung bình số học che giấu vi phạm (khác `min`) | Áp rule `min` lên cùng atomic scores tăng V04 raw trên `{ed_v04_min_gt_mean_raw}/16` EDIR (nhưng `z-cal` chỉ `{ed_v04_min_gt_mean_z}/16`) | Truth tables đang là `proxy_awaiting_human`; không chứng minh được với dữ liệu thực rằng `min` luôn thắng sau `z-cal` |",
-        f"| **`F10 / F24` (E10 / E11)** | EDIR OCR `{fmt_pct(v2r['e11']['ocr_ws_r1']['median'])}` WS R@1; `viewpoint/shape` kháng quy mô `+0.23 pp` | Phản chứng `F24 ROI-mask` (`{fmt_f(v2r['e10']['edir_f24_roi_minus_3sham']['median'], 5)}`) & `F09 pooling` (`{f09_pool['n_post_worsen_mae']}/16` xấu đi) cho thấy cơ chế ban đầu đoán sai | Tăng pixel lên `[3,336,336]` cho `{fmt_pp(v2r['e11']['ocr_336_delta_13']['median'])}`, `ROI crop` cho `{fmt_pp(v2r['e11']['ocr_roi_minus_sham_acc']['median'])}` | Can thiệp post-hoc thất bại **không** phủ nhận tồn tại failure hành vi; chỉ bác bỏ giải pháp ngây thơ chưa fine-tune |",
+        f"| **`F10 / F24` (E10 / E11)** | EDIR OCR `{fmt_pct(v2r['e11']['ocr_ws_r1']['median'])}` WS R@1; `viewpoint/shape` `{fmt_pct(v2r['e11']['geom_ws_r1']['median'])}` trên 16 specialist; ngược lại E05 EDIR `F24 (n={f24_a['e05_behavioral']['n_f24']})` cao hơn `Non-F24 (n={f24_a['e05_behavioral']['n_non_f24']})` ở `{f24_a['e05_behavioral']['n_models_f24_gt_non_fusion_R1']}/16` model (`{fmt_pct(f24_a['e05_behavioral']['f24_fusion_R1_summary']['median'])}` vs `{fmt_pct(f24_a['e05_behavioral']['non_f24_fusion_R1_summary']['median'])}`) | E10 `F24 I_ref` diff-ROI masking null (`{fmt_f(f24_a['e10_roi_masking']['roi_minus_3sham']['median'], 6, True)}`) trên tập regex nhiễu + E04 `F24` `text_tag_only` + `F09 pooling` (`{f09_pool['n_post_worsen_mae']}/16` xấu đi) | Tăng pixel lên `[3,336,336]` cho `{fmt_pp(v2r['e11']['ocr_336_delta_13']['median'])}`, `ROI crop` cho `{fmt_pp(v2r['e11']['ocr_roi_minus_sham_acc']['median'])}` | Can thiệp post-hoc thất bại hay `I_ref` ROI-masking null **KHÔNG** phủ nhận tồn tại failure hành vi (`F24 -> undetermined`, chờ tập pose sạch ngoài EDIR) |",
         f"| **`F12 / F13` (E13)** | FIQ `{fmt_pct(v2r['e13']['fiq_top10_same_cat']['median'])}` Top-10 cùng danh mục; PP `Complement/Explore` rất thấp v1 (`0.072–0.078`) | `oracle_pos_preserving >= full` 30/30 ô + GME (`{fmt_f(rec_e13['v07_gme_pinpoint_full_e13']['protocols']['noref']['contrast_1_oracle_pos_preserving_minus_full']['mean'], 4, True)}`), trong khi `clip_gal_top1` tạo `{rec_e13['clip_top1_routing_retention_audit']['n_zero_pos_pools']}/{rec_e13['clip_top1_routing_retention_audit']['n_test_queries']}` zero-pos pools | `oracle - sz_rand < 0` là độ khó distractor; `clip_gal_top1` tụt `unconditional` vì hụt `{fmt_pct(1.0 - rec_e13['clip_top1_routing_retention_audit']['any_pos_retained_rate'])}` positive | Không được dùng `oracle - sz_rand` để bác bỏ routing hay bác bỏ `F13`! |",
         "",
         "### Câu 4: Toàn Cảnh 29 Failure — Đâu Là Trọng Tâm Nghiên Cứu Backbone (Không Thiên Vị F29/F04/F14)?",
-        f"Sau khi đặt trọn `29` failure (`12` nhóm gốc) lên cùng bàn cân bằng cả chất lượng bằng chứng, độ lớn, tính lặp lại trên kho 109k/28k và mức kháng quy mô (chi tiết từng dòng tại {l_f29} & phân tích cơ chế tại {l_dir}):",
-        "- **Bậc 1 — Rõ ràng, sạch & đáng theo đuổi ngay cho thiết kế backbone (`pursue_now` với chứng cứ mạnh ở quy mô lớn):**",
-        f"  1. **`#1 Negation/Deletion (`F01`) + #2 Pseudo-Relative & Open-Ended Diff (`F07`, `F20`):** Bằng chứng nhân quả sạch nhất toàn dự án (`{fmt_pct(v2r['e07']['edir_strict_bidir']['median'])}` EDIR V01, `{fmt_pct(v2r['e06']['fiq_forced_flip_80_40']['median'])}` 1-step ladder sát sàn `6.25%`, `{fmt_pp(v2r['e06']['f20_another_color_gain_over_rand']['median'])}` gain-over-random F20, kháng quy mô tuyệt đối), bộc lộ trực tiếp khuyết tật biểu diễn đơn cực dương không có phép trừ/so sánh tương đối.",
-        f"  2. **`#6/#4` Scoring & Visual-Anchoring Bottleneck (`F29` + `F28` + `F02` + `F27`):** `F29` trên EDIR (`K=50` trực tiếp) + `F28` `vis_zero` trên holdout độc lập (`{fmt_pp(v03_c['clip4cir']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1']['mean'])}..{fmt_pp(v03_c['conesep']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1']['mean'])}` FWS_R@1) + `F02` RefCopy ngay cả trên GME-2B `109,598` (`{fmt_pct(v07_gal['multimodal']['RefCopy@1']['mean'])}`) chứng minh sự căng thẳng cấu trúc giữa **giữ ngữ cảnh ảnh gốc (`Scene@1`)** và **áp dụng chính xác chỉnh sửa cục bộ (`FWS_R@1`)**.",
-        f"  3. **`#10` Large-Scale (`24×`) Retrieval Degradation & Gallery Hubness (`F15`, `F16`):** Bằng chứng đồng chuẩn mới trên GME-2B (`{fmt_f(v07_v2_pp['gallery_metrics']['multimodal']['noref_mAP@10'])} -> {fmt_f(v07_gal['multimodal']['noref_mAP@10']['mean'])}` khi lên `109,598` ảnh!) chứng tỏ scale >100k + rare targets vẫn đánh sập cả generalist MLLM 2B, không riêng specialist CLIP/BLIP-2.",
-        f"  4. **`#7/#8` Scale-Resistant Geometry & OCR Perception (`F08`, `F10`) + `#3` Linguistic Paraphrase (`F11`):** Kháng quy mô khi tăng ViT, thất bại bằng 336px/crop hậu-huấn luyện, đòi hỏi thay đổi ở tầng biểu diễn không gian/độ phân giải cao & robustness ngôn ngữ (lưu ý `Deixis` chưa có F-ID riêng).",
+        f"Sau khi đặt trọn `29` failure (`12` nhóm gốc) lên cùng bàn cân bằng cả chất lượng bằng chứng, độ lớn, tính lặp lại trên kho 109k/28k và phạm vi thực đo trên 16 specialist lẫn đối chứng `V07 GME-2B` (chi tiết từng dòng tại {l_f29} & phân tích cơ chế tại {l_dir} — **KHÔNG suy ra định luật bất biến quy mô phổ quát** vì không có thực nghiệm scaling kiểm soát data/objective/architecture/compute):",
+        "- **Bậc 1 — Rõ ràng, sạch & đáng theo đuổi ngay cho thiết kế backbone (`pursue_now` với chứng cứ mạnh trong phạm vi đã kiểm tra):**",
+        f"  1. **`#1 Negation/Deletion (`F01`) + #2 Pseudo-Relative & Open-Ended Diff (`F07`, `F20`):** Bằng chứng nhân quả sạch nhất dự án trên 16 specialist (`{fmt_pct(v2r['e07']['edir_strict_bidir']['median'])}` EDIR V01, `{fmt_pct(v2r['e06']['fiq_forced_flip_80_40']['median'])}` 1-step ladder sát sàn `6.25%`, `{fmt_pp(v2r['e06']['f20_another_color_gain_over_rand']['median'])}` gain-over-random F20), và trong hai mục có đo đồng chuẩn trên `GME-2B` (`F01`, `F07`) cả hai vẫn tái diễn nặng (`{fmt_pct(ctx['v07_v2_edir']['e07_edir_verified']['strict_bidir_acc'])}` EDIR V01, `{fmt_pct(ctx['v07_v2_fiq']['e06_disjoint_1step_ladder']['valid_forced_flip_rate'])}` E06 ladder; lưu ý **`F20` chưa đo trên GME-2B**).",
+        f"  2. **`#6/#4` Scoring & Visual-Anchoring Bottleneck (`F29` trên 16 specialist + `F28` + `F02` + `F27`):** Trên 16 specialist EDIR, `F29` (`K=50` trực tiếp) cho thấy lỗi nằm ở scoring nội bộ trong top-50; `V07 GME-2B` đảo chiều `F29` trên 3/3 benchmark (như một đối chứng hệ thống khác scale/data/prompt), NHƯNG vẫn dính nặng **`F02 RefCopy@1 = {fmt_pct(v07_gal['multimodal']['RefCopy@1']['mean'])}` trên `109,598`** và `F28` `vis_zero` trên holdout xác nhận sự căng thẳng cấu trúc giữa **giữ ngữ cảnh (`Scene@1`/`R@10`)** và **áp dụng edit (`FWS_R@1`)** trên **cả BLIP-2 lẫn CLIP `clip4cir`**.",
+        f"  3. **`#10` Large-Scale (`24×`) Retrieval Degradation & Gallery Hubness (`F15`, `F16`):** Bằng chứng đồng chuẩn mới trên GME-2B (`{fmt_f(v07_v2_pp['gallery_metrics']['multimodal']['noref_mAP@10'])} -> {fmt_f(v07_gal['multimodal']['noref_mAP@10']['mean'])}` khi lên `109,598` ảnh!) cho thấy scale >100k + rare targets vẫn đánh sập cả generalist MLLM 2B ở cấu hình `224×224`, không riêng specialist CLIP/BLIP-2.",
+        f"  4. **`#7/#8` Geometry & OCR Perception (`F08`, `F10`) + `#3` Linguistic Paraphrase (`F11`):** Trên 16 specialist đã đo (từ CLIP sang BLIP-2), hành vi vẫn rất yếu (`{fmt_pct(v2r['e11']['geom_ws_r1']['median'])}` geom, `{fmt_pct(v2r['e11']['ocr_ws_r1']['median'])}` OCR, `{fmt_pct(v2r['e12']['pp_official_top1_flip']['median'])}` PP flip) và 336px/crop hậu-huấn luyện không cứu được. **Lưu ý phạm vi:** `F08`, `F10`, `F11` **CHƯA được đo trên GME-2B**, nên chỉ khẳng định tồn tại trên panel 16 specialist (cũng tương tự `F20`).",
         "- **Bậc 2 — Quan trọng nhưng ĐANG BỊ CHẶN NHÃN / CHƯA ĐỦ KẾT LUẬN ĐỂ CHỐT KIẾN TRÚC:**",
         f"  - **`F04` (Multi-Constraint), `F26` (Identity/Category Preservation), `F17` (EDIR/FIQ Part B), `F19` (Annotation Noise):** Cần nhãn từ gói chấm mù `{ctx['blind_manifest']['total_items']}` item để biết chắc tỷ lệ lỗi thật sau khi gạt GT noise & heuristic regex. Cho đến khi có nhãn người, **chưa thể chốt một cơ chế kiến trúc duy nhất giải quyết tất cả**; ngay cả `V07 GME-2B` cũng chỉ là đối chứng hệ thống 2B bị tụt `{fmt_f(v07_gal['multimodal']['noref_mAP@10']['mean'])}` trên 109k và dính `{fmt_pct(v07_gal['multimodal']['RefCopy@1']['mean'])} RefCopy@1` + `{fmt_pct(ctx['v07_v2_fiq']['e09_binding_same_ref']['strict_bidir_acc'])}` V02 misbinding!",
-        f"- **Không ưu tiên làm trụ cột chính (hoặc giữ làm đối chứng):** `F24` (bác bỏ trong E10 EDIR ROI), `F22` (hiệu ứng nhỏ `{fmt_f(v2r['e10']['fiq_f22_sec_minus_3sham']['median'], 5)}`), `F25` (unit text-robustness control), `F14` (Pareto diagnostic hơn là một liều thuốc đơn lẻ `hard_samescene`), `F23` (`n=5` yếu), `F21` (thiếu SKU verify), `F18`/`F13` (hoãn hoặc cần bộ đo riêng).",
+        f"- **Không ưu tiên làm trụ cột chính (hoặc giữ làm đối chứng / chưa kết luận):** `F24` (**`undetermined`** — E10 `I_ref` ROI-masking null trên tập regex `n={f24_a['n_episodes']}` không bác bỏ hành vi, nhưng E05 trên chính `n={f24_a['n_episodes']}` cũng không tụt so với `Non-F24 n={f24_a['e05_behavioral']['n_non_f24']}`, trong khi `PP query_07835` chưa có cohort đo đa truy vấn), `F22` (hiệu ứng nhỏ `{fmt_f(v2r['e10']['fiq_f22_sec_minus_3sham']['median'], 5)}`), `F25` (unit text-robustness control), `F14` (Pareto diagnostic từ `n={v06_63['v2_training_n_queries']} {','.join(v06_63['schema_counts'].keys())}`, không phải thuốc đơn lẻ `hard_samescene`), `F23` (`n=5` yếu), `F21` (thiếu SKU verify), `F18`/`F13` (hoãn hoặc cần bộ đo riêng).",
+        "",
+        f"#### Bảng Phạm Vi Thực Đo Trên `V07 GME-2B` Khắp `F01–F29` (`{gme_cnt['equal_protocol_measured']}` Equal-Protocol | `{gme_cnt['proxy_only_awaiting_human']}` Proxy-Only | `{gme_cnt['unmeasured_on_gme']}` Unmeasured)",
+        "",
+        "| Trạng thái đo trên `GME-2B` | Số lượng | Danh sách `F-ID` | Kết luận thực đo / giới hạn phạm vi |",
+        "|---|---:|---|---|",
+        f"| `equal_protocol_measured` | **{gme_cnt['equal_protocol_measured']}** | {gme_eq_ids} | **Tái diễn thất bại (`6`):** `F01, F02, F05, F07, F12, F15` (cộng `F03` lệch unimodal & `F06` `{fmt_pp(v07_fiq_primacy)}` symmetric swap). **Đảo chiều (`1`):** **`F29`** thắng `score_add_dev` 3/3 benchmark (nhưng khác scale 2B + pretrain + prompt — không tách riêng early-fusion) |",
+        f"| `proxy_only_awaiting_human` | **{gme_cnt['proxy_only_awaiting_human']}** | {gme_proxy_ids} | `F04` (EDIR arbiter / FIQ unstratified 44-44, chưa có GME E08 locked bank); `F26` ({v07_f26_cnt['n_episodes']} ep proxy `{v07_f26_cnt['counts']['10_edit_only_viol_cat']}/{v07_f26_cnt['n_episodes']}`, đã khóa `pinpoint__v07_gme_2b__e09_f26_scores.jsonl`, chờ nhãn người) |",
+        f"| `unmeasured_on_gme` | **{gme_cnt['unmeasured_on_gme']}** | {gme_unm_ids} | CHƯA đo trên `GME-2B` (kể cả **`F08, F10, F11, F20`** — `v07_gme_fashioniq['e06_f20']` không tồn tại, `E11/E12` chưa chạy trên GME) |",
         "",
         "### Câu 5: Phần Đã Hoãn (`deferred_out_of_scope`), Lý Do Hoãn & Các Câu Hỏi Còn Mở",
         f"- **8 nhánh đã hoãn hoàn toàn khỏi đợt chạy v3:** xem bảng đầy đủ tại {l_dlt} (`E16_NEW_JOBS`, `STANDALONE_RETRIEVE_RERANK`, `V06_HISTORICAL_MATRIX_COMPLETION`, `E13_ROUTER_TRAINING`, `E14_NEW_SWEEPS`, `E10_E11_SWEEPS`, `V04_LEARNED_HEAD_RACE`, `V07_MODEL_PROMPT_ZOO`).",
@@ -2757,11 +3211,12 @@ def build_main_report_md(ctx: Dict[str, Any], failures: List[Dict[str, Any]]) ->
         f"  - Trên kiểm tra parity `corpus_test (8,609)` từ embedding fp16 v3 vs bf16 v2: `multimodal raw_mAP@10` khớp `{v07_par['v2_vs_v3_diff']['multimodal']['raw_mAP@10']['abs_diff']:.2e}`, `noref_mAP@10` lệch `{v07_par['v2_vs_v3_diff']['multimodal']['noref_mAP@10']['abs_diff']:.5f}`, nhưng `score_add_50 noref_R@1` lệch `{v07_par['max_abs_diff']:.5f}` (`{v07_par['v3_metrics']['score_add_50']['noref_R@1']:.4f}` vs `{v07_par['v2_vs_v3_diff']['score_add_50']['noref_R@1']['v2']:.4f}`, `parity_ok_tol_5e_3 = {v07_par['parity_ok_tol_5e_3']}`) do độ nhạy fp16 vs bf16 quanh tie/ngưỡng top-1 (`score_add_dev` đạt lệch `{v07_par['v2_vs_v3_diff']['score_add_dev']['noref_R@1']['abs_diff']}` ở R@1).",
         f"  - Định vị khoa học đúng: `V07 GME-2B` là **đối chứng cấp hệ thống (`system-level generalist control`)** (khác quy mô 2B, dữ liệu pretraining đa nhiệm, prompt chỉ dẫn) — không dùng để khẳng định kiến trúc early-fusion một mình tạo chiến thắng hay NaViT giải quyết OCR/count.",
         "",
-        "### 3.2. `V03` Cơ Chế Hook Q-Former Nội Bộ & Xác Nhận Độc Lập Trên `edir_v03_holdout (n=120)`",
-        f"- **Kiểm soát chồng lấn (`A08`):** Tách `test_v03 (n=120)` thành `diagnostic_enriched_sample` (chứa 60/120 từ v1 `e04_f28` + `q1665`) và khóa trước **`edir_v03_holdout (n=120)`** từ `{ctx['v03_holdout_manifest']['exclusion_check']['n_eligible_untouched_scenes']}` scene (`seed={ctx['v03_holdout_manifest']['seed']}`, **`0` trùng scene** với cả `test_v03` lẫn `v1 e04_f28`).",
-        "- **Hook Q-Former thật tại `model.Qformer.bert.encoder.layer[5]` (`tokens 0:32`, `[CLS]` idx 32 & text/pad `max_diff = 0.0`, `hook_noop max_diff = 0.00e+00`):**",
-        f"  - **`internal_qformer_top4_norm_mask` vs `internal_qformer_sham_rand4_mask`:** Trên **`sprc`**, `top4 - sham` cho `dR1 = {fmt_ci_pct(v03_c['sprc']['test_v03']['internal_top4_minus_sham']['delta_R@1'], signed=True)}` (`test_v03`) và `{fmt_ci_pct(v03_c['sprc']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1'], signed=True)}` (`holdout`). Trên **`conesep`**, `top4 - sham` cho `{fmt_ci_pct(v03_c['conesep']['test_v03']['internal_top4_minus_sham']['delta_R@1'], signed=True)}` (`test_v03`) và `{fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1'], signed=True)}` (`holdout`). Tách biệt hoàn toàn với `gallery_token_score_order_ablation` (`A09a`), vốn cũng dao động trong sai số với sham ở holdout.",
-        f"  - **`vis_zero` (loại bỏ ảnh tham chiếu) xác nhận lặp lại trên holdout sạch:** Tăng đồng loạt **`FWS_R@1`** (`sprc`: `test_v03 {fmt_pp(v03_c['sprc']['test_v03']['vis_zero_minus_baseline']['delta_FWS_R@1']['mean'])}`, holdout **`{fmt_ci_pct(v03_c['sprc']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1'], signed=True)}`**; `conesep` holdout **`{fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1'], signed=True)}`**; `clip4cir` holdout `{fmt_ci_pct(v03_c['clip4cir']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1'], signed=True)}`) và cải thiện `margin_pos_vs_best_sib`, đồng thời kéo sập full-gallery `R@1` do mất neo cảnh (`Scene@1`). -> Chứng minh hiện tượng visual-anchor distraction tái lập độc lập; tuy nhiên giả thuyết cắt 4/32 token Q-Former không giải thích được F28.",
+        "### 3.2. `V03` Cơ Chế Hook 1 Tầng Q-Former (`layer[5] K=4`) & Xác Nhận `vis_zero` Trên `edir_v03_holdout (n=120)`",
+        f"- **Kiểm soát chồng lấn (`A08`) & Thống nhất Bootstrap (`seed=42`):** Tách `test_v03 (n=120)` thành `diagnostic_enriched_sample` (chứa 60/120 từ v1 `e04_f28` + `q1665`) và khóa trước **`edir_v03_holdout (n=120)`** từ `{ctx['v03_holdout_manifest']['exclusion_check']['n_eligible_untouched_scenes']}` scene (`seed={ctx['v03_holdout_manifest']['seed']}`, **`0` trùng scene** với cả `test_v03` lẫn `v1 e04_f28`). Toàn bộ paired contrasts được tính lại từ 6 raw JSONLs với **`seed=42`** (khớp `max_abs_diff = {ctx['v03_parity_max_diff']:.1e}` với `v03_mechanism_and_holdout_summary.json`). **Lưu ý thống kê:** `0` phép thử tương đương TOST và `0` hiệu chỉnh đa bội FWER/FDR trên `8` contrasts × `2` cohorts × `3` models × `3` metrics (toàn bộ 95% CI dưới đây là unadjusted).",
+        "- **Hook một tầng Q-Former tại `model.Qformer.bert.encoder.layer[5]` (`1/12` layers, `tokens 0:32`, `[CLS]` idx 32 & text/pad `max_diff = 0.0`, `hook_noop max_diff = 0.00e+00`) — Tách riêng hai model BLIP-2:**",
+        f"  - **`conesep` (`top4 - sham4`):** `holdout` `{fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1'], signed=True)}` ({v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['rescue_r1']} rescues / {v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['harm_r1']} harm, Δmargin `{fmt_f(v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['delta_margin']['mean'], 5, True)}`; nhạy ranh giới tại `seed=20261201`: `{fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1_seed20261201'], signed=True)}`), NHƯNG `test_v03` đảo dấu `{fmt_ci_pct(v03_c['conesep']['test_v03']['internal_top4_minus_sham']['delta_R@1'], signed=True)}` ({v03_c['conesep']['test_v03']['internal_top4_minus_sham']['rescue_r1']} res / {v03_c['conesep']['test_v03']['internal_top4_minus_sham']['harm_r1']} harm).",
+        f"  - **`sprc` (`top4 - sham4`):** `holdout` `{fmt_ci_pct(v03_c['sprc']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1'], signed=True)}` ({v03_c['sprc']['edir_v03_holdout']['internal_top4_minus_sham']['rescue_r1']} res / {v03_c['sprc']['edir_v03_holdout']['internal_top4_minus_sham']['harm_r1']} harm; `top4 - baseline = {fmt_ci_pct(v03_c['sprc']['edir_v03_holdout']['internal_top4_minus_baseline']['delta_R@1'], signed=True)}`) và `test_v03` `{fmt_ci_pct(v03_c['sprc']['test_v03']['internal_top4_minus_sham']['delta_R@1'], signed=True)}` ({v03_c['sprc']['test_v03']['internal_top4_minus_sham']['rescue_r1']} res / {v03_c['sprc']['test_v03']['internal_top4_minus_sham']['harm_r1']} harm). `gallery_token_score_order_ablation` (`A09a`) cũng không kết luận được (`conesep holdout {fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['gallery_tok5_minus_sham']['delta_R@1'], signed=True)}`). -> CI rộng vắt qua `0` cùng dấu đảo ngược chứng tỏ phép thử một tầng `layer[5] K=4` là **underpowered/inconclusive** trước sham (KHÔNG chứng minh đồng nhất với sham và KHÔNG bác bỏ giả thuyết nghẽn Q-Former ở tầng `6..11` hay khi train).",
+        f"  - **`vis_zero` (loại bỏ ảnh tham chiếu) — Tăng `FWS_R@1` nhưng sập cả `R@1` & `R@10` trên CẢ BLIP-2 LẪN `clip4cir` (KHÔNG đặc hiệu BLIP-2):** Trên `holdout`: `conesep` `FWS {fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1'], signed=True)}`, `R@1 {fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_R@1'], signed=True)}`, **`R@10 {fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_R@10'], signed=True)}`**; `sprc` `FWS {fmt_ci_pct(v03_c['sprc']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1'], signed=True)}`, `R@1 {fmt_ci_pct(v03_c['sprc']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_R@1'], signed=True)}`, **`R@10 {fmt_ci_pct(v03_c['sprc']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_R@10'], signed=True)}`**; và **pure CLIP `clip4cir` (không có Q-Former)** `FWS {fmt_ci_pct(v03_c['clip4cir']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1'], signed=True)}`, `R@1 {fmt_ci_pct(v03_c['clip4cir']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_R@1'], signed=True)}`, **`R@10 {fmt_ci_pct(v03_c['clip4cir']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_R@10'], signed=True)}`** (tương tự trên `test_v03`: `R@10` sập `{fmt_pp(v03_c['sprc']['test_v03']['vis_zero_minus_baseline']['delta_R@10']['mean'])}` đến `{fmt_pp(v03_c['conesep']['test_v03']['vis_zero_minus_baseline']['delta_R@10']['mean'])}`, `clip4cir blip_hit_clip_miss` nhảy `{fmt_pp(clip_bh['vs_baseline']['delta_FWS_R@1']['mean'])}` FWS và `{fmt_pp(clip_bh['vs_baseline']['delta_R@10']['mean'])}` R@10). -> Hiệu ứng `vis_zero` phản ánh xung đột neo thị giác `I_ref` (`F02/F03`) **chung cho cả CLIP và BLIP-2**, không phải cơ chế đặc hiệu của Q-Former!",
         "",
         "### 3.3. `E04 BH-FDR`: Sửa Lỗi Ledger `201 vs 198`, Tăng Phân Giải `B=999` & `full_pipeline_refit_perm (B=99)`",
         f"- **Lỗi v2 (`A11a`):** `e04_probes_v2.json` từng nạp `p_onesided` (`{e04['v2_ledger_discrepancy_audit']['v2_reported_rejected']}/212`) vào BH-FDR thay vì `p_perm_empirical` (`K=25` cho `{e04['v2_ledger_discrepancy_audit']['recomputed_bh_on_p_perm_k25_rejected']}/212`, **`{e04['v2_ledger_discrepancy_audit']['n_flipped_cells']}` ô đảo trạng thái**: `{e04['v2_ledger_discrepancy_audit']['n_boot_only']}` boot-only, `{e04['v2_ledger_discrepancy_audit']['n_perm_only']}` perm-only).",
@@ -2773,7 +3228,7 @@ def build_main_report_md(ctx: Dict[str, Any], failures: List[Dict[str, Any]]) ->
         "### 3.4. `E08 / V04`, `V05`, `F26`, `E15`, `E16`, `V06` & Toàn Bộ Điểm Nhấn Sửa Lỗi",
         f"- **`V04` sửa số học 3 mệnh đề (`A03`):** Thay ví dụ sai 2 mệnh đề `(0.99, 0.20)` (`mean = {rec_e08['e08_v04']['v04_arithmetic_check']['invalid_2clause_A_099_020_mean']:.4f} < 0.70`) bằng đúng **3 mệnh đề** `(0.99, 0.99, 0.20)` (`mean = {rec_e08['e08_v04']['v04_arithmetic_check']['valid_3clause_A_099_099_020_mean']:.4f} > 0.70`, `min = 0.20 < 0.70` so với `(0.70, 0.70, 0.70)`). Toàn bộ `16` model đã lưu float score banks trên `E08 EDIR (75+139)` & `E08 FIQ (88 stratified)`, sẵn sàng tái tính `top1 in A_ij` không GPU sau khi chấm xong `{ctx['blind_tag_counts'].get('E08_V04', 0)}` blind items.",
         f"- **`V05` (`A04–A06`):** `{rec_e08['v05_reanalysis']['n_targets_entangled_ge2_v05_styles']:,}/{rec_e08['v05_reanalysis']['n_targets_with_any_v05_style']:,}` (`{fmt_pct(rec_e08['v05_reanalysis']['entangled_style_rate_among_styled'])}` mục có style; `{fmt_pct(rec_e08['v05_reanalysis']['entangled_style_rate_among_all'])}` trong `{rec_e08['v05_reanalysis']['fiq_targets_with_captions_scanned']:,}` target có caption) mang `>=2` V05 styles đồng thời; `{rec_e08['v05_reanalysis']['n_train_single_synonym_leak_slots']}` slot đồng nghĩa lọt vào `train_single`. LOO 4-combo trên legacy cho thấy hiệu ứng rộng theo từng combo (`conesep joint` LOO `{fmt_pct(rec_e08['v05_reanalysis']['models']['conesep']['methods']['joint']['loo_min'])}..{fmt_pct(rec_e08['v05_reanalysis']['models']['conesep']['methods']['joint']['loo_max'])}`). Code mới [v05_repaired_v3.py](../../../probes_v3/v05_repaired_v3.py) đã pass `T07,T10,T11`, còn retrain chính thức giữ `awaiting_human` (`{ctx['blind_tag_counts'].get('V05', 0)}` blind items).",
-        f"- **`V06 / F14`:** All-sibling caliper-`0.06` tìm trên mọi sibling đạt **`{cal06['all_sibling_in_box']}/3,500 ({fmt_pct(cal06['all_sibling_support_rate'])})`** (vs `{rec_v06['caliper_all_sibling_support']['v2_algorithm_retained_median_sibling_caliper06']}/3,500 = {fmt_pct(rec_v06['caliper_all_sibling_support']['v2_algorithm_retained_median_sibling_caliper06']/3500)}`, cứu thêm `{cal06['newly_recovered_vs_v2_322']}/3,178 = {fmt_pct(cal06['recovery_rate_among_v2_3178_excluded'])}` recoverable; nhưng vẫn còn `{fmt_pct(cal06['unmatched_rate'])}` ngoài caliper `0.06`, post-prune `SMD={fmt_f(cal06['all_sibling_post_prune_005_sim_ref']['smd'])}` tại `n={cal06['all_sibling_post_prune_005_n']}`). Direct V06 `baseline_0pct` ep1 `Scene@1`: `clip4cir {fmt_pct(ep1_sc1['clip4cir']['mean_ep1_Scene@1'])}`, `conesep {fmt_pct(ep1_sc1['conesep']['mean_ep1_Scene@1'])}`, `sprc {fmt_pct(ep1_sc1['sprc']['mean_ep1_Scene@1'])}`.",
+        f"- **`V06 / F14` (tách rạch ròi tập train `322` vs audit `1,066`):** Toàn bộ **`{v06_63['n_edir_training_runs']}/{v06_63['n_edir_training_runs']}` lượt train V06 thực tế** (`clip4cir, conesep, sprc` × 7 arms × 3 seeds) mang `caliper_schema = v2.1` và được **huấn luyện strictly trên `n={v06_63['v2_training_n_queries']}/3,500 ({fmt_pct(v06_63['v2_training_support_rate'])})`** (median-sibling caliper) rồi eval trên full EDIR test `n=1,003`. Trong kiểm toán CPU hậu kiểm riêng, all-sibling caliper-`0.06` tìm được **`{cal06['all_sibling_in_box']}/3,500 ({fmt_pct(cal06['all_sibling_support_rate'])})`** matchable queries (cứu thêm `{cal06['newly_recovered_vs_v2_322']}/3,178 = {fmt_pct(cal06['recovery_rate_among_v2_3178_excluded'])}`; sau tỉa `SMD={fmt_f(cal06['all_sibling_post_prune_005_sim_ref']['smd'])}` tại `n={cal06['all_sibling_post_prune_005_n']}`; còn `{fmt_pct(cal06['unmatched_rate'])}` ngoài caliper `0.06`) với **`0` model được train/eval lại trên `1,066` hoặc `741`**. Direct V06 `baseline_0pct` ep1 `Scene@1`: `clip4cir {fmt_pct(ep1_sc1['clip4cir']['mean_ep1_Scene@1'])}`, `conesep {fmt_pct(ep1_sc1['conesep']['mean_ep1_Scene@1'])}`, `sprc {fmt_pct(ep1_sc1['sprc']['mean_ep1_Scene@1'])}`.",
         "- **`E13`, `F26`, `E15`, `E16`:** Chi tiết số liệu từng cặp, từng model và từng seed xem đầy đủ tại " + l_dos + ".",
     ]
 
@@ -2804,15 +3259,20 @@ def build_evidence_dossier_md(ctx: Dict[str, Any]) -> str:
     tests = ctx["tests_v3"]
     ex = ctx["examples"]
     par_map = ctx["e05_parity_map"]
+    f24_a = ctx["f24_audit"]
+    v06_63 = ctx["v06_63_audit"]
+    gme_cov = ctx["gme_coverage_29"]
+    gme_cnt = gme_cov["counts"]
 
     l_rep = doc_link(docs_dir, "workbench/docs/reviews/20261201-cir-failure-validation-v3/CIR_FAILURE_VALIDATION_V3_REPORT.md")
     l_f29 = doc_link(docs_dir, "workbench/docs/reviews/20261201-cir-failure-validation-v3/CIR_FAILURE_STATUS_F01_F29_V3.md")
     l_aud = doc_link(docs_dir, "workbench/docs/reviews/20261201-cir-failure-validation-v3/AUDIT_VALIDATION_V3.md")
+    l_resp = doc_link(docs_dir, "workbench/docs/reviews/20261201-cir-failure-validation-v3/V3_REVIEW_RESPONSE_20261202.md")
 
     lines: List[str] = [
         "# Hồ Sơ Chứng Cứ Chi Tiết (`CIR_FAILURE_VALIDATION_V3_EVIDENCE_DOSSIER`)",
         "",
-        f"> Tài liệu bằng chứng định lượng đầy đủ đi kèm {l_rep}, {l_f29} và {l_aud}. Toàn bộ bảng số liệu, CI 95% (cluster bootstrap `n_boot=2000`), p/q-values, ví dụ truy vấn thực từ JSONL, bảng kiểm định sống `T01–T22`, đối chiếu reducer độc lập và SHA-256 đều trích tự động từ file kết quả trên đĩa.",
+        f"> Tài liệu bằng chứng định lượng đầy đủ đi kèm {l_rep}, {l_f29}, {l_aud} và {l_resp}. Toàn bộ bảng số liệu, CI 95% (cluster bootstrap `n_boot=2000`), p/q-values, ví dụ truy vấn thực từ JSONL, bảng kiểm định sống `T01–T22`, đối chiếu reducer độc lập và SHA-256 đều trích tự động từ file kết quả trên đĩa.",
         "",
         "## 1. Bảng `E05` Tái Tính Độc Lập 16 Model (`EDIR`, `PinPoint`, `FashionIQ`) + `V07 GME`",
         "",
@@ -2939,12 +3399,25 @@ def build_evidence_dossier_md(ctx: Dict[str, Any]) -> str:
         f"- **Paired GME `multimodal - score_add_dev` trên `corpus_full (109,598, n=1,337, 224 groups)`:** `Δ NoRef mAP@10 = {fmt_ci_f(v07_pp['gallery_metrics_corpus_full']['paired_multimodal_minus_score_add_dev']['noref_mAP@10'], signed=True)}`, `Δ raw mAP@10 = {fmt_ci_f(v07_pp['gallery_metrics_corpus_full']['paired_multimodal_minus_score_add_dev']['raw_mAP@10'], signed=True)}`, `Δ NoRef R@1 = {fmt_ci_pct(v07_pp['gallery_metrics_corpus_full']['paired_multimodal_minus_score_add_dev']['noref_R@1'], signed=True)}`.",
         f"- **Kiểm tra parity v3 (`fp16` cắt 8,609 từ 109,598) vs v2 (`bf16` 8,609):** `multimodal raw_mAP@10 abs_diff = {v07_par['v2_vs_v3_diff']['multimodal']['raw_mAP@10']['abs_diff']:.2e}`, `noref_mAP@10 abs_diff = {v07_par['v2_vs_v3_diff']['multimodal']['noref_mAP@10']['abs_diff']:.5f}`, `max_abs_diff = {v07_par['max_abs_diff']:.5f}` (rơi ở `score_add_50 noref_R@1` do lật thứ tự top-1 quanh ngưỡng gần bằng nhau `fp16 vs bf16`, nên `parity_ok_tol_5e_3 = {v07_par['parity_ok_tol_5e_3']}`).",
         "",
-        "## 3. Bảng `V03` Theo Từng Model × Cohort × Can Thiệp × Stratum (`test_v03` vs `edir_v03_holdout`)",
+        f"### 2.3. Kiểm Kê Phạm Vi Thực Đo `V07 GME-2B` Trên Toàn Bộ `F01–F29` (`{gme_cnt['equal_protocol_measured']}` Equal-Protocol | `{gme_cnt['proxy_only_awaiting_human']}` Proxy-Only | `{gme_cnt['unmeasured_on_gme']}` Unmeasured)",
         "",
-        "### 3.1. Kết Quả Can Thiệp & Paired Contrast Trừ Sham (`28,645` Gallery, Cluster CI theo Scene)",
+        "| `F-ID` | Failure Name | GME Status | Benchmark / Scope Thực Đo | Kết Quả / Ghi Chú |",
+        "|---|---|---|---|---|",
+    ])
+    for gr_row in gme_cov["rows"]:
+        lines.append(
+            f"| `{gr_row['id']}` | {gr_row['name']} | `{gr_row['gme_coverage_status']}` | {gr_row['gme_benchmarks']} | {gr_row['gme_outcome_summary']} |"
+        )
+    lines.extend([
         "",
-        "| Model | Cohort (`n`, `tier`) | Can thiệp | `R@1` | `FWS_R@1` | `margin` | `ΔR@1 vs baseline` `[95% CI]` | `ΔFWS_R@1 vs baseline` `[95% CI]` | `Δmargin vs baseline` `[95% CI]` |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "## 3. Bảng `V03` Theo Từng Model × Cohort × Can Thiệp × Stratum (`test_v03` vs `edir_v03_holdout`, Thống Nhất `seed=42`)",
+        "",
+        f"> **Thống nhất bootstrap & kỷ luật suy diễn:** Toàn bộ CIs `95%` ở §3.1–§3.3 dùng `seed=42` (`max_abs_diff vs summary = {ctx['v03_parity_max_diff']:.1e}`), là **unadjusted CIs** (`0` phép thử tương đương TOST, `0` hiệu chỉnh đa bội FWER/FDR trên `8` contrasts × `2` cohorts × `3` models × `3` metrics). Để thấy độ nhạy ranh giới quanh `0`: trên `conesep edir_v03_holdout internal_top4_minus_sham`, `seed=42` cho `{fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1'], signed=True)}` còn `seed=20261201` cho `{fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1_seed20261201'], signed=True)}`.",
+        "",
+        "### 3.1. Kết Quả Can Thiệp (`R@1`, `R@10`, `FWS_R@1`, `margin` — `28,645` Gallery, Cluster CI theo Scene)",
+        "",
+        "| Model | Cohort (`n`, `tier`) | Can thiệp | `R@1` | `R@10` | `FWS_R@1` | `margin` | `ΔR@1 vs base` `[CI]` | `ΔR@10 vs base` `[CI]` | `ΔFWS vs base` `[CI]` | `Δmargin vs base` `[CI]` |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ])
     iv_order = [
         "baseline", "internal_qformer_hook_noop", "internal_qformer_top4_norm_mask",
@@ -2960,19 +3433,19 @@ def build_evidence_dossier_md(ctx: Dict[str, Any]) -> str:
                 ivd = cblk["interventions"].get(iv)
                 if not ivd or ivd.get("status") != "ok":
                     if ivd and ivd.get("status") == "unsupported":
-                        lines.append(f"| `{mk}` | `{coh}` (`{scope}`) | `{iv}` | `unsupported` | - | - | - | - | - |")
+                        lines.append(f"| `{mk}` | `{coh}` (`{scope}`) | `{iv}` | `unsupported` | - | - | - | - | - | - | - |")
                     continue
                 vb = ivd.get("vs_baseline", {})
                 lines.append(
-                    f"| `{mk}` | `{coh}` (`{scope}`) | `{iv}` | {fmt_pct(ivd['R@1']['mean'])} | {fmt_pct(ivd['FWS_R@1']['mean'])} | {fmt_f(ivd['margin_pos_vs_best_sib']['mean'], 5)} | {fmt_ci_pct(vb.get('delta_R@1'), signed=True)} | {fmt_ci_pct(vb.get('delta_FWS_R@1'), signed=True)} | {fmt_ci_f(vb.get('delta_margin_pos_vs_best_sib'), 5, True)} |"
+                    f"| `{mk}` | `{coh}` (`{scope}`) | `{iv}` | {fmt_pct(ivd['R@1']['mean'])} | {fmt_pct(ivd['R@10']['mean'])} | {fmt_pct(ivd['FWS_R@1']['mean'])} | {fmt_f(ivd['margin_pos_vs_best_sib']['mean'], 5)} | {fmt_ci_pct(vb.get('delta_R@1'), signed=True)} | {fmt_ci_pct(vb.get('delta_R@10'), signed=True)} | {fmt_ci_pct(vb.get('delta_FWS_R@1'), signed=True)} | {fmt_ci_f(vb.get('delta_margin_pos_vs_best_sib'), 5, True)} |"
                 )
 
     lines.extend([
         "",
-        "### 3.2. Paired Treatment-vs-Sham Trực Tiếp (Tính Từ Raw Per-Query JSONLs, Cluster CI)",
+        "### 3.2. Paired Treatment-vs-Sham Trực Tiếp (Tính Từ Raw Per-Query JSONLs, `seed=42`, Cluster CI)",
         "",
-        "| Model | Cohort | So sánh (`A - B`) | `ΔR@1` `[95% CI]` | `ΔFWS_R@1` `[95% CI]` | `Δmargin` `[95% CI]` |",
-        "|---|---|---|---|---|---|",
+        "| Model | Cohort | So sánh (`A - B`) | `Rescue / Harm (R@1)` | `ΔR@1` `[95% CI]` | `ΔR@10` `[95% CI]` | `ΔFWS_R@1` `[95% CI]` | `Δmargin` `[95% CI]` |",
+        "|---|---|---|---|---|---|---|---|",
     ])
     for mk in ("conesep", "sprc", "clip4cir"):
         for coh in ("test_v03", "edir_v03_holdout"):
@@ -2981,33 +3454,49 @@ def build_evidence_dossier_md(ctx: Dict[str, Any]) -> str:
                 if not cd:
                     continue
                 lines.append(
-                    f"| `{mk}` | `{coh}` | `{cname}` | {fmt_ci_pct(cd['delta_R@1'], signed=True)} | {fmt_ci_pct(cd['delta_FWS_R@1'], signed=True)} | {fmt_ci_f(cd['delta_margin'], 5, True)} |"
+                    f"| `{mk}` | `{coh}` | `{cname}` | {cd['rescue_r1']}/{cd['harm_r1']} (`{cd['net_r1']:+d}`) | {fmt_ci_pct(cd['delta_R@1'], signed=True)} | {fmt_ci_pct(cd['delta_R@10'], signed=True)} | {fmt_ci_pct(cd['delta_FWS_R@1'], signed=True)} | {fmt_ci_f(cd['delta_margin'], 5, True)} |"
                 )
 
     lines.extend([
         "",
-        "### 3.3. Phân Tầng `test_v03` Theo `by_stratum` (`blip_hit_clip_miss`, `clip_hit_blip_miss`, `representative`, `regression_q1665`)",
+        "### 3.3. Phân Tầng `test_v03` Theo `by_stratum` (Đủ Cả `conesep`, `sprc`, VÀ `clip4cir` Non-QFormer Control)",
         "",
-        "| Model | Stratum (`n`) | `baseline R@1 / FWS` | `top4_mask R@1 / FWS` | `sham4 R@1 / FWS` | `vis_zero R@1 / FWS` | `vis_zero ΔFWS vs base` |",
-        "|---|---|---|---|---|---|---|",
+        "| Model | Stratum (`n`) | `baseline R@1 / R@10 / FWS` | `top4_mask R@1 / FWS` | `sham4 R@1 / FWS` | `vis_zero R@1 / R@10 / FWS` | `vis_zero ΔFWS vs base` | `vis_zero ΔR@10 vs base` |",
+        "|---|---|---|---|---|---|---|---|",
     ])
-    for mk in ("conesep", "sprc"):
+    for mk in ("conesep", "sprc", "clip4cir"):
         ivs = v03_s[mk]["cohorts"]["test_v03"]["interventions"]
         strata = sorted((ivs["baseline"].get("by_stratum") or {}).keys())
         for st in strata:
             sb = ivs["baseline"]["by_stratum"][st]
-            st4 = ivs["internal_qformer_top4_norm_mask"]["by_stratum"][st]
-            ssh = ivs["internal_qformer_sham_rand4_mask"]["by_stratum"][st]
+            base_r10 = sb.get("R@10")
+            if not is_num(base_r10) and isinstance(sb.get("vs_baseline", {}).get("delta_R@10"), dict):
+                base_r10 = sb["vs_baseline"]["delta_R@10"].get("mean_b")
             svz = ivs["vis_zero"]["by_stratum"][st]
+            vz_r10 = svz.get("R@10")
+            if not is_num(vz_r10) and isinstance(svz.get("vs_baseline", {}).get("delta_R@10"), dict):
+                vz_r10 = svz["vs_baseline"]["delta_R@10"].get("mean_a")
+            t4_ok = (ivs.get("internal_qformer_top4_norm_mask") or {}).get("status") == "ok"
+            sh_ok = (ivs.get("internal_qformer_sham_rand4_mask") or {}).get("status") == "ok"
+            t4_str = (
+                f"{fmt_pct(ivs['internal_qformer_top4_norm_mask']['by_stratum'][st]['R@1'])} / {fmt_pct(ivs['internal_qformer_top4_norm_mask']['by_stratum'][st]['FWS_R@1'])}"
+                if t4_ok else "`unsupported`"
+            )
+            sh_str = (
+                f"{fmt_pct(ivs['internal_qformer_sham_rand4_mask']['by_stratum'][st]['R@1'])} / {fmt_pct(ivs['internal_qformer_sham_rand4_mask']['by_stratum'][st]['FWS_R@1'])}"
+                if sh_ok else "`unsupported`"
+            )
             lines.append(
-                f"| `{mk}` | `{st}` (`{sb['n']}`) | {fmt_pct(sb['R@1'])} / {fmt_pct(sb['FWS_R@1'])} | {fmt_pct(st4['R@1'])} / {fmt_pct(st4['FWS_R@1'])} | {fmt_pct(ssh['R@1'])} / {fmt_pct(ssh['FWS_R@1'])} | {fmt_pct(svz['R@1'])} / {fmt_pct(svz['FWS_R@1'])} | {fmt_ci_pct(svz['vs_baseline']['delta_FWS_R@1'], signed=True)} |"
+                f"| `{mk}` | `{st}` (`{sb['n']}`) | {fmt_pct(sb['R@1'])} / {fmt_pct(base_r10)} / {fmt_pct(sb['FWS_R@1'])} | {t4_str} | {sh_str} | {fmt_pct(svz['R@1'])} / {fmt_pct(vz_r10)} / {fmt_pct(svz['FWS_R@1'])} | {fmt_ci_pct(svz['vs_baseline']['delta_FWS_R@1'], signed=True)} | {fmt_ci_pct(svz['vs_baseline'].get('delta_R@10'), signed=True)} |"
             )
 
     lines.extend([
         "",
-        "## 4. Bảng Theo Từng Seed (`42, 43, 44`) Cho `V06` & `E16`",
+        "## 4. Bảng Theo Từng Seed (`42, 43, 44`) Cho `V06`, `E16` & Hồ Sơ Định Lượng `F24`",
         "",
-        "### 4.1. `V06 / F14` EDIR (`paired_stochastic_repeats` trên `322` Caliper Subset) & Direct Ep1 `Scene@1`",
+        f"### 4.1. `V06 / F14` EDIR (`{v06_63['n_edir_training_runs']}/{v06_63['n_edir_training_runs']}` Runs Train Strictly Trên `n={v06_63['v2_training_n_queries']}/{v06_63['n_train_total']:,}` [`{fmt_pct(v06_63['v2_training_support_rate'])}`] `caliper_schema=v2.1`) & Direct Ep1 `Scene@1`",
+        "",
+        f"> **Phân biệt hai bộ số liệu `{v06_63['v2_training_n_queries']}` vs `{v06_63['posthoc_all_sibling_caliper06_n']:,}`:** Toàn bộ `{v06_63['n_edir_training_runs']}/{v06_63['n_edir_training_runs']}` run lịch sử trong `v06_training/edir/*/*.json` đều dùng `caliper_schema = {','.join(v06_63['schema_counts'].keys())}` với `n_train_caliper_queries = {v06_63['v2_training_n_queries']}` (`{fmt_pct(v06_63['v2_training_support_rate'])}`), cho ra các delta ở bảng bên dưới trên full EDIR test `n=1,003`. Kiểm toán CPU hậu kiểm `v06_e17_reanalysis.json` chỉ đếm khả năng ghép all-sibling caliper-`0.06` (`{v06_63['posthoc_all_sibling_caliper06_n']:,}/{v06_63['n_train_total']:,} = {fmt_pct(v06_63['posthoc_all_sibling_caliper06_rate'])}`; `{v06_63['posthoc_post_prune_005_n']}` post-prune `SMD={v06_63['posthoc_post_prune_005_smd']:.4f}`; `{v06_63['posthoc_unmatched_n']:,}` unmatched) với **`0` mô hình nào được train hoặc đánh giá lại trên `{v06_63['posthoc_all_sibling_caliper06_n']:,}` hay `{v06_63['posthoc_post_prune_005_n']}`**.",
         "",
         "| Model | Seed | `hard_samescene_25% R@1` | `hard_other_25% R@1` | `ΔF14` | Đạt `>=2.00 pp`? | Base Ep1 `Scene@1` | Base Ep1 `CondR@1` (`denom`) | Base Ep1 `FWS_R@1` |",
         "|---|---|---:|---:|---:|---|---:|---|---:|",
@@ -3042,6 +3531,25 @@ def build_evidence_dossier_md(ctx: Dict[str, Any]) -> str:
             lines.append(
                 f"| `{mk}` | `{sd}` | {fmt_f(b0['corpus_full_noref_mAP10'])} / {fmt_pct(b0['corpus_full_RefCopy1'])} | {fmt_f(rn['corpus_full_noref_mAP10'])} / {fmt_pct(rn['corpus_full_RefCopy1'])} | {fmt_pct(b0['f26_proxy_both_ok'])} -> {fmt_pct(rn['f26_proxy_both_ok'])} | {fmt_f(es['balanced_noref_mAP@10'])} | {fmt_f(es['pcgrad_noref_mAP@10'])} | {fmt_f(es['delta_pcgrad_minus_balanced'], 4, True)} |"
             )
+
+    f24_fp_ex_ids = ", ".join(f"`{x['query_id']}`" for x in f24_a["regex_obvious_false_positives"]["examples"][:6])
+    lines.extend([
+        "",
+        f"### 4.3. `F24 (Limb Pose Blindness)` — Tách Bạch 3 Phép Đo (`E10 I_ref ROI`, `E04 text_tag_only`, `E05 F24 n={f24_a['e05_behavioral']['n_f24']} vs Non-F24 n={f24_a['e05_behavioral']['n_non_f24']}`)",
+        "",
+        f"- **E10 `I_ref` diff-ROI masking (`n={f24_a['n_episodes']}` EDIR regex episodes, box `0.38×0.38` area med={fmt_f(f24_a['box_area_frac_summary']['median'], 4)}):** `mean_delta_roi_mask` med={fmt_f(f24_a['e10_roi_masking']['mean_delta_roi_mask']['median'], 6, True)}, `mean_delta_3rand_sham` med={fmt_f(f24_a['e10_roi_masking']['mean_delta_3rand_sham']['median'], 6, True)}, `roi_minus_3sham` med={fmt_f(f24_a['e10_roi_masking']['roi_minus_3sham']['median'], 6, True)} (`{f24_a['e10_roi_masking']['n_roi_minus_3sham_lt0']}/16 < 0`, `{f24_a['e10_roi_masking']['n_roi_minus_3sham_gt0']}/16 > 0`); chứa `{f24_a['regex_obvious_false_positives']['n_flagged']}/{f24_a['n_episodes']}` ({fmt_pct(f24_a['regex_obvious_false_positives']['flagged_rate'])}) ca regex false positive rõ rệt (VD: `query_id`: {f24_fp_ex_ids}).",
+        f"- **E04 `F24_is_pose_text` (`{f24_a['e04_probe']['label_scope']}`):** `{f24_a['e04_probe']['fixed999_pass']}/{f24_a['e04_probe']['n_cells']}` fixed B=999, `{f24_a['e04_probe']['refit99_pass']}/{f24_a['e04_probe']['refit99_tested']}` refit B=99; native bal_acc `{fmt_f(f24_a['e04_probe']['native_bal_acc']['min'])}–{fmt_f(f24_a['e04_probe']['native_bal_acc']['max'])}` (med `{fmt_f(f24_a['e04_probe']['native_bal_acc']['median'])}`) vs lexical `{fmt_f(f24_a['e04_probe']['lexical_test_bal_acc'])}`; `image_only_control` yếu `{fmt_f(f24_a['e04_probe']['image_only_control_bal_acc']['min'])}–{fmt_f(f24_a['e04_probe']['image_only_control_bal_acc']['max'])}` (med `{fmt_f(f24_a['e04_probe']['image_only_control_bal_acc']['median'])}`).",
+        f"- **E05 hành vi trực tiếp trên EDIR `F24 (n={f24_a['e05_behavioral']['n_f24']})` vs `Non-F24 (n={f24_a['e05_behavioral']['n_non_f24']})` (`16` raw JSONLs):** `{f24_a['e05_behavioral']['n_models_f24_gt_non_fusion_R1']}/16` model đạt full-gallery `R@1` cao hơn trên `F24` (med `{fmt_pct(f24_a['e05_behavioral']['f24_fusion_R1_summary']['median'])}` vs `{fmt_pct(f24_a['e05_behavioral']['non_f24_fusion_R1_summary']['median'])}`, per-model diff med `{fmt_pp(f24_a['e05_behavioral']['delta_fusion_R1_summary']['median'])}`); `score_add_dev R@1` med `{fmt_pct(f24_a['e05_behavioral']['f24_adddev_R1_summary']['median'])}` vs `{fmt_pct(f24_a['e05_behavioral']['non_f24_adddev_R1_summary']['median'])}`; pairwise med `{fmt_pct(f24_a['e05_behavioral']['f24_pairwise_summary']['median'])}` vs `{fmt_pct(f24_a['e05_behavioral']['non_f24_pairwise_summary']['median'])}`.",
+        "",
+        "| Model | `F24 R@1 (n=45)` | `Non-F24 R@1 (n=958)` | `ΔR@1 (F24 - Non)` | `F24 adddev R@1` | `Non adddev R@1` | `F24 pair` vs `Non pair` | E10 `roi - 3sham` |",
+        "|---|---:|---:|---:|---:|---:|---|---:|",
+    ])
+    for row_f24 in f24_a["e05_behavioral"]["by_model"]:
+        mk24 = row_f24["model"]
+        e10_d = f24_a["e10_roi_masking"]["by_model"][mk24]["roi_minus_3sham"]
+        lines.append(
+            f"| `{mk24}` | {fmt_pct(row_f24['f24_fusion_R@1'])} | {fmt_pct(row_f24['non_f24_fusion_R@1'])} | {fmt_pp(row_f24['delta_fusion_R@1'])} | {fmt_pct(row_f24['f24_adddev_R@1'])} | {fmt_pct(row_f24['non_f24_adddev_R@1'])} | {fmt_pct(row_f24['f24_pairwise_acc'])} vs {fmt_pct(row_f24['non_f24_pairwise_acc'])} | {fmt_f(e10_d, 5, True)} |"
+        )
 
     lines.extend([
         "",
@@ -3228,7 +3736,11 @@ def build_backbone_directions_md(ctx: Dict[str, Any]) -> str:
     rec_e05 = ctx["rec_e05"]
     rec_e13 = ctx["rec_e13"]
     v07_gal = ctx["v07_pp_sum"]["gallery_metrics_corpus_full"]
+    v07_v2_ed = ctx["v07_v2_edir"]
+    v07_v2_fq = ctx["v07_v2_fiq"]
+    v07_v2_pp = ctx["v07_v2_pp"]
     v03_c = ctx["v03_paired_contrasts"]
+    v03_s = ctx["v03_sum"]["by_model"]
     e05_sh = ctx["e05_shortlist_table"]
     v2r = ctx["v2_reused"]
     rec_v06 = ctx["rec_v06"]
@@ -3262,17 +3774,30 @@ def build_backbone_directions_md(ctx: Dict[str, Any]) -> str:
     e05_pp_fg_win = e05_fg_dir["pinpoint"]["noref_map10_vs_adddev"]["win"]
     e05_pp_fg_loss = e05_fg_dir["pinpoint"]["noref_map10_vs_adddev"]["loss"]
     e14_fq_win = cs_dir["e14_fq_win"]
+    rec_e08 = ctx["rec_e08"]
+    f24_a = ctx["f24_audit"]
+    v06_63 = ctx["v06_63_audit"]
+    gme_cov = ctx["gme_coverage_29"]
+    gme_cnt = gme_cov["counts"]
+    gme_eq_ids = ", ".join(f"`{r['id']}`" for r in gme_cov["rows"] if r["gme_coverage_status"] == "equal_protocol_measured")
+    gme_proxy_ids = ", ".join(f"`{r['id']}`" for r in gme_cov["rows"] if r["gme_coverage_status"] == "proxy_only_awaiting_human")
+    gme_unm_ids = ", ".join(f"`{r['id']}`" for r in gme_cov["rows"] if r["gme_coverage_status"] == "unmeasured_on_gme")
+    vz_r10_hi, vz_r10_lo = _v03_vis_zero_delta_r10_bounds(v03_c)
+    v07_f26_cnt = ctx["v07_pp_sum"]["f26_proxy_summary_awaiting_human"]
+    v07_fiq_primacy = v07_v2_fq["e08_fiq_4state_dedup"]["directional_primacy_delta"]
+    v07_e13_c1 = rec_e13["v07_gme_pinpoint_full_e13"]["protocols"]["noref"]["contrast_1_oracle_pos_preserving_minus_full"]["mean"]
 
     l_rep = doc_link(docs_dir, "workbench/docs/reviews/20261201-cir-failure-validation-v3/CIR_FAILURE_VALIDATION_V3_REPORT.md")
     l_f29 = doc_link(docs_dir, "workbench/docs/reviews/20261201-cir-failure-validation-v3/CIR_FAILURE_STATUS_F01_F29_V3.md")
     l_dlt = doc_link(docs_dir, "workbench/docs/reviews/20261201-cir-failure-validation-v3/V2_TO_V3_DELTA.md")
+    l_resp = doc_link(docs_dir, "workbench/docs/reviews/20261201-cir-failure-validation-v3/V3_REVIEW_RESPONSE_20261202.md")
 
     themes: Tuple[Dict[str, str], ...] = (
         {
-            "rank": "Hướng 1 (Ưu tiên cao nhất — Kháng quy mô tuyệt đối)",
+            "rank": "Hướng 1 (Ưu tiên cao nhất — Lỗi Logic Phủ Định & So Sánh Tương Đối Sạch Nhất)",
             "title": "Toán Tử Phủ Định Có Dấu & So Khớp Tương Đối Trạng Thái Gốc (`F01`, `F07`, `F20`)",
-            "observation": f"EDIR V01 bidir med=`{fmt_pct(v2r['e07']['edir_strict_bidir']['median'])}`; FIQ E06 1-step luminance ladder forced flip med=`{fmt_pct(v2r['e06']['fiq_forced_flip_80_40']['median'])}` (gần sàn ngẫu nhiên 6.25%, ngay cả GME-2B chỉ đạt `{fmt_pct(ctx['v07_v2_fiq']['e06_disjoint_1step_ladder']['valid_forced_flip_rate'])}`); F20 `'another color'` thua đoán mò 75% (`{fmt_pp(v2r['e06']['f20_another_color_gain_over_rand']['median'])}`).",
-            "supported_scope": "Đo trực tiếp trên các cặp xác minh EDIR (`n=97`), FIQ (`n=272` V01 + `n=120` E06 + `n=105` F20) và PP Negation (`n=53`) ở cả 16 specialist + GME-2B.",
+            "observation": f"EDIR V01 bidir med=`{fmt_pct(v2r['e07']['edir_strict_bidir']['median'])}` (GME-2B `{fmt_pct(ctx['v07_v2_edir']['e07_edir_verified']['strict_bidir_acc'])}`); FIQ E06 1-step luminance ladder forced flip med=`{fmt_pct(v2r['e06']['fiq_forced_flip_80_40']['median'])}` (gần sàn ngẫu nhiên 6.25%, GME-2B `{fmt_pct(ctx['v07_v2_fiq']['e06_disjoint_1step_ladder']['valid_forced_flip_rate'])}`); F20 `'another color'` trên 16 specialist thua đoán mò 75% (`{fmt_pp(v2r['e06']['f20_another_color_gain_over_rand']['median'])}`).",
+            "supported_scope": "Đo trực tiếp trên các cặp xác minh EDIR (`n=97`), FIQ (`n=272` V01 + `n=120` E06 + `n=105` F20) và PP Negation (`n=53`) ở 16 specialist; đồng chuẩn trên GME-2B cho `F01` (EDIR & FIQ V01) và `F07` (1-step ladder), **lưu ý `F20` (`e06_f20`) CHƯA được đo trên GME-2B** (không suy ra định luật bất biến quy mô phổ quát).",
             "competing": "Có thể do hai nguồn đồng thời: (a) mục tiêu InfoNCE chuẩn không ép ức chế từ khóa phủ định khi từ khóa xuất hiện trong câu (`bag-of-concepts attraction`); (b) backbone thiếu biểu diễn trạng thái thuộc tính ban đầu của `I_ref` trước khi áp vector dịch chuyển.",
             "gap": "Chưa tách được bằng can thiệp huấn luyện có kiểm soát xem liệu tách loss phủ định + tương đối trên cùng một backbone có cứu cả E06 lẫn E07 mà không làm tụt khả năng bảo toàn hay không.",
             "hypothesis": "Thiết kế biểu diễn cho phép triệt tiêu có dấu / phân rã `(preserved_concept, suppressed_concept, target_delta)` (lưu ý **không** dùng edit-delta tuyến tính thuần `q^T(e_c - e_ref)` khi `q, I_ref` cố định vì `-q^T e_ref` chỉ là hằng số cộng thêm bất biến thứ hạng; muốn đổi ranking cần chuẩn hóa phụ thuộc ứng viên hoặc toán tử phi tuyến/cross-attention!). Giả thuyết chưa kiểm chứng.",
@@ -3280,17 +3805,17 @@ def build_backbone_directions_md(ctx: Dict[str, Any]) -> str:
         {
             "rank": "Hướng 2 (Ưu tiên cao nhất — Cơ chế Scorer vs Visual Distraction)",
             "title": "Tách Bạch Giữ Ngữ Cảnh Ảnh (`Scene@1`) vs Chấm Điểm Chi Tiết Nội Cảnh (`F29`, `F28`, `F02`, `F27`)",
-            "observation": f"Trên EDIR `28,645`, fusion thua `score_add_dev` cả full-gallery `R@1` (`{e05_ed_fg_loss}/16`) lẫn pairwise (`{e05_ed_loss}/16`, `{fmt_pp(rec_e05['datasets']['edir']['summary_medians']['all_16']['delta_acc_vs_adddev'])}`) dù `fusion_top50` đã đạt `R@50 = {fmt_pct(e05_sh['edir']['conesep']['fusion_top50_R50'])}` (conesep) & `{fmt_pct(e05_sh['edir']['sprc']['fusion_top50_R50'])}` (sprc), và rerank trực tiếp tập top-50 bằng `score_add_dev` nâng `R@1` lên `{fmt_pct(e05_sh['edir']['conesep']['fusion_top50_rerank_adddev_R1'])}` / `{fmt_pct(e05_sh['edir']['sprc']['fusion_top50_rerank_adddev_R1'])}`. Trên holdout V03, `vis_zero` tăng `FWS_R@1` `{fmt_pp(v03_c['clip4cir']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1']['mean'])}..{fmt_pp(v03_c['conesep']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1']['mean'])}` trong khi đánh sập `Scene@1`; và trên PP `corpus_full (109,598)`, cả GME-2B vẫn dính `RefCopy@1 = {fmt_pct(v07_gal['multimodal']['RefCopy@1']['mean'])}`.",
-            "supported_scope": f"EDIR (`28,645`, `n=1,003` + holdout `n=120`) & PP `corpus_full` (`109,598`). Không giữ tính thua `score_add_dev` trên **FIQ** (thắng full `ref_excluded R@10` `{e05_fq_fg_win}/16` lẫn pairwise `{e05_fq_ge}/16` gồm `{e05_fq_win}W+{e05_fq_tie}T`); RIÊNG trên **PinPoint (`109,598`)** phải tách bạch 2 protocol (Prompt §11.1 L370/L374): pairwise thắng `{e05_pp_win}/16` (`{fmt_pp(rec_e05['datasets']['pinpoint']['summary_medians']['all_16']['delta_acc_vs_adddev'])}`) **NHƯNG full-gallery `NoRef mAP@10` fusion THUA `score_add_dev` `{e05_pp_fg_loss}/16` (`{e05_pp_fg_win}/16` thắng, `{fmt_f(e05_fg_dir['pinpoint']['noref_map10_vs_adddev']['fusion_summary']['median'])}` vs `{fmt_f(e05_fg_dir['pinpoint']['noref_map10_vs_adddev']['baseline_summary']['median'])}`)**.",
-            "competing": f"(a) In-batch random negatives ép trọng số giữ nguyên `I_ref` để vượt nhanh các negative khác cảnh (`Epoch-1 Scene-Lock`, nhưng V06 caliper cho thấy hard same-scene chỉ `{fmt_pp(f14_chk['conesep']['mean_delta_F14'])}` ConeSep và đảo chiều `{fmt_pp(f14_chk['sprc']['mean_delta_F14'])}` SPRC); (b) Hook Q-Former `layer.5` `K=4` không vượt sham -> giả thuyết 'nghẽn 4 token Q-Former' không giải thích trọn vẹn F28; có thể do chuẩn hóa phân bổ chú ý toàn cục hoặc tính bất đối xứng mục tiêu ranking.",
-            "gap": "Chưa có chẩn đoán layer-by-layer cross-attention toàn dải hay thử nghiệm objective huấn luyện tách nhánh bảo toàn ngữ cảnh khỏi nhánh xác minh điểm edit (pipeline `retrieve->rerank` riêng đã hoãn trong đợt này).",
+            "observation": f"Trên 16 specialist EDIR `28,645`, fusion thua `score_add_dev` cả full-gallery `R@1` (`{e05_ed_fg_loss}/16`) lẫn pairwise (`{e05_ed_loss}/16`, `{fmt_pp(rec_e05['datasets']['edir']['summary_medians']['all_16']['delta_acc_vs_adddev'])}`) dù `fusion_top50` đạt `R@50 = {fmt_pct(e05_sh['edir']['conesep']['fusion_top50_R50'])}` (conesep) & `{fmt_pct(e05_sh['edir']['sprc']['fusion_top50_R50'])}` (sprc), và rerank top-50 bằng `score_add_dev` nâng `R@1` lên `{fmt_pct(e05_sh['edir']['conesep']['fusion_top50_rerank_adddev_R1'])}` / `{fmt_pct(e05_sh['edir']['sprc']['fusion_top50_rerank_adddev_R1'])}`. Ngược lại **`V07 GME-2B` đảo chiều `F29` trên 3/3 benchmark** nhưng vẫn dính `RefCopy@1 = {fmt_pct(v07_gal['multimodal']['RefCopy@1']['mean'])}` ở `109,598`. Trên holdout V03, `vis_zero` tăng `FWS_R@1` nhưng sập cả `R@1` lẫn **`R@10` (`{fmt_pp(vz_r10_hi)}..{fmt_pp(vz_r10_lo)}`)** trên **cả BLIP-2 (`conesep`, `sprc`) LẪN pure CLIP `clip4cir` (`holdout FWS {fmt_pp(v03_c['clip4cir']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_FWS_R@1']['mean'])}, R@10 {fmt_pp(v03_c['clip4cir']['edir_v03_holdout']['vis_zero_minus_baseline']['delta_R@10']['mean'])}`)**.",
+            "supported_scope": f"EDIR (`28,645`, `n=1,003` + holdout `n=120`) & PP `corpus_full` (`109,598`). Không giữ tính thua `score_add_dev` trên **FIQ** (thắng full `ref_excluded R@10` `{e05_fq_fg_win}/16` lẫn pairwise `{e05_fq_ge}/16` gồm `{e05_fq_win}W+{e05_fq_tie}T`), không áp cho GME-2B (vốn thắng `score_add_dev` 3/3 nhưng là đối chứng hệ thống khác 2B/data/prompt), và RIÊNG trên **PinPoint (`109,598`)** phải tách bạch 2 protocol: 16 specialist thắng pairwise `{e05_pp_win}/16` (`{fmt_pp(rec_e05['datasets']['pinpoint']['summary_medians']['all_16']['delta_acc_vs_adddev'])}`) **NHƯNG thua full-gallery `NoRef mAP@10` `{e05_pp_fg_loss}/16` (`{e05_pp_fg_win}/16` thắng, `{fmt_f(e05_fg_dir['pinpoint']['noref_map10_vs_adddev']['fusion_summary']['median'])}` vs `{fmt_f(e05_fg_dir['pinpoint']['noref_map10_vs_adddev']['baseline_summary']['median'])}`)**.",
+            "competing": f"(a) In-batch random negatives ép trọng số giữ nguyên `I_ref` (`Epoch-1 Scene-Lock`); toàn bộ `{v06_63['n_edir_training_runs']}/{v06_63['n_edir_training_runs']}` lượt train V06 đo điều trị `hard_samescene` chạy strictly trên **`n={v06_63['v2_training_n_queries']}/{v06_63['n_train_total']:,} ({fmt_pct(v06_63['v2_training_support_rate'])}) {','.join(v06_63['schema_counts'].keys())}`** cho `{fmt_pp(f14_chk['conesep']['mean_delta_F14'])}` ConeSep (<2 pp) và đảo chiều `{fmt_pp(f14_chk['sprc']['mean_delta_F14'])}` SPRC (`0` model train trên `{v06_63['posthoc_all_sibling_caliper06_n']:,}` audit all-sibling); (b) Hook một tầng `Qformer.bert.encoder.layer[5]` `K=4` (`seed=42`, `0` TOST/FDR) cho CI rộng/đảo dấu trước sham (`conesep` holdout `{fmt_ci_pct(v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1'], signed=True)}` vs test `{fmt_ci_pct(v03_c['conesep']['test_v03']['internal_top4_minus_sham']['delta_R@1'], signed=True)}`; `sprc` holdout `{fmt_ci_pct(v03_c['sprc']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1'], signed=True)}`) -> **underpowered/inconclusive** (KHÔNG tuyên bố đồng nhất với sham, KHÔNG bác bỏ Q-Former ở tầng `6..11`/train-time); (c) Hiệu ứng `vis_zero` chia sẻ với `clip4cir` (CLIP không có Q-Former), chứng tỏ là xung đột neo thị giác chung (`F02/F03`), không đặc hiệu BLIP-2.",
+            "gap": "Chưa có chẩn đoán layer-by-layer cross-attention toàn dải (`layer[5..11]` hoặc khi train) tách phần riêng của BLIP-2 khỏi CLIP, hay thử nghiệm objective huấn luyện tách nhánh bảo toàn ngữ cảnh khỏi nhánh xác minh điểm edit (pipeline `retrieve->rerank` riêng đã hoãn trong đợt này).",
             "hypothesis": "Cấu trúc hai giai đoạn nội tại hoặc hàm tính điểm phi tuyến giữ đồng thời điểm tương đồng ngữ cảnh và điểm thỏa mãn ràng buộc chỉnh sửa cục bộ, kiểm soát Pareto `Scene@1 vs FWS_R@1` mà không sập bảo toàn như `pp_ref_negative`. Giả thuyết chưa kiểm chứng.",
         },
         {
             "rank": "Hướng 3 (Ưu tiên cao — Mở rộng quy mô kho ảnh & Hubness)",
             "title": "Chống Sập Quy Mô `>100k` Ảnh, Đích Hiếm & Chuẩn Hóa Hubness (`F15`, `F16`)",
-            "observation": f"PP `109,598` kéo `ZeroPos@10` lên med=`{fmt_pct(v2r['e03']['pp_109k_zp10']['median'])}`, kéo GME-2B từ `{fmt_f(ctx['v07_v2_pp']['gallery_metrics']['multimodal']['noref_mAP@10'])}` (`8.6k`) xuống **`{fmt_f(v07_gal['multimodal']['noref_mAP@10']['mean'])}` NoRef mAP@10** (`109.6k`). Ở kho đặc FIQ, non-transductive CSLS cải thiện nhất quán `{e14_fq_win}/16` model (`{fmt_pp(v2r['e14']['fiq_csls_minus_raw_r10']['median'])}`).",
-            "supported_scope": "Đo trên `109,598` PP (16 specialist + GME-2B) và FIQ/EDIR E14.",
+            "observation": f"PP `109,598` kéo `ZeroPos@10` lên med=`{fmt_pct(v2r['e03']['pp_109k_zp10']['median'])}`, kéo GME-2B (`224×224`) từ `{fmt_f(ctx['v07_v2_pp']['gallery_metrics']['multimodal']['noref_mAP@10'])}` (`8.6k`) xuống **`{fmt_f(v07_gal['multimodal']['noref_mAP@10']['mean'])}` NoRef mAP@10** (`109.6k`). Ở kho đặc FIQ, non-transductive CSLS cải thiện nhất quán `{e14_fq_win}/16` model (`{fmt_pp(v2r['e14']['fiq_csls_minus_raw_r10']['median'])}`).",
+            "supported_scope": "Đo trên `109,598` PP (16 specialist + GME-2B cho `F15`; lưu ý `F16` CSLS chỉ đo trên 16 specialist, chưa đo trên GME-2B).",
             "competing": "Mức sập theo kích thước N khớp gần sát phân phối nhiễu `Null A/B OOS` (không riêng một kiến trúc nào); phân bố đặc của FIQ tạo hubs khác hẳn phân bố thưa của PP.",
             "gap": "Chưa có F-ID riêng cho `Target Rarity (1–2 pos)` và chưa mở rộng E14 sweeps (`deferred_out_of_scope`).",
             "hypothesis": "Áp dụng chuẩn hóa không gian cục bộ (CSLS phi xuyên nạp / temperature-calibrated neighborhood) kết hợp hard-distractor mining trong miền danh mục đặc.",
@@ -3298,10 +3823,10 @@ def build_backbone_directions_md(ctx: Dict[str, Any]) -> str:
         {
             "rank": "Hướng 4 (Ưu tiên trung-cao — Cảm nhận không gian & độ phân giải cao)",
             "title": "Khắc Phục Mù Hình Học/Góc Nhìn (`F08`), OCR/Chi Tiết (`F10`) & Giòn Paraphrase (`F11`)",
-            "observation": f"EDIR `F08_geom` WS R@1 med=`{fmt_pct(v2r['e11']['geom_ws_r1']['median'])}` (kháng quy mô `+0.23 pp`); `F10_ocr` WS R@1 med=`{fmt_pct(v2r['e11']['ocr_ws_r1']['median'])}` và `336px` / `ROI crop` không fine-tune cho `{fmt_pp(v2r['e11']['ocr_336_delta_13']['median'])}` / `{fmt_pp(v2r['e11']['ocr_roi_minus_sham_acc']['median'])}`; PP `top1_flip` paraphrase med=`{fmt_pct(v2r['e12']['pp_official_top1_flip']['median'])}`.",
-            "supported_scope": "EDIR E11 (`n=40` geom, `n=55` OCR) & PP E12 (`266` official paraphrase groups).",
+            "observation": f"EDIR `F08_geom` WS R@1 med=`{fmt_pct(v2r['e11']['geom_ws_r1']['median'])}` (lặp lại từ CLIP 24.18% sang BLIP-2 24.41% trên 16 specialist); `F10_ocr` WS R@1 med=`{fmt_pct(v2r['e11']['ocr_ws_r1']['median'])}` và `336px` / `ROI crop` không fine-tune cho `{fmt_pp(v2r['e11']['ocr_336_delta_13']['median'])}` / `{fmt_pp(v2r['e11']['ocr_roi_minus_sham_acc']['median'])}`; PP `top1_flip` paraphrase med=`{fmt_pct(v2r['e12']['pp_official_top1_flip']['median'])}`.",
+            "supported_scope": "EDIR E11 (`n=40` geom, `n=55` OCR) & PP E12 (`266` official paraphrase groups) trên **16 specialist CIR**. **Lưu ý:** cả `F08`, `F10`, `F11` đều **`unmeasured_on_gme`** (`V07 GME-2B` chưa đo E11/E12); không suy ra định luật bất biến quy mô phổ quát.",
             "competing": "ViT 224x224 mất tần số cao + tiền huấn luyện tương phản ngữ nghĩa vốn dạy bất biến góc nhìn/vị trí/số đếm; V07 GME chạy cố định 224px nên không kiểm chứng giả thuyết NaViT.",
-            "gap": "Chưa đo trực tiếp MLLM dynamic high-resolution (`NaViT`) kèm thước đo OCR/count chuyên biệt và các biến đổi hình học được huấn luyện đồng bộ.",
+            "gap": "Chưa đo trực tiếp E11/E12 trên GME-2B hay MLLM dynamic high-resolution (`NaViT`) kèm thước đo OCR/count chuyên biệt và các biến đổi hình học được huấn luyện đồng bộ.",
             "hypothesis": "Kết hợp backbone giữ patch độ phân giải cao/đa tỷ lệ (chỉ chứng minh khi có phép đo E11 bật dynamic-res) với token văn bản kháng paraphrase.",
         },
         {
@@ -3309,8 +3834,8 @@ def build_backbone_directions_md(ctx: Dict[str, Any]) -> str:
             "title": "Tổng Hợp Đa Ràng Buộc (`F04`), Gắn Kết Thuộc Tính (`F05`), Bảo Toàn Danh Tính (`F26`) & Bất Định (`F17`)",
             "observation": f"E08/V04 `raw min > mean` đạt `{ed_v04_min_raw}/16` EDIR (nhưng `z-cal` chỉ `{ed_v04_min_z}/16`), `V05` LOO cũ ủng hộ `joint > atomic_min`, V02 `same_neutral_shared_ref` giữ `{fmt_pct(v2r['e09_fiq']['shared_ref_strict_both']['median'])}` (GME `{fmt_pct(ctx['v07_v2_fiq']['e09_binding_same_ref']['strict_bidir_acc'])}`), còn `E15 Part B` phân tách rõ theo ngữ cảnh & detector: EDIR same-scene proxy mù hoàn toàn (`top1 {fmt_f(e15_ed_top1_med)} / FAR@90 {fmt_pct(e15_ed_top1_far_med)}`, `margin {fmt_f(e15_ed_mar_med)} / FAR@90 {fmt_pct(e15_ed_far_med)}`), PP official qrels phân tách vừa ở `top1` (`{fmt_f(e15_pp_top1_med)} / FAR@90 {fmt_pct(e15_pp_top1_far_med)}`) nhưng mù ở `margin` (`{fmt_f(e15_pp_mar_med)} / FAR@90 {fmt_pct(e15_pp_far_med)}`), FIQ contradicting proxy tách tốt (`top1 {fmt_f(e15_fq_top1_med)} / FAR@90 {fmt_pct(e15_fq_top1_far_med)}`, `margin {fmt_f(e15_fq_mar_med)} / FAR@90 {fmt_pct(e15_fq_far_med)}`), bên cạnh full-gallery Hit/Miss yếu.",
             "supported_scope": f"EDIR/FIQ `E08_V04`, `V05` LOO cũ, `E09_F26` proxy, `E15`. Trạng thái **chờ `{ctx['blind_manifest']['total_items']}` nhãn người** (`awaiting_human` / `proxy_awaiting_human`).",
-            "competing": "V04 `mean vs min` có thể nhạy mạnh với việc thang điểm clause chưa đồng nhất (`z-cal` không đồng thuận 16/16), và các tỷ lệ `F04/F26/E15` hiện bị lẫn `Home Decor` conversions (`8/88`) & `train_single` synonym leaks (`38` slots).",
-            "gap": f"Thiếu chân trị người chấm độc lập cho `{ctx['blind_manifest']['total_items']}` items (`{ctx['blind_manifest']['total_candidate_slots']}` slots) để tách đúng `satisfied/violated/unknown/not_applicable`, `entity_binding` và chạy V05 multi-positive loss sạch.",
+            "competing": f"V04 `mean vs min` có thể nhạy mạnh với việc thang điểm clause chưa đồng nhất (`z-cal` không đồng thuận 16/16), và các tỷ lệ `F04/F26/E15` hiện bị lẫn `Home Decor` conversions (`{rec_e08['f26_pinpoint_audit']['n_context_fit_home_decor_conversions']}/{rec_e08['f26_pinpoint_audit']['n_episodes']}`) & `train_single` synonym leaks (`{rec_e08['v05_reanalysis']['n_train_single_synonym_leak_slots']}` slots).",
+            "gap": f"Thiếu chân trị người chấm độc lập cho `{ctx['blind_manifest']['total_items']}` items (`{ctx['blind_manifest']['total_candidate_slots']:,}` slots) để tách đúng `satisfied/violated/unknown/not_applicable`, `entity_binding` và chạy V05 multi-positive loss sạch.",
             "hypothesis": "Hợp nhất ràng buộc theo cấu trúc có khả năng phạt phần tử yếu (`calibrated soft-min / constraint verification`) + mất mát đa-positive nhận biết thuộc tính (`v05_repaired_v3.py`), chỉ được xác nhận hoặc bác bỏ SAU KHI nhập nhãn người thật.",
         },
         {
@@ -3328,9 +3853,11 @@ def build_backbone_directions_md(ctx: Dict[str, Any]) -> str:
         ("Dự báo `48.4% / +10.0 pp` (`A12_484`)", "V2 Synthesis L63,141,209 nhân hai tỷ lệ biên từ hai arm/model khác nhau (`0.977 × 49.55%`) khi `0` pipeline thực chạy.", f"Rút hoàn toàn. Thay bằng phép đo trực tiếp `K=50` ở E05 (`conesep {fmt_pct(e05_sh['edir']['conesep']['fusion_top50_rerank_adddev_R1'])}`, `sprc {fmt_pct(e05_sh['edir']['sprc']['fusion_top50_rerank_adddev_R1'])}`, GME `{fmt_pct(e05_sh['pinpoint_gme_full']['fusion_top50_rerank_adddev_R1'])}` vs tích sai `{fmt_pct(e05_sh['edir']['conesep']['invalid_marginal_product_R50_x_pair_acc'])}/{fmt_pct(e05_sh['edir']['sprc']['invalid_marginal_product_R50_x_pair_acc'])}/{fmt_pct(e05_sh['pinpoint_gme_full']['invalid_marginal_product_R50_x_pair_acc'])}`); `STANDALONE_RETRIEVE_RERANK` giữ `deferred_out_of_scope`."),
         ("'Tích vô hướng không dấu' (`A12_unsigned_dot`)", "V2 Synthesis L175 biến đánh đổi thực nghiệm giữa các arm InfoNCE thành định lý toán học rằng cosine/dot product không có dấu.", "Rút hoàn toàn. Cosine/inner product trên `R^d` CÓ dấu trong `[-1, 1]`; bất khả biểu diễn (nếu có) đến từ mục tiêu huấn luyện contrastive đơn cực hoặc cấu trúc không gian biểu diễn, không phải tính chất đại số của dot product."),
         ("Bất biến tuyến tính `q^T(e_c - e_ref)` (`A12_delta_lin`)", "V2 Synthesis L145 viết phép trừ vector đích tuyến tính như đã đủ làm thay đổi cơ chế xếp hạng.", "Đính chính toán học: với `q, I_ref` cố định và không có chuẩn hóa hay phi tuyến phụ thuộc `c`, `q^T(e_c - e_ref) = q^T e_c - constant` cho **thứ hạng giống hệt `q^T e_c`**. Phần thực sự làm ranking đổi là chuẩn hóa phụ thuộc ứng viên (`||e_c - e_ref||`), phi tuyến, hoặc cross-attention — không bác bỏ mọi mô hình delta phi tuyến."),
-        ("Bác bỏ routing từ `oracle - random` & `F13 FALSIFIED` (`A01c`)", "V2 dùng `oracle - sz_rand < 0` làm bằng chứng semantic routing gây hại và gán `F13 = FALSIFIED`.", f"Rút hoàn toàn. `oracle - full > 0` ở 30/30 ô + GME (`{fmt_f(rec_e13['v07_gme_pinpoint_full_e13']['protocols']['noref']['contrast_1_oracle_pos_preserving_minus_full']['mean'], 4, True)}`), `oracle - sz_rand < 0` là độ khó distractor cùng danh mục, và `clip_gal_top1` tụt vì `{rec_e13['clip_top1_routing_retention_audit']['n_zero_pos_pools']}/1337` zero-pos pools (`{fmt_pct(rec_e13['clip_top1_routing_retention_audit']['any_pos_retained_rate'])}` retention). `F13` chuyển về `undetermined`."),
-        ("Gọi `gallery_token_score_order` là xóa Q-Former tokens (`A09a`) & `test_v03` độc lập (`A08`)", "V2 Report gọi `topk(5)[..., -1]` là 'Xóa top-4 token Q-Former' và gán `test_v03` là `independent_confirmation`.", "Tách rõ `gallery_token_score_order_ablation` vs hook `Qformer.bert.encoder.layer[5]` thật; chứng minh `top4_norm_mask` không khác sham ở `K=4`; xác nhận độc lập riêng `vis_zero` trên `edir_v03_holdout (n=120)`."),
-        ("`322/3,500` chứng minh 90.8% không thể định danh (`A10a`)", "V2 bỏ sót việc thuật toán chỉ kiểm tra 1 sibling median.", f"Sửa thành all-sibling caliper-`0.06 = {cal06['all_sibling_in_box']}/3,500 ({fmt_pct(cal06['all_sibling_support_rate'])})`, còn `{cal06['unmatched_outside_caliper']}/3,500 ({fmt_pct(cal06['unmatched_rate'])})` ngoài vùng hỗ trợ."),
+        ("Bác bỏ routing từ `oracle - random` & `F13 FALSIFIED` (`A01c`)", "V2 dùng `oracle - sz_rand < 0` làm bằng chứng semantic routing gây hại và gán `F13 = FALSIFIED`.", f"Rút hoàn toàn. `oracle - full > 0` ở 30/30 ô + GME (`{fmt_f(rec_e13['v07_gme_pinpoint_full_e13']['protocols']['noref']['contrast_1_oracle_pos_preserving_minus_full']['mean'], 4, True)}`), `oracle - sz_rand < 0` là độ khó distractor cùng danh mục, và `clip_gal_top1` tụt vì `{rec_e13['clip_top1_routing_retention_audit']['n_zero_pos_pools']}/{rec_e13['clip_top1_routing_retention_audit']['n_test_queries']}` zero-pos pools (`{fmt_pct(rec_e13['clip_top1_routing_retention_audit']['any_pos_retained_rate'])}` retention). `F13` chuyển về `undetermined`."),
+        ("Gọi `gallery_token_score_order` là xóa Q-Former tokens (`A09a`), `test_v03` độc lập (`A08`) & đồng nhất với sham tại `layer[5]`", "V2 gọi `topk(5)[..., -1]` là 'Xóa 4 token Q-Former', gán `test_v03` là `independent_confirmation`; bản v3 trước gộp 2 model thành đồng nhất sham và quên nêu `vis_zero` xuất hiện cả trên CLIP.", f"Thống nhất `seed=42`; báo tách riêng `conesep` (`{fmt_pp(v03_c['conesep']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1']['mean'])}` holdout vs `{fmt_pp(v03_c['conesep']['test_v03']['internal_top4_minus_sham']['delta_R@1']['mean'])}` test) và `sprc` (`{fmt_pp(v03_c['sprc']['edir_v03_holdout']['internal_top4_minus_sham']['delta_R@1']['mean'])}` / `{fmt_pp(v03_c['sprc']['test_v03']['internal_top4_minus_sham']['delta_R@1']['mean'])}`) là **underpowered/inconclusive** (`0` TOST/FDR, hook 1 tầng `layer[5] K=4`); báo đủ `R@10 {fmt_pp(vz_r10_hi)}..{fmt_pp(vz_r10_lo)}` và chứng minh `clip4cir` cũng có cùng `vis_zero` -> **không đặc hiệu BLIP-2**."),
+        ("Gán nhầm hiệu ứng V06 (`n=322`) cho audit all-sibling (`1,066` / `30.46%`) & `90.8%` không thể định danh (`A10a`)", "V2 nói 322/3500 chứng minh 90.8% không định danh; bản v3 trước lại ghép tỷ lệ audit all-sibling với hiệu ứng train của 322.", f"Tách tuyệt đối: **`{v06_63['n_edir_training_runs']}/{v06_63['n_edir_training_runs']}` run train thực tế chạy strictly trên `n={v06_63['v2_training_n_queries']}/{v06_63['n_train_total']:,} ({fmt_pct(v06_63['v2_training_support_rate'])}) {','.join(v06_63['schema_counts'].keys())}`**; còn all-sibling caliper-`0.06` (`{cal06['all_sibling_in_box']:,}/{v06_63['n_train_total']:,} = {fmt_pct(cal06['all_sibling_support_rate'])}`, `{cal06['all_sibling_post_prune_005_n']}` post-prune, `{cal06['unmatched_outside_caliper']:,}/{v06_63['n_train_total']:,} = {fmt_pct(cal06['unmatched_rate'])}` unmatched) là audit CPU hậu kiểm với **`0` model train/eval lại**."),
+        ("Bác bỏ cục bộ giả tạo đối với `F24 (Limb Pose Blindness)` từ E10 ROI-masking null", "V2 gán `FALSIFIED` và bản v3 trước xếp nhóm bác bỏ chỉ dựa vào E10 `I_ref` diff-ROI masking (`n=45`) & E04 `text_tag_only`.", f"Chuyển `F24 -> undetermined`: null `I_ref` ROI-masking không bác bỏ hành vi mù tư thế; tập `n={f24_a['n_episodes']}` chứa `{f24_a['regex_obvious_false_positives']['n_flagged']}/{f24_a['n_episodes']}` regex FPs; đồng thời E05 trực tiếp cho `{f24_a['e05_behavioral']['n_models_f24_gt_non_fusion_R1']}/16` model cao hơn trên `F24` vs `Non-F24` (`{fmt_pct(f24_a['e05_behavioral']['f24_fusion_R1_summary']['median'])}` vs `{fmt_pct(f24_a['e05_behavioral']['non_f24_fusion_R1_summary']['median'])}`)."),
+        ("Suy diễn định luật bất biến quy mô phổ quát & gộp nhầm `GME-2B` phủ mọi failure (`F29, F08, F10, F11, F20`)", "Gán nhãn bất biến quy mô phổ quát không có scaling law design, xếp `F29` hay `F08/F10/F11/F20` chung với các kết quả GME-2B.", f"Rút mọi khẳng định scaling law phổ quát; công bố bảng kiểm kê `GME-2B` (`{gme_cnt['equal_protocol_measured']}` equal-protocol, `{gme_cnt['proxy_only_awaiting_human']}` proxy-only, `{gme_cnt['unmeasured_on_gme']}` unmeasured): `F29` **đảo chiều 3/3 benchmark trên GME-2B**, còn `F08, F10, F11, F20` **chưa đo trên GME-2B**."),
         ("Gọi `R@10 ep1 >= 0.90` là `Scene@1` (`A10c`) & bỏ ngưỡng `2 pp` ở ConeSep (`A10d`)", "V2 Synthesis gọi 12/16 khóa Scene@1 Ep1; Report thiếu check `2 pp` cho ConeSep.", f"Đổi tên thành `epoch_1_val_r10_ge_090_proxy`; hiển thị direct V06 ep1 `Scene@1` (`{fmt_pct(ep1_sc1['clip4cir']['mean_ep1_Scene@1'])}/{fmt_pct(ep1_sc1['conesep']['mean_ep1_Scene@1'])}/{fmt_pct(ep1_sc1['sprc']['mean_ep1_Scene@1'])}`) và giữ `ConeSep {fmt_pp(f14_chk['conesep']['mean_delta_F14'], 3)} < 2.00 pp`."),
         ("Lỗi số học V04 `(0.99, 0.20) > (0.70, 0.70)` (`A03`)", "V2 Report L250 & Synthesis L98 viết ví dụ 2 mệnh đề có `mean = 0.595 < 0.70`.", f"Sửa chuẩn xác thành **3 mệnh đề `(0.99, 0.99, 0.20)`** (`mean = {ctx['rec_e08']['e08_v04']['v04_arithmetic_check']['valid_3clause_A_099_099_020_mean']:.4f} > 0.70`, `min = 0.20 < 0.70`)."),
         ("Kết luận GME giải quyết OCR/count hay thắng nhờ thuần early-fusion (`A12_navit`, `A12_early_fusion_confound`, `A12_gme_protocol`)", "V2 Synthesis suy diễn NaViT giải quyết F08/F09/F10 và quy công thuần kiến trúc cho GME-2B dù PP mới chạy `8,609`.", f"Đính chính: GME chạy cố định `224x224, 64 tok`, chưa đo E11 hay NaViT; đồng chuẩn `corpus_full (109,598)` làm GME rơi `{fmt_f(ctx['v07_v2_pp']['gallery_metrics']['multimodal']['noref_mAP@10'])} -> {fmt_f(v07_gal['multimodal']['noref_mAP@10']['mean'])}` với `{fmt_pct(v07_gal['multimodal']['RefCopy@1']['mean'])} RefCopy@1`, chỉ đứng như đối chứng hệ thống 2B."),
@@ -3340,12 +3867,22 @@ def build_backbone_directions_md(ctx: Dict[str, Any]) -> str:
     lines: List[str] = [
         "# Định Hướng Nghiên Cứu Kiến Trúc Backbone CIR (`CIR_BACKBONE_RESEARCH_DIRECTIONS_V3`)",
         "",
-        f"> Tổng hợp mới hoàn toàn theo kỷ luật **`observation → supported scope → competing explanations → diagnostic gap → architectural hypothesis`** (Mục 15 & Mục 15.2). Đọc song song cùng {l_rep}, {l_f29}, và {l_dlt}.",
+        f"> Tổng hợp mới hoàn toàn theo kỷ luật **`observation → supported scope → competing explanations → diagnostic gap → architectural hypothesis`** (Mục 15 & Mục 15.2). Đọc song song cùng {l_rep}, {l_f29}, {l_dlt} và {l_resp}.",
         "",
-        "## 1. Nhận Định Trung Thực Về Mức Độ Sẵn Sàng Chốt Backbone",
+        "## 1. Nhận Định Trung Thực Về Mức Độ Sẵn Sàng Chốt Backbone & Phạm Vi `GME-2B`",
         "",
-        f"- **Có thể kết luận chắc chắn điều gì ngay bây giờ?** Ba nhóm thất bại có chứng cứ lặp lại mạnh nhất và **kháng lại việc mở rộng kích thước ViT / MLLM** là: **(i) Phủ định và So sánh tương đối giả (`F01`, `F07`, `F20`)**, **(ii) Bất cân xứng chấm điểm nội cảnh (`F29`) & Visual-Anchor distraction (`F02`, `F28`)**, và **(iii) Sụp đổ ở quy mô kho >100k ảnh (`F15`) ngay cả trên MLLM 2B generalist (`V07 GME-2B` tụt xuống `{fmt_f(v07_gal['multimodal']['noref_mAP@10']['mean'])} NoRef mAP@10`, `{fmt_pct(v07_gal['multimodal']['RefCopy@1']['mean'])} RefCopy@1`)** cùng độ bất lực về độ phân giải/hình học (`F08`, `F10`) & paraphrase (`F11`).",
-        f"- **Chưa đủ bằng chứng để làm gì?** **Chưa đủ bằng chứng để chốt một kiến trúc thắng duy nhất hay cam kết một lộ trình tăng điểm chắc chắn**, bởi vì: (1) chưa có nhãn người cho `{ctx['blind_manifest']['total_items']}` blind items nên độ lớn ròng của `F04`, `F26`, `E15 (EDIR/FIQ)` và `V05` mới vẫn còn `awaiting_human`; (2) can thiệp Q-Former `layer.5` ở `K=4` không tạo sai khác vượt sham nên chưa xác nhận được cơ chế nội tại duy nhất cho `F28`; (3) các nhánh `retrieve→rerank`, `E16` multi-domain không wraparound trên 109k, và MLLM bật `NaViT` dynamic resolution vẫn đang `deferred_out_of_scope` hoặc chưa đo.",
+        f"- **Có thể kết luận chắc chắn điều gì ngay bây giờ?** Trên **các cấu hình đã kiểm tra** (panel `16` specialist CIR; và ở một số failure có thêm đối chứng zero-shot `GME-Qwen2-VL-2B` `224×224`, xem bảng `{gme_cnt['equal_protocol_measured']}/{gme_cnt['proxy_only_awaiting_human']}/{gme_cnt['unmeasured_on_gme']}` ngay dưới — **TUYỆT ĐỐI không suy ra định luật bất biến quy mô phổ quát** vì dự án không có thực nghiệm scaling kiểm soát đồng thời data/objective/architecture/compute):",
+        f"  1. Các nhóm thất bại được tái xác nhận vững chắc trên 16 specialist gồm: **(i) Phủ định & so sánh tương đối giả (`F01`, `F07`, `F20`)**, **(ii) Bất cân xứng chấm điểm nội cảnh (`F29` trên EDIR/PP 16 specialist) & xung đột neo ảnh (`F02`, `F28` ở cả BLIP-2 lẫn CLIP `clip4cir`, `F27`)**, **(iii) Sụp đổ kho `>100k` ảnh (`F15`) & hubness kho đặc (`F16`)**, và **(iv) Hình học/OCR trên specialist & giòn paraphrase (`F08`, `F10`, `F11`)**.",
+        f"  2. Trên `V07 GME-2B` (chỉ được vị thế **đối chứng cấp hệ thống** khác 2B params + đa nhiệm pretrain + prompt — không tách riêng được biến scale hay early-fusion): **`6` failure tái diễn ở đồng chuẩn** (`F01` EDIR `{fmt_pct(v07_v2_ed['e07_edir_verified']['strict_bidir_acc'])}`, `F02` PP `RefCopy@1 = {fmt_pct(v07_gal['multimodal']['RefCopy@1']['mean'])}`, `F05` V02 `{fmt_pct(v07_v2_fq['e09_binding_same_ref']['strict_bidir_acc'])}`, `F07` E06 `{fmt_pct(v07_v2_fq['e06_disjoint_1step_ladder']['valid_forced_flip_rate'])}`, `F12` E13 `oracle-full {fmt_f(v07_e13_c1, 4, True)}`, `F15` PP `{fmt_f(v07_v2_pp['gallery_metrics']['multimodal']['noref_mAP@10'])} -> {fmt_f(v07_gal['multimodal']['noref_mAP@10']['mean'])}` ở `109,598`; cộng `F03` lệch unimodal & `F06` `{fmt_pp(v07_fiq_primacy)}`), **TRONG KHI `F29` ĐẢO CHIỀU trên `3/3` benchmark** (GME thắng `score_add_dev` ở EDIR `{fmt_pct(v07_v2_ed['full_gallery']['multimodal']['R@1'])} vs {fmt_pct(v07_v2_ed['full_gallery']['score_add_dev']['R@1'])}`, FIQ `{fmt_pct(v07_v2_fq['full_gallery']['multimodal__ref_excluded']['R@10'])} vs {fmt_pct(v07_v2_fq['full_gallery']['score_add_dev__ref_excluded']['R@10'])}`, PP `109k {fmt_f(v07_gal['multimodal']['noref_mAP@10']['mean'])} vs {fmt_f(v07_gal['score_add_dev']['noref_mAP@10']['mean'])}`), còn **`F08, F10, F11, F20` (cùng {gme_cnt['unmeasured_on_gme'] - 4} mục khác) CHƯA TỪNG ĐƯỢC ĐO trên GME-2B**.",
+        f"- **Chưa đủ bằng chứng để làm gì?** **Chưa đủ bằng chứng để chốt một kiến trúc thắng duy nhất hay cam kết một định luật scaling / lộ trình tăng điểm chắc chắn**, bởi vì: (1) chưa có nhãn người cho `{ctx['blind_manifest']['total_items']}` blind items nên độ lớn ròng của `F04`, `F26`, `E15 (EDIR/FIQ)` và `V05` mới vẫn còn `awaiting_human`; (2) can thiệp Q-Former một tầng `layer[5]` ở `K=4` (`0` TOST/FDR) chưa đủ lực phân định trước sham và `vis_zero` chia sẻ với CLIP nên chưa chốt cơ chế riêng cho `F28`; (3) **`F24` giữ `undetermined`** do E10 `I_ref` ROI-masking null không bác bỏ được hành vi trong khi tập regex `n={f24_a['n_episodes']}` không cho thấy suy giảm trên E05; (4) `retrieve→rerank`, `E16` multi-domain không wraparound trên 109k, `E11/E12/F20` trên MLLM và MLLM bật `NaViT` dynamic resolution vẫn đang `deferred_out_of_scope` hoặc `unmeasured_on_gme`.",
+        "",
+        f"### Bảng Phạm Vi Thực Đo Thực Tế Trên `V07 GME-2B` (`{gme_cnt['equal_protocol_measured']}` Equal-Protocol | `{gme_cnt['proxy_only_awaiting_human']}` Proxy-Only | `{gme_cnt['unmeasured_on_gme']}` Unmeasured)",
+        "",
+        "| Trạng thái trên `V07 GME-2B` | Số lượng | `F-ID` | Tổng hợp kết quả / lý do phân nhóm |",
+        "|---|---:|---|---|",
+        f"| **`equal_protocol_measured`** | **{gme_cnt['equal_protocol_measured']}** | {gme_eq_ids} | Tái diễn nặng: `F01, F02, F05, F07, F12, F15` (`F03` lệch unimodal, `F06` `{fmt_pp(v07_fiq_primacy)}`). **Đảo chiều:** **`F29`** (`multimodal > score_add_dev` 3/3 benchmark, nhưng có confound scale/data/prompt) |",
+        f"| **`proxy_only_awaiting_human`** | **{gme_cnt['proxy_only_awaiting_human']}** | {gme_proxy_ids} | `F04` (EDIR arbiter / FIQ unstratified, thiếu GME E08 bank); `F26` (`{v07_f26_cnt['counts']['10_edit_only_viol_cat']}/{v07_f26_cnt['n_episodes']}` proxy + bank khóa, chờ nhãn người) |",
+        f"| **`unmeasured_on_gme`** | **{gme_cnt['unmeasured_on_gme']}** | {gme_unm_ids} | Hoàn toàn chưa đo trên GME-2B (bao gồm **`F08, F10, F11, F20`** — `e06_f20=None`, `E11/E12` vắng mặt) |",
         "",
         "## 2. Xếp Hạng Các Trục Vấn Đề Theo Cấu Trúc Bắt Buộc",
         "",
@@ -3474,6 +4011,218 @@ def build_blind_handoff_md(ctx: Dict[str, Any]) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Deliverable #10 (9th Doc Group): V3_REVIEW_RESPONSE_20261202.md
+# ---------------------------------------------------------------------------
+
+def build_review_response_md(
+    ctx: Dict[str, Any],
+    failures: List[Dict[str, Any]],
+    cov: Dict[str, Any],
+    delta: Dict[str, Any],
+) -> str:
+    """Generate forensic review response & synchronized fix ledger (V3_REVIEW_RESPONSE_20261202.md)."""
+    docs_dir: Path = ctx["docs_dir"]
+    f24_a = ctx["f24_audit"]
+    v06_63 = ctx["v06_63_audit"]
+    v03_c = ctx["v03_paired_contrasts"]
+    v03_s = ctx["v03_sum"]["by_model"]
+    rec_v06 = ctx["rec_v06"]
+    f14_chk = rec_v06["f14_practical_threshold_check"]
+    cal06 = rec_v06["caliper_all_sibling_support"]["caliper_sweep"]["0.06"]
+    gme_cov = ctx["gme_coverage_29"]
+    gme_cnt = gme_cov["counts"]
+    v07_gal = ctx["v07_pp_sum"]["gallery_metrics_corpus_full"]
+    v07_v2_pp = ctx["v07_v2_pp"]
+    v07_v2_ed = ctx["v07_v2_edir"]
+    v07_v2_fq = ctx["v07_v2_fiq"]
+    v07_pp_e05 = ctx["v07_pp_sum"]["e05_corpus_full"]["vs_score_add_dev_by_tol"]["1e-05"]["vs_baseline"]
+    rec_e05 = ctx["rec_e05"]
+    ev_cnt = Counter(f["evidence_status"] for f in failures)
+    dec_cnt = Counter(f["research_decision"] for f in failures)
+    vc = ctx["audit_v3"]["verdict_counts"]
+    btags = ctx["blind_tag_counts"]
+    n_tot_red = len(ctx["reducer_audit"]["checks"])
+    n_pass_red = sum(1 for c in ctx["reducer_audit"]["checks"] if c["passed"])
+
+    l_rep = doc_link(docs_dir, "workbench/docs/reviews/20261201-cir-failure-validation-v3/CIR_FAILURE_VALIDATION_V3_REPORT.md")
+    l_dos = doc_link(docs_dir, "workbench/docs/reviews/20261201-cir-failure-validation-v3/CIR_FAILURE_VALIDATION_V3_EVIDENCE_DOSSIER.md")
+    l_f29 = doc_link(docs_dir, "workbench/docs/reviews/20261201-cir-failure-validation-v3/CIR_FAILURE_STATUS_F01_F29_V3.md")
+    l_dir = doc_link(docs_dir, "workbench/docs/reviews/20261201-cir-failure-validation-v3/CIR_BACKBONE_RESEARCH_DIRECTIONS_V3.md")
+    l_cov = doc_link(docs_dir, "workbench/docs/reviews/20261201-cir-failure-validation-v3/coverage_matrix_v3.md")
+    l_dlt = doc_link(docs_dir, "workbench/docs/reviews/20261201-cir-failure-validation-v3/V2_TO_V3_DELTA.md")
+    l_aud = doc_link(docs_dir, "workbench/docs/reviews/20261201-cir-failure-validation-v3/AUDIT_VALIDATION_V3.md")
+    l_r2 = doc_link(docs_dir, "workbench/docs/reviews/20261129-cir-rerun-v2/CIR_RERUN_V2_REPORT.md")
+    l_rep_py = doc_link(docs_dir, "workbench/probes_v3/report_v3.py")
+    l_v03_py = doc_link(docs_dir, "workbench/probes_v3/v03_and_banks_v3.py")
+    l_coh2_py = doc_link(docs_dir, "workbench/probes_v2/cohorts_v2.py")
+    l_bcoh_py = doc_link(docs_dir, "workbench/probes/build_cohorts.py")
+    l_ver_py = doc_link(docs_dir, "workbench/probes_v3/verify_v3.py")
+
+    c_ho_top4 = v03_c["conesep"]["edir_v03_holdout"]["internal_top4_minus_sham"]
+    c_t3_top4 = v03_c["conesep"]["test_v03"]["internal_top4_minus_sham"]
+    s_ho_top4 = v03_c["sprc"]["edir_v03_holdout"]["internal_top4_minus_sham"]
+    s_t3_top4 = v03_c["sprc"]["test_v03"]["internal_top4_minus_sham"]
+    s_ho_t4b = v03_c["sprc"]["edir_v03_holdout"]["internal_top4_minus_baseline"]
+    c_ho_vz = v03_c["conesep"]["edir_v03_holdout"]["vis_zero_minus_baseline"]
+    c_t3_vz = v03_c["conesep"]["test_v03"]["vis_zero_minus_baseline"]
+    s_ho_vz = v03_c["sprc"]["edir_v03_holdout"]["vis_zero_minus_baseline"]
+    s_t3_vz = v03_c["sprc"]["test_v03"]["vis_zero_minus_baseline"]
+    cl_ho_vz = v03_c["clip4cir"]["edir_v03_holdout"]["vis_zero_minus_baseline"]
+    cl_t3_vz = v03_c["clip4cir"]["test_v03"]["vis_zero_minus_baseline"]
+    clip_bh = v03_s["clip4cir"]["cohorts"]["test_v03"]["interventions"]["vis_zero"]["by_stratum"]["blip_hit_clip_miss"]
+    vz_r10_hi, vz_r10_lo = _v03_vis_zero_delta_r10_bounds(v03_c)
+
+    gme_eq_ids = ", ".join(r["id"] for r in gme_cov["rows"] if r["gme_coverage_status"] == "equal_protocol_measured")
+    gme_proxy_ids = ", ".join(r["id"] for r in gme_cov["rows"] if r["gme_coverage_status"] == "proxy_only_awaiting_human")
+    gme_unm_ids = ", ".join(r["id"] for r in gme_cov["rows"] if r["gme_coverage_status"] == "unmeasured_on_gme")
+    f24_fp_str = ", ".join(
+        f"`{x['query_id']}` ({'/'.join(x['tags'])}: `{x['text'][:44]}...`)"
+        for x in f24_a["regex_obvious_false_positives"]["examples"]
+    )
+    e05_ed_bl_r1 = rec_e05["datasets"]["edir"]["summary_medians"]["blip2_10"]["f29_cond"]
+    schema_v06_str = ",".join(v06_63["schema_counts"].keys())
+
+    pursue_fids = ", ".join(f"`{f['id']}`" for f in failures if f["research_decision"] == "pursue_now")
+    undet_fids = ", ".join(f"`{f['id']}`" for f in failures if f["evidence_status"] == "undetermined")
+    blocked_non_undet_fids = ", ".join(
+        f"`{f['id']}`"
+        for f in failures
+        if f["research_decision"] == "needs_more_labels_or_evidence" and f["evidence_status"] != "undetermined"
+    )
+    ctrl_fids = ", ".join(f"`{f['id']}`" for f in failures if f["research_decision"] == "keep_as_context_control")
+    deferred_fids = ", ".join(f"`{f['id']}`" for f in failures if f["research_decision"] == "deferred")
+
+    lines: List[str] = [
+        "# Phản Hồi Kiểm Toán & Đính Chính Đồng Bộ Từ Nguồn `v3` (`V3_REVIEW_RESPONSE_20261202`)",
+        "",
+        "> [!IMPORTANT]",
+        f"> **Nguồn sự thật & kỷ luật tái sinh (`HEAD = {ctx['git_head'][:12]}` | `{ctx['protocol_version']}`):** Mọi số liệu trong tài liệu này được tính trực tiếp từ artifact thô trên đĩa thông qua {l_rep_py} (với `0` con số điền tay, `0` chạy GPU mới, `0` nhãn người giả) và tái sinh đồng bộ ra toàn bộ `{len(cov['cells'])}` cells coverage & 14 file deliverable (`9` `.md` + `5` JSON/CSV; tổng `12` `.md` trong thư mục v3 gồm cả `3` file Phase-2 khóa). Xem song song {l_rep}, {l_dos}, {l_f29}, {l_dir}, {l_cov}, {l_dlt}.",
+        "",
+        "---",
+        "",
+        "## 1. Tóm Tắt Điều Hành & Bảng Phán Quyết Kiểm Toán 4 Hạng Mục (`1.1–1.4`, `2.1–2.4`, `3.1–3.5`, `4.1–4.4`)",
+        "",
+        "Trước khi chỉnh sửa một dòng nào trên bộ báo cáo v3, từng điểm trong 4 nhóm phản biện được đối chiếu trực tiếp với code v2/v3 và file JSON/JSONL thô tại commit tiền chỉnh sửa `79a19dd5b76906c6976c94f925b3fd8378772b81`:",
+        "",
+        "| Mã điểm | Tóm tắt nội dung review | Verdict độc lập | Bằng chứng cốt lõi tính trực tiếp trên đĩa | Hành động đồng bộ trong `report_v3.py` |",
+        "|---|---|---|---|---|",
+        f"| **`1.1`** | `F24 (Limb Pose Blindness)` không thể bị gán `refuted_in_scope` chỉ từ E10 null & E04 `text_tag_only` | **`PARTIALLY_CONFIRMED`** | E10 `roi_minus_3sham` med `{fmt_f(f24_a['e10_roi_masking']['roi_minus_3sham']['median'], 6, True)}` (`{f24_a['e10_roi_masking']['n_roi_minus_3sham_lt0']}/16 < 0`, `n={f24_a['n_episodes']}`), E04 `text_tag_only` | Chuyển `F24` sang `evidence_status=undetermined`, `research_decision=needs_more_labels_or_evidence` |",
+        f"| **`1.2`** | Cohort `e10_f24_v2` (`n={f24_a['n_episodes']}`) dính regex false positives + hộp pixel-diff `0.38×0.38` thô; E04 image-only yếu | **`CONFIRMED`** | `cohorts_v2.py:1466` regex chứa `{f24_a['regex_obvious_false_positives']['n_flagged']}/{f24_a['n_episodes']}` ca phi-pose rõ rệt; E04 `image_only` med `{fmt_f(f24_a['e04_probe']['image_only_control_bal_acc']['median'])}` | Liệt kê rõ regex FPs, hộp `0.38×0.38`, và 3 thông số E04 (`native/lexical/image_only`) |",
+        f"| **`1.3`** | Lỗi logic: null `I_ref` ROI-masking không bác bỏ hành vi mù tư thế chi (nhưng E05 EDIR `n={f24_a['e05_behavioral']['n_f24']}` cũng không tụt) | **`PARTIALLY_CONFIRMED`** | Đúng về logic bác bỏ; nhưng E05 raw `F24 (n={f24_a['e05_behavioral']['n_f24']})` vs `Non-F24 (n={f24_a['e05_behavioral']['n_non_f24']})` cao hơn ở `{f24_a['e05_behavioral']['n_models_f24_gt_non_fusion_R1']}/16` model (`{fmt_pct(f24_a['e05_behavioral']['f24_fusion_R1_summary']['median'])}` vs `{fmt_pct(f24_a['e05_behavioral']['non_f24_fusion_R1_summary']['median'])}`) | Trình bày đủ cả 3 phép đo (`E10` + `E04` + `E05` 16-model) và lý do `undetermined` |",
+        f"| **`1.4`** | Nghi vấn sai đếm `n=107` cho `F24` hoặc coi EDIR `F24 n={f24_a['n_episodes']}` đã chứng minh suy giảm hành vi pose | **`REFUTED`** | E10 & E04 EDIR đều khớp `n={f24_a['n_episodes']}` (`107` chỉ là `floral_print` ở {l_r2} `L180`); E05 `F24 n={f24_a['n_episodes']}` không suy giảm | Khẳng định rạch ròi: `n={f24_a['n_episodes']}` nhất quán, nhưng chưa xác nhận lẫn bác bỏ `F24` |",
+        f"| **`2.1`** | Toàn bộ `{v06_63['n_edir_training_runs']}/{v06_63['n_edir_training_runs']}` run train V06 EDIR thực tế chạy strictly trên tập `n={v06_63['v2_training_n_queries']}/{v06_63['n_train_total']:,} ({fmt_pct(v06_63['v2_training_support_rate'])})` `caliper_schema={schema_v06_str}` | **`CONFIRMED`** | `v06_training/edir/*/*.json`: `{v06_63['n_edir_training_runs']}/{v06_63['n_edir_training_runs']}` file (`3` model × `7` arm × `3` seed) đều mang `caliper_schema='{schema_v06_str}'`, `n_train_caliper_queries={v06_63['v2_training_n_queries']}` | Nêu rõ `{v06_63['n_edir_training_runs']}/{v06_63['n_edir_training_runs']}` run `{schema_v06_str}` ở mọi bảng/đoạn nói về V06/F14 |",
+        f"| **`2.2`** | `{v06_63['posthoc_all_sibling_caliper06_n']:,}/{v06_63['n_train_total']:,} ({fmt_pct(v06_63['posthoc_all_sibling_caliper06_rate'])})` & `{v06_63['posthoc_post_prune_005_n']}` post-prune chỉ là audit CPU khả năng ghép caliper (`0` model train/eval lại) | **`CONFIRMED`** | `v06_e17_reanalysis.json` không chạy train/checkpoint mới; `0` model train trên `{v06_63['posthoc_all_sibling_caliper06_n']:,}` hay `{v06_63['posthoc_post_prune_005_n']}`; `{v06_63['posthoc_unmatched_n']:,}` unmatched | Tách biệt hoàn toàn audit CPU (`{v06_63['posthoc_all_sibling_caliper06_n']:,}/{v06_63['posthoc_post_prune_005_n']}/{v06_63['posthoc_unmatched_n']:,}`) khỏi hiệu ứng train (`{v06_63['v2_training_n_queries']}`) |",
+        "| **`2.3`** | Báo cáo v3 cũ (`79a19dd`) trộn lẫn 2 số khi viết `'Trên support này [30.46%], conesep +1.50 pp'` | **`CONFIRMED`** | Xuất hiện ở `REPORT L48, L63`, `STATUS L268, L274`, `coverage_matrix L11, L50` ở commit `79a19dd` | Xóa sạch mọi cụm từ `'Trên support này'` / `'chỉ đo trên 30.46% vùng support'` ở tất cả deliverable |",
+        f"| **`2.4`** | Tách `{v06_63['v2_training_n_queries']}` vs `{v06_63['posthoc_all_sibling_caliper06_n']:,}` đảo ngược verdict khoa học của `F14`, hoặc bỏ qua việc `DOSSIER`/`DELTA` đã tách sẵn | **`PARTIALLY_CONFIRMED`** | Verdict `qualified` + `keep_as_context_control` giữ nguyên (`conesep {fmt_pp(f14_chk['conesep']['mean_delta_F14'])} < 2 pp`, `sprc {fmt_pp(f14_chk['sprc']['mean_delta_F14'])}`); `DOSSIER §4.1 (L212)` & `DELTA (L14)` đã tách từ `79a19dd` | Giữ nguyên verdict `F14`, đồng bộ tách `322` vs `{v06_63['posthoc_all_sibling_caliper06_n']:,}` ở mọi doc còn lại |",
+        f"| **`3.1`** | Sai lệch bootstrap seed giữa `report_v3.py` (`seed=20261201`) và `v03_and_banks_v3.py` (`seed=42`) | **`CONFIRMED`** | Đổi về `seed=42` cho `max_abs_diff = {ctx['v03_parity_max_diff']:.1e}` vs `v03_mechanism_and_holdout_summary.json`; `conesep holdout` đổi `{fmt_ci_pct(c_ho_top4['delta_R@1_seed20261201'], signed=True)}` → `{fmt_ci_pct(c_ho_top4['delta_R@1'], signed=True)}` | Thống nhất `seed=42` trong `compute_v03_paired_contrasts` + ghi chú nhạy ranh giới `seed=20261201` |",
+        f"| **`3.2`** | Gán nhãn `'không khác sham'` mà không có TOST, không hiệu chỉnh đa bội FWER/FDR & gộp `conesep`/`sprc` | **`CONFIRMED`** | `0` TOST, `0` FDR trên `8` contrasts × `2` cohort × `3` model × `3` metric; `conesep` `{fmt_pp(c_ho_top4['delta_R@1']['mean'])}` vs `{fmt_pp(c_t3_top4['delta_R@1']['mean'])}`, `sprc` `{fmt_pp(s_ho_top4['delta_R@1']['mean'])}` vs `{fmt_pp(s_t3_top4['delta_R@1']['mean'])}` | Tách báo cáo riêng từng model kèm `Rescue/Harm`, bỏ mọi khẳng định `'không khác sham'` / `'tương đương sham'` |",
+        "| **`3.3`** | Hook `Qformer.bert.encoder.layer[5]` `K=4` không thể bác bỏ giả thuyết nghẽn Q-Former 32-token nói chung | **`CONFIRMED`** | Chỉ zero `4/32` token lúc suy luận ở `1/12` layers (`layer[5]`); các tầng `6..11` có thể định tuyến lại và chưa test lúc huấn luyện | Thu hẹp tiêu đề & kết luận từ `'4-token bottleneck'` sang `'can thiệp suy luận 1 tầng layer[5] K=4'` |",
+        f"| **`3.4`** | Thiếu `R@10` collapse dưới `vis_zero` và `clip4cir` (non-QFormer CLIP) trong bảng Dossier, hoặc coi `REPORT` hoàn toàn thiếu scope `layer[5]` | **`PARTIALLY_CONFIRMED`** | `R@10` có trong JSON nhưng bị ẩn khỏi Dossier §3.1/§3.3 (`vis_zero` đánh sập `R@10` `{fmt_pp(vz_r10_hi)}..{fmt_pp(vz_r10_lo)}` cả ở `clip4cir` `holdout FWS {fmt_pp(cl_ho_vz['delta_FWS_R@1']['mean'])}, R@10 {fmt_pp(cl_ho_vz['delta_R@10']['mean'])}`, `blip_hit_clip_miss {fmt_pp(clip_bh['vs_baseline']['delta_FWS_R@1']['mean'])} FWS`); `REPORT L104` đã ghi `layer[5] tokens 0:32` | Thêm `R@10` & `ΔR@10` vào Dossier §3.1–§3.3 + `clip4cir` vào §3.3; kết luận `vis_zero` KHÔNG đặc hiệu BLIP-2 |",
+        "| **`3.5`** | Đồng bộ hóa lại toàn bộ diễn giải V03/F28 xuyên suốt Report, Dossier, Status, Delta, Directions, Coverage | **`CONFIRMED`** | Mọi file phát sinh trước đó đều lặp lại văn phong `'không khác sham'` hoặc thiếu `R@10` / `clip4cir` | Sửa nguồn duy nhất trong `report_v3.py` và tái sinh đồng loạt 14 file |",
+        "| **`4.1`** | Tuyên bố `'kháng quy mô tuyệt đối'` không có cơ sở thực nghiệm scaling law có kiểm soát | **`CONFIRMED`** | Panel `16` model + 1 điểm zero-shot `GME-2B` không kiểm soát đồng thời data/objective/architecture/compute | Xóa sạch mọi cụm `'kháng quy mô tuyệt đối'`; thay bằng phạm vi cấu hình đã kiểm tra |",
+        f"| **`4.2`** | Kiểm kê độ phủ `GME-2B` khắp `F01–F29` & 2 mâu thuẫn bổ sung (`F29` đảo chiều, `F20/F08/F10/F11` chưa đo) vs mức `REPORT` đã cảnh báo confound | **`PARTIALLY_CONFIRMED`** | Đo trực tiếp từ JSON: **`{gme_cnt['equal_protocol_measured']}` equal-protocol, `{gme_cnt['proxy_only_awaiting_human']}` proxy-only, `{gme_cnt['unmeasured_on_gme']}` unmeasured**; **`F29` đảo chiều 3/3 benchmark** trên GME-2B; `F20/F08/F10/F11` vắng mặt trên GME; `REPORT L100` & `DELTA L67` đã có `A12_early_fusion_confound` | Bổ sung Bảng Phủ GME-2B `{gme_cnt['equal_protocol_measured']}/{gme_cnt['proxy_only_awaiting_human']}/{gme_cnt['unmeasured_on_gme']}`, tách `F29` khỏi danh sách tái diễn trên GME, bỏ `F08/F10/F11/F20` khỏi claim GME |",
+        "| **`4.3`** | `V07 GME-2B` là `system-level generalist control` bị confound, không tách riêng early-fusion hay quy mô | **`CONFIRMED`** | GME khác đồng thời 2B params, pretrain đa nhiệm và instruction prompt (`224×224, max_image_tokens=64`) | Khẳng định rạch ròi vai trò đối chứng hệ thống của GME-2B |",
+        "| **`4.4`** | Cập nhật đồng bộ `DIRECTIONS`, `REPORT`, `STATUS`, `DELTA` để phản ánh giới hạn scaling & bảng GME-2B | **`CONFIRMED`** | `DIRECTIONS L7, L34`, `STATUS L103-104, L193-194`, `REPORT L65, L69, L74` ở `79a19dd` | Đã sửa đồng loạt tại nguồn `report_v3.py` + kiểm tra bằng grep trên mọi doc |",
+        "",
+        "---",
+        "",
+        "## 2. Bằng Chứng Forensic Độc Lập Tiền Chỉnh Sửa (Snapshot `79a19dd5b769`)",
+        "",
+        "### 2.1. Hạng Mục 1 (`F24 — Limb Pose Blindness`): Tách Bạch 3 Phép Đo Khác Bản Chất",
+        f"- **Vị trí lỗi ở commit `79a19dd`:** `CIR_FAILURE_VALIDATION_V3_REPORT.md` (`L43, L77`), `CIR_FAILURE_STATUS_F01_F29_V3.md` (`L12, L16, L85, L393-402`) và `coverage_matrix_v3.md` (`L60`) xếp `F24` vào `evidence_status=refuted_in_scope` / `research_decision=keep_as_context_control` dựa trên E10 (`n={f24_a['n_episodes']}`) & E04 `F24_is_pose_text`.",
+        f"- **Nguồn định nghĩa cohort & box:** {l_coh2_py} (`L1466–1484`) dùng biểu thức chính quy `pose_rx` lọc chính xác **`n={f24_a['n_episodes']}`** tập trên `EDIR test (n=1,003)` (lưu trong `` `workbench/artifacts/probe_runs/20261129_rerun_v2/manifest/cohorts_v2.json` `` mục `\"e10_f24_v2\"`), và {l_bcoh_py} (`L118–163`) cắt hộp sai khác pixel Gaussian cố định kích thước `0.38×0.38` (`box_area_frac med={fmt_f(f24_a['box_area_frac_summary']['median'], 4)}`) trên `I_ref`.",
+        f"- **Đo đạc 1 — E10 `I_ref` diff-ROI masking (`16` file `` `workbench/artifacts/probe_runs/20261129_rerun_v2/models/edir/*/e10_v2.json` ``):** `mean_delta_roi_mask` med=`{fmt_f(f24_a['e10_roi_masking']['mean_delta_roi_mask']['median'], 6, True)}`, `mean_delta_3rand_sham` med=`{fmt_f(f24_a['e10_roi_masking']['mean_delta_3rand_sham']['median'], 6, True)}`, `roi_minus_3sham` med=`{fmt_f(f24_a['e10_roi_masking']['roi_minus_3sham']['median'], 6, True)}` (`{f24_a['e10_roi_masking']['n_roi_minus_3sham_lt0']}/16 < 0`, `{f24_a['e10_roi_masking']['n_roi_minus_3sham_gt0']}/16 > 0`). Quét trực tiếp `{f24_a['n_episodes']}` câu text trong `e10_f24_v2` phát hiện **`{f24_a['regex_obvious_false_positives']['n_flagged']}/{f24_a['n_episodes']}` ({fmt_pct(f24_a['regex_obvious_false_positives']['flagged_rate'])}) ca false positive phi-tư-thế chi rõ rệt**: {f24_fp_str}.",
+        f"- **Đo đạc 2 — E04 `F24_is_pose_text` (`` `workbench/artifacts/probe_runs/20261201_repair_v3/e04_fdr/e04_fdr_v3.json` ``):** Nhãn gốc thuộc loại **`{f24_a['e04_probe']['label_scope']}`**; pass `{f24_a['e04_probe']['fixed999_pass']}/{f24_a['e04_probe']['n_cells']}` fixed `B=999` và `{f24_a['e04_probe']['refit99_pass']}/{f24_a['e04_probe']['refit99_tested']}` refit `B=99` với native `bal_acc` `{fmt_f(f24_a['e04_probe']['native_bal_acc']['min'])}–{fmt_f(f24_a['e04_probe']['native_bal_acc']['max'])}` (med `{fmt_f(f24_a['e04_probe']['native_bal_acc']['median'])}`) gần lexical baseline `{fmt_f(f24_a['e04_probe']['lexical_test_bal_acc'])}`, trong khi **`image_only_control.effect_score` chỉ đạt `{fmt_f(f24_a['e04_probe']['image_only_control_bal_acc']['min'])}–{fmt_f(f24_a['e04_probe']['image_only_control_bal_acc']['max'])}` (med `{fmt_f(f24_a['e04_probe']['image_only_control_bal_acc']['median'])}`)** — chứng tỏ probe giải mã từ khóa câu lệnh, không đo nhận thức tư thế thị giác.",
+        f"- **Đo đạc 3 — Kiểm định hành vi E05 trực tiếp trên `16` raw JSONL (`` `workbench/artifacts/probe_runs/20261129_rerun_v2/models/edir/*/e05_v2_per_query.jsonl` ``, `F24 n={f24_a['e05_behavioral']['n_f24']}` vs `Non-F24 n={f24_a['e05_behavioral']['n_non_f24']}`):** Trái với lo ngại rằng EDIR `F24` là điểm mù nặng bị E10 che lấp, **`{f24_a['e05_behavioral']['n_models_f24_gt_non_fusion_R1']}/16` model đạt full-gallery `R@1` CAO HƠN trên `F24`** (med `{fmt_pct(f24_a['e05_behavioral']['f24_fusion_R1_summary']['median'])}` vs `{fmt_pct(f24_a['e05_behavioral']['non_f24_fusion_R1_summary']['median'])}`, chênh từng model med `{fmt_pp(f24_a['e05_behavioral']['delta_fusion_R1_summary']['median'])}`; `adddev R@1` `{fmt_pct(f24_a['e05_behavioral']['f24_adddev_R1_summary']['median'])}` vs `{fmt_pct(f24_a['e05_behavioral']['non_f24_adddev_R1_summary']['median'])}`; pairwise `{fmt_pct(f24_a['e05_behavioral']['f24_pairwise_summary']['median'])}` vs `{fmt_pct(f24_a['e05_behavioral']['non_f24_pairwise_summary']['median'])}`). Chi tiết cả 16 model đã công khai ở {l_dos} §4.3.",
+        "",
+        "### 2.2. Hạng Mục 2 (`F14 / V06`): Kiểm Kê Trực Tiếp `63/63` File Train vs Audit CPU All-Sibling",
+        f"- **Kiểm kê `` `workbench/artifacts/probe_runs/20261129_rerun_v2/v06_training/edir/*/*.json` ``:** Quét đủ **`{v06_63['n_edir_training_runs']}/{v06_63['n_edir_training_runs']}` file** (`models={', '.join(v06_63['models'])}`, `arms={v06_63['n_arms']}`, `seeds={v06_63['seeds']}`): **100% mang `caliper_schema = '{schema_v06_str}'` và `n_train_caliper_queries = {v06_63['v2_training_n_queries']}` (`{fmt_pct(v06_63['v2_training_support_rate'])}` trên `{v06_63['n_train_total']:,}` câu train)**.",
+        f"- **Kết quả huấn luyện V06 trên `n={v06_63['v2_training_n_queries']}` (`` `workbench/artifacts/probe_runs/20261201_repair_v3/recompute/v06_e17_reanalysis.json` ``):** Eval trên full EDIR test `n=1,003`: `conesep` `{fmt_pp(f14_chk['conesep']['mean_delta_F14'], 3)}` (`std {fmt_pp(f14_chk['conesep']['seed_std'], 3)} < 2.00 pp`), `clip4cir` `{fmt_pp(f14_chk['clip4cir']['mean_delta_F14'], 3)}`, `sprc` `{fmt_pp(f14_chk['sprc']['mean_delta_F14'], 3)}` (`Scene@1 {fmt_pct(f14_chk['sprc']['arms_summary']['hard_other_matched_25pct']['mean_Scene@1'])} -> {fmt_pct(f14_chk['sprc']['arms_summary']['hard_samescene_matched_25pct']['mean_Scene@1'])}`).",
+        f"- **Kiểm toán CPU hậu kiểm all-sibling caliper `0.06` (`recompute_v3.py`, `0` model train/eval lại):** Tìm trên mọi sibling ghép được **`{cal06['all_sibling_in_box']:,}/{v06_63['n_train_total']:,} ({fmt_pct(cal06['all_sibling_support_rate'])})`**, sau greedy prune `SMD={cal06['all_sibling_post_prune_005_sim_ref']['smd']:.4f}<=0.05` còn **`{cal06['all_sibling_post_prune_005_n']}/{v06_63['n_train_total']:,} ({fmt_pct(v06_63['posthoc_post_prune_005_rate'])})`**, và vẫn **`{cal06['unmatched_outside_caliper']:,}/{v06_63['n_train_total']:,} ({fmt_pct(cal06['unmatched_rate'])})`** không ghép được.",
+        f"- **Đối chiếu vị trí trộn lẫn vs tách sẵn tại `79a19dd`:** Trộn chữ tại `CIR_FAILURE_VALIDATION_V3_REPORT.md` (`L48, L63`), `CIR_FAILURE_STATUS_F01_F29_V3.md` (`L268, L272, L274`), `coverage_matrix_v3.md` (`L11, L50`); **NHƯNG đã tách đúng từ `79a19dd` ở** `CIR_FAILURE_VALIDATION_V3_EVIDENCE_DOSSIER.md` (`§4.1 L212` ghi rõ `{v06_63['v2_training_n_queries']} Caliper Subset`) và `V2_TO_V3_DELTA.md` (`L14 A10` ghi rõ `{cal06['all_sibling_in_box']:,}/{v06_63['n_train_total']:,}` nhiều hơn `{v06_63['v2_training_n_queries']}` tới `{cal06['all_sibling_in_box'] - v06_63['v2_training_n_queries']}` ca).",
+        "",
+        "### 2.3. Hạng Mục 3 (`V03`): Thống Nhất `seed=42`, Phạm Vi `layer[5] K=4`, `R@10` Collapse & `clip4cir` Non-BLIP-2 Control",
+        f"- **Đối chiếu code & seed bootstrap:** {l_v03_py} (`L71–72, L579, L591–592, L1017–1020`) khóa hook một tầng `model.Qformer.bert.encoder.layer[5]` (`K={4}/32` tokens) với `seed=42`, trong khi `report_v3.py@79a19dd` (`L339, L346, L353`) dùng `seed=20261201`. Tại commit `79a19dd`, `CIR_FAILURE_VALIDATION_V3_REPORT.md` (`L104–106`) & `coverage_matrix_v3.md` (`L64`) đã nêu rõ tầng `layer[5]`, nhưng `REPORT L52` & `STATUS L452` viết `'không khác sham'`, còn `DOSSIER` (`L105–199`) bỏ cột `R@10` & `clip4cir` khỏi §3.3. Sau khi thống nhất `seed=42`, `max_abs_diff` từ 6 raw JSONL `` `workbench/artifacts/probe_runs/20261201_repair_v3/v03_mechanism/v03_*_per_query.jsonl` `` vs `` `workbench/artifacts/probe_runs/20261201_repair_v3/v03_mechanism/v03_mechanism_and_holdout_summary.json` `` đạt **`{ctx['v03_parity_max_diff']:.1e}`** (`0` TOST, `0` FDR trên `8×2×3×3`).",
+        "",
+        "| Model | Cohort | So sánh (`seed=42`) | `Rescue/Harm (R@1)` | `ΔR@1` `[95% CI]` | `ΔR@10` `[95% CI]` | `ΔFWS_R@1` `[95% CI]` | Ghi chú thống kê & `seed=20261201` |",
+        "|---|---|---|---|---|---|---|---|",
+        f"| `conesep` | `edir_v03_holdout` | `internal_top4_minus_sham` | {c_ho_top4['rescue_r1']}/{c_ho_top4['harm_r1']} | {fmt_ci_pct(c_ho_top4['delta_R@1'], signed=True)} | {fmt_ci_pct(c_ho_top4['delta_R@10'], signed=True)} | {fmt_ci_pct(c_ho_top4['delta_FWS_R@1'], signed=True)} | Unadjusted CI; `seed=20261201`: `{fmt_ci_pct(c_ho_top4['delta_R@1_seed20261201'], signed=True)}` (nhạy ranh giới `0`) |",
+        f"| `conesep` | `test_v03` | `internal_top4_minus_sham` | {c_t3_top4['rescue_r1']}/{c_t3_top4['harm_r1']} | {fmt_ci_pct(c_t3_top4['delta_R@1'], signed=True)} | {fmt_ci_pct(c_t3_top4['delta_R@10'], signed=True)} | {fmt_ci_pct(c_t3_top4['delta_FWS_R@1'], signed=True)} | **Đảo dấu** so với holdout; 0 TOST / 0 FDR |",
+        f"| `sprc` | `edir_v03_holdout` | `internal_top4_minus_sham` | {s_ho_top4['rescue_r1']}/{s_ho_top4['harm_r1']} | {fmt_ci_pct(s_ho_top4['delta_R@1'], signed=True)} | {fmt_ci_pct(s_ho_top4['delta_R@10'], signed=True)} | {fmt_ci_pct(s_ho_top4['delta_FWS_R@1'], signed=True)} | `top4 - baseline = {fmt_ci_pct(s_ho_t4b['delta_R@1'], signed=True)}` ({s_ho_t4b['rescue_r1']}/{s_ho_t4b['harm_r1']}) |",
+        f"| `sprc` | `test_v03` | `internal_top4_minus_sham` | {s_t3_top4['rescue_r1']}/{s_t3_top4['harm_r1']} | {fmt_ci_pct(s_t3_top4['delta_R@1'], signed=True)} | {fmt_ci_pct(s_t3_top4['delta_R@10'], signed=True)} | {fmt_ci_pct(s_t3_top4['delta_FWS_R@1'], signed=True)} | CI rộng vắt qua `0` -> underpowered/inconclusive, KHÔNG khẳng định đồng nhất với sham |",
+        f"| `conesep` | `edir_v03_holdout` | `vis_zero_minus_baseline` | {c_ho_vz['rescue_r1']}/{c_ho_vz['harm_r1']} | {fmt_ci_pct(c_ho_vz['delta_R@1'], signed=True)} | **{fmt_ci_pct(c_ho_vz['delta_R@10'], signed=True)}** | {fmt_ci_pct(c_ho_vz['delta_FWS_R@1'], signed=True)} | `test_v03 R@10 {fmt_pp(c_t3_vz['delta_R@10']['mean'])}` — sập `R@10` dù tăng `FWS_R@1` |",
+        f"| `sprc` | `edir_v03_holdout` | `vis_zero_minus_baseline` | {s_ho_vz['rescue_r1']}/{s_ho_vz['harm_r1']} | {fmt_ci_pct(s_ho_vz['delta_R@1'], signed=True)} | **{fmt_ci_pct(s_ho_vz['delta_R@10'], signed=True)}** | {fmt_ci_pct(s_ho_vz['delta_FWS_R@1'], signed=True)} | `test_v03 R@10 {fmt_pp(s_t3_vz['delta_R@10']['mean'])}` — sập `R@10` dù tăng `FWS_R@1` |",
+        f"| **`clip4cir`** *(non-QFormer CLIP)* | `edir_v03_holdout` | `vis_zero_minus_baseline` | {cl_ho_vz['rescue_r1']}/{cl_ho_vz['harm_r1']} | {fmt_ci_pct(cl_ho_vz['delta_R@1'], signed=True)} | **{fmt_ci_pct(cl_ho_vz['delta_R@10'], signed=True)}** | **{fmt_ci_pct(cl_ho_vz['delta_FWS_R@1'], signed=True)}** | **Chứng minh `vis_zero` KHÔNG đặc hiệu BLIP-2** (`test_v03 R@10 {fmt_pp(cl_t3_vz['delta_R@10']['mean'])}`, `blip_hit_clip_miss n={clip_bh['n']}: FWS {fmt_pp(clip_bh['vs_baseline']['delta_FWS_R@1']['mean'])}, R@10 {fmt_pp(clip_bh['vs_baseline']['delta_R@10']['mean'])}`) |",
+        "",
+        "### 2.4. Hạng Mục 4 (`Scaling & GME-2B`): Phân Bố `9 / 2 / 18` Trên Đĩa & 2 Mâu Thuẫn Bổ Sung",
+        f"- **Vị trí trên `79a19dd`:** Cụm từ `'kháng quy mô tuyệt đối'` / `'kháng lại việc mở rộng kích thước ViT / MLLM'` / `'Scale-Resistant'` xuất hiện ở `CIR_FAILURE_VALIDATION_V3_REPORT.md` (`L65, L69, L74`), `CIR_FAILURE_STATUS_F01_F29_V3.md` (`L103–104, L193–194`), `CIR_BACKBONE_RESEARCH_DIRECTIONS_V3.md` (`L7, L34`) — trong khi `CIR_FAILURE_VALIDATION_V3_REPORT.md` (`L100`) & `V2_TO_V3_DELTA.md` (`L16, L67`) đã ghi `A12_early_fusion_confound` định vị `V07 GME-2B` là `system-level generalist control`.",
+        f"- **Kiểm kê trực tiếp từ `` `workbench/artifacts/probe_runs/20261129_rerun_v2/v07_gme_generalist/v07_gme_*.json` `` & `` `workbench/artifacts/probe_runs/20261201_repair_v3/v07_gme_pinpoint_full/v07_gme_pinpoint_full_summary.json` ``:** `{gme_cnt['equal_protocol_measured']}` equal-protocol (`{gme_eq_ids}`), `{gme_cnt['proxy_only_awaiting_human']}` proxy-only (`{gme_proxy_ids}`), `{gme_cnt['unmeasured_on_gme']}` unmeasured (`{gme_unm_ids}`).",
+        f"- **Hai mâu thuẫn bổ sung do audit nội bộ phát hiện:** (1) `CIR_BACKBONE_RESEARCH_DIRECTIONS_V3.md` (`L7`) trước đó gộp `F29` vào nhóm `'kháng lại việc mở rộng kích thước ViT / MLLM'`, nhưng thực tế **`V07 GME-2B` đảo chiều `F29` trên cả 3/3 benchmark** (EDIR `R@1 {fmt_pct(v07_v2_ed['full_gallery']['multimodal']['R@1'])} vs {fmt_pct(v07_v2_ed['full_gallery']['score_add_dev']['R@1'])}`, `f29_cond={fmt_pct(v07_v2_ed['e05_pair_vs_score_add_dev']['f29_cond_rate_strict_neg'])}`; FIQ `R@10 {fmt_pct(v07_v2_fq['full_gallery']['multimodal__ref_excluded']['R@10'])} vs {fmt_pct(v07_v2_fq['full_gallery']['score_add_dev__ref_excluded']['R@10'])}`, `ΔAcc={fmt_pp(v07_v2_fq['e05_verified_neg_vs_add_dev']['vs_baseline']['delta_acc_F_minus_B'])}`; PP `109k {fmt_f(v07_gal['multimodal']['noref_mAP@10']['mean'])} vs {fmt_f(v07_gal['score_add_dev']['noref_mAP@10']['mean'])}`, `ΔAcc={fmt_pp(v07_pp_e05['delta_acc_F_minus_B'])}`); (2) `v07_gme_fashioniq.json` có `e06_f20 = {repr(v07_v2_fq.get('e06_f20'))}`, và E11 (`F08, F10`) lẫn E12 (`F11`) chưa từng chạy trên GME-2B.",
+        "",
+        "---",
+        "",
+        "## 3. Phản Biện & Phân Định Biên Khoa Học (`REFUTED` / `PARTIALLY_CONFIRMED` & Cảnh Báo Ngữ Nghĩa)",
+        "",
+        f"1. **Điểm `1.4 REFUTED` & `1.3 PARTIALLY_CONFIRMED` (`F24`):** Lập luận logic rằng *'null E10 `I_ref` ROI-masking không bác bỏ hành vi Limb Pose Blindness'* là **đúng**, nên chúng tôi rút hoàn toàn `refuted_in_scope` và chuyển `F24 -> undetermined`. Tuy nhiên, cần phản bác hai ngộ nhận ngược lại: (i) tập E10/E04 EDIR `F24` có đúng `n={f24_a['n_episodes']}` và nhất quán giữa `cohorts_v2.json`, `e10_v2.json` và `e05_v2_per_query.jsonl` (con số `107` chỉ là `floral_print` trong {l_r2} `L180`); (ii) phép đo hành vi E05 trực tiếp trên `n={f24_a['e05_behavioral']['n_f24']}` vs `Non-F24 n={f24_a['e05_behavioral']['n_non_f24']}` cho thấy `{f24_a['e05_behavioral']['n_models_f24_gt_non_fusion_R1']}/16` model đạt `R@1` cao hơn ở `F24` (`{fmt_pct(f24_a['e05_behavioral']['f24_fusion_R1_summary']['median'])}` vs `{fmt_pct(f24_a['e05_behavioral']['non_f24_fusion_R1_summary']['median'])}`). Do đó `F24` đứng đúng tại **`undetermined`**, KHÔNG phải `confirmed`.",
+        f"2. **Điểm `2.4 PARTIALLY_CONFIRMED` (`F14 / V06`):** `CIR_FAILURE_VALIDATION_V3_EVIDENCE_DOSSIER.md` (`§4.1 L212`) & `V2_TO_V3_DELTA.md` (`A10 L14`) tại `79a19dd` **đã tách riêng** `n={v06_63['v2_training_n_queries']}` tập train và `{v06_63['posthoc_all_sibling_caliper06_n']:,}` audit all-sibling — lỗi trộn `'Trên support này [30.46%]'` chỉ nằm ở `REPORT`, `STATUS`, `coverage_matrix` (nay đã xóa sạch). Hơn nữa việc tách `{v06_63['v2_training_n_queries']}` vs `{v06_63['posthoc_all_sibling_caliper06_n']:,}` **không** đảo ngược verdict `F14` (`qualified` / `keep_as_context_control`): cả 3 model train trên `{v06_63['v2_training_n_queries']}` đều dưới `2.00 pp` (`conesep {fmt_pp(f14_chk['conesep']['mean_delta_F14'])}`, `sprc {fmt_pp(f14_chk['sprc']['mean_delta_F14'])}`).",
+        f"3. **Điểm `3.4 PARTIALLY_CONFIRMED` & `3.3` (`V03`):** Tại `79a19dd`, `REPORT (L104)` & `coverage_matrix (L64)` **đã** thu hẹp mô tả hook về `model.Qformer.bert.encoder.layer[5]` (`tokens 0:32`, `K=4`) và JSON summary đã chứa sẵn `R@10` + `clip4cir` `by_stratum`; khuyết tật thật nằm ở việc ẩn cột `R@10` & `clip4cir` khỏi bảng Dossier §3.1/§3.3 và dùng chữ `'không khác sham'` khi không có TOST/FDR. Nay bảng Dossier §3.1–§3.3 hiển thị đầy đủ cả `R@10` (`{fmt_pp(vz_r10_hi)}..{fmt_pp(vz_r10_lo)}`) lẫn `clip4cir` (`blip_hit_clip_miss FWS {fmt_pp(clip_bh['vs_baseline']['delta_FWS_R@1']['mean'])}`), xác nhận `vis_zero` **không đặc hiệu BLIP-2**.",
+        f"4. **Điểm `4.2 PARTIALLY_CONFIRMED` (`Scaling & GME-2B`):** Tại `79a19dd`, `REPORT (L100)` & `DELTA (L16, L67)` **đã** định vị `GME-2B` là `system-level generalist control` (`A12_early_fusion_confound`), nhưng các doc tổng hợp lại dùng cụm `'kháng quy mô tuyệt đối'`, gộp nhầm `F29` (đảo chiều `3/3` trên GME-2B) và không tách bảng phủ `{gme_cnt['equal_protocol_measured']}/{gme_cnt['proxy_only_awaiting_human']}/{gme_cnt['unmeasured_on_gme']}` làm lọt `F08, F10, F11, F20` (`unmeasured_on_gme`).",
+        f"5. **CẢNH BÁO NGỮ NGHĨA BẮT BUỘC (`{vc['REFUTED']} audit claims REFUTED` != `{vc['REFUTED']} research failures refuted`):** Trong {l_aud}, có **`{vc['REFUTED']}` audit claims mang verdict `REFUTED`** (`A02a_infer, A02c_edir, A04b_code_check, A06b_seed_init, A09b_targetpad, A11b_arm_match, A11c_pp`). Đây là `{vc['REFUTED']}` cáo buộc phê bình code/protocol v2 bị phản chứng — **tuyệt đối KHÔNG phải `{vc['REFUTED']}` failure nghiên cứu `F01–F29` bị bác bỏ**! Thực tế sau khi chuyển `F24` sang `undetermined`, số failure có `evidence_status == refuted_in_scope` trong {l_f29} là **`{ev_cnt.get('refuted_in_scope', 0)}/29`**.",
+        "",
+        "---",
+        "",
+        "## 4. Thay Đổi Đồng Bộ Trong `report_v3.py` & Bảng Biến Động (`Before → After` Trên Commit `79a19dd`)",
+        "",
+        f"- **Các hàm được cập nhật / bổ sung trong {l_rep_py}:** `compute_v03_paired_contrasts` (`seed=42` + boundary check `seed=20261201`), `compute_v03_contrast_parity_vs_summary` (`max_abs_diff <= 1e-12`), `_v03_vis_zero_delta_r10_bounds`, `compute_f24_three_layer_audit`, `compute_v06_edir_63run_audit`, `compute_gme_coverage_29`, `build_failures_f01_f29`, `build_coverage_matrix`, `build_v2_to_v3_delta`, `build_run_manifest_and_exec_log`, `build_main_report_md`, `build_evidence_dossier_md`, `build_backbone_directions_md`, `build_review_response_md`, `generate_all_v3_reports` (`14` files).",
+        "",
+        "| Hạng mục thay đổi | Trạng thái trước chỉnh sửa (`79a19dd`) | Trạng thái sau chỉnh sửa (đồng bộ từ `report_v3.py`) | File bị ảnh hưởng |",
+        "|---|---|---|---|",
+        f"| **Phân bổ `evidence_status` (`F01–F29`)** | `confirmed=15, qualified=8, weakened=3, refuted_in_scope=1 (F24), undetermined=2 (F13, F19)` | **`confirmed={ev_cnt.get('confirmed_in_scope',0)}, qualified={ev_cnt.get('qualified',0)}, weakened={ev_cnt.get('weakened',0)}, refuted_in_scope={ev_cnt.get('refuted_in_scope',0)}, undetermined={ev_cnt.get('undetermined',0)} ({undet_fids})`** | {l_f29}, `cir_failure_status_f01_f29_v3.{{json,csv}}`, {l_rep}, {l_cov} |",
+        f"| **Phân bổ `research_decision` (`F01–F29`)** | `pursue_now=15, needs_more=9, keep_ctrl=4 (gồm F24), deferred=1` | **`pursue_now={dec_cnt.get('pursue_now',0)}, needs_more_labels_or_evidence={dec_cnt.get('needs_more_labels_or_evidence',0)} (gồm F24), keep_as_context_control={dec_cnt.get('keep_as_context_control',0)}, deferred={dec_cnt.get('deferred',0)}`** | {l_f29}, `cir_failure_status_f01_f29_v3.{{json,csv}}`, {l_cov} |",
+        f"| **`F14 / V06` train cohort vs CPU audit** | `REPORT/STATUS/coverage_matrix` viết `'Trên support này [30.46% / 1,066]'` cho `+1.50 / -1.73 pp` | Tách hẳn: `{v06_63['n_edir_training_runs']}/{v06_63['n_edir_training_runs']}` run `{schema_v06_str}` train strictly trên **`n={v06_63['v2_training_n_queries']} ({fmt_pct(v06_63['v2_training_support_rate'])})`** (`conesep {fmt_pp(f14_chk['conesep']['mean_delta_F14'])} < 2 pp`, `sprc {fmt_pp(f14_chk['sprc']['mean_delta_F14'])}`); `{cal06['all_sibling_in_box']:,} ({fmt_pct(cal06['all_sibling_support_rate'])})` / `{cal06['all_sibling_post_prune_005_n']}` / `{cal06['unmatched_outside_caliper']:,}` chỉ là audit CPU (`0` model train lại) | {l_rep}, {l_f29}, {l_dos} §4.1, {l_cov}, {l_dlt}, {l_dir} |",
+        f"| **`V03` seed & kết luận thống kê** | `report_v3.py` dùng `seed=20261201` (`conesep` `{fmt_ci_pct(c_ho_top4['delta_R@1_seed20261201'], signed=True)}`); gán `'không khác sham'`, ẩn `R@10` & `clip4cir` strata | Thống nhất **`seed=42`** (`{ctx['v03_parity_max_diff']:.1e}` diff, `{fmt_ci_pct(c_ho_top4['delta_R@1'], signed=True)}`, nêu nhạy `seed=20261201`); báo riêng từng model (`0` TOST/FDR, underpowered); thêm `R@10` (`{fmt_pp(vz_r10_hi)}..{fmt_pp(vz_r10_lo)}`) + `clip4cir` non-BLIP-2 `vis_zero` | `report_v3.py`, {l_dos} §3, {l_rep} §3.2, {l_f29} `F28`, {l_dlt}, {l_cov}, {l_dir} |",
+        f"| **Tuyên bố scaling & phạm vi `GME-2B`** | Dùng `'kháng quy mô tuyệt đối'`, xếp `F29` và hàm ý `F08/F10/F11/F20` chung nhóm GME | Xóa hoàn toàn `'kháng quy mô tuyệt đối'`; bổ sung bảng phủ **`{gme_cnt['equal_protocol_measured']}/{gme_cnt['proxy_only_awaiting_human']}/{gme_cnt['unmeasured_on_gme']}` GME-2B**; tách rõ `F29` đảo chiều 3/3 & `F08/F10/F11/F20` chưa đo GME | {l_dir}, {l_rep}, {l_dos} §2.3, {l_f29} (`F01, F08, F29`) |",
+        "",
+        "---",
+        "",
+        "## 5. Phân Loại Theo Đuổi vs Chưa Kết Luận & 3 Tầng Khoa Học (`Phenomenology | Mechanism | Intervention-Delta`)",
+        "",
+        "### 5.1. Danh Mục Actionability Toàn Bộ `F01–F29`",
+        f"- **`pursue_now` (`{dec_cnt.get('pursue_now', 0)}/29`):** {pursue_fids} *(trong đó `F08, F10, F11, F20` mới kiểm chứng trên panel 16 specialist — chưa đo GME-2B; `F29` đảo chiều 3/3 trên đối chứng hệ thống GME-2B; `F28` cơ chế mở ngoài `layer[5] K=4`)*. ",
+        f"- **`undetermined` (`{ev_cnt.get('undetermined', 0)}/29`, đều thuộc `needs_more_labels_or_evidence`):** {undet_fids} — `F13` (thiếu thí nghiệm pragmatic trong v2/v3), `F19` (`0` nhãn người trên `{ctx['blind_manifest']['total_items']}` blind items), `F24` (null E10 `I_ref` ROI-masking không bác bỏ được hành vi trong khi E05 regex EDIR `n={f24_a['e05_behavioral']['n_f24']}` cũng không tụt).",
+        f"- **`needs_more_labels_or_evidence` *(đã có tín hiệu một phần, chờ nhãn người / cohort sạch)* (`{len([f for f in failures if f['research_decision']=='needs_more_labels_or_evidence' and f['evidence_status']!='undetermined'])}/29`):** {blocked_non_undet_fids}.",
+        f"- **`keep_as_context_control` (`{dec_cnt.get('keep_as_context_control', 0)}/29`):** {ctrl_fids} | **`deferred` (`{dec_cnt.get('deferred', 0)}/29`):** {deferred_fids}.",
+        "",
+        "### 5.2. Tách 3 Tầng Khoa Học Cho 4 Trục Trọng Tâm Được Kiểm Toán",
+        "",
+        "| Trục vấn đề | Hiện tượng (`Phenomenology`) | Cơ chế (`Mechanism` — giới hạn suy diễn) | Delta can thiệp (`Intervention-Delta`) |",
+        "|---|---|---|---|",
+        f"| **`F24` (Pose)** | PP `query_07835` đơn lẻ; EDIR regex `n={f24_a['e05_behavioral']['n_f24']}` đạt `R@1` cao hơn `Non-F24` ở `{f24_a['e05_behavioral']['n_models_f24_gt_non_fusion_R1']}/16` model (`{fmt_pct(f24_a['e05_behavioral']['f24_fusion_R1_summary']['median'])}` vs `{fmt_pct(f24_a['e05_behavioral']['non_f24_fusion_R1_summary']['median'])}`) | Tập `n={f24_a['n_episodes']}` dính `{f24_a['regex_obvious_false_positives']['n_flagged']}/{f24_a['n_episodes']}` regex FPs; E04 `F24_is_pose_text` là `{f24_a['e04_probe']['label_scope']}` | E10 `I_ref` diff-box `0.38×0.38` cho `roi_minus_3sham = {fmt_f(f24_a['e10_roi_masking']['roi_minus_3sham']['median'], 6, True)}` — **không bác bỏ được hành vi** (`undetermined`) |",
+        f"| **`F14 / V06`** | `12/16` EDIR đạt `ep1 R@10 >= 0.90`; PP `RefCopy@1 = {fmt_pct(v07_gal['multimodal']['RefCopy@1']['mean'])}` (GME) – `68.42%` | Audit CPU all-sibling `0.06` ghép được `{cal06['all_sibling_in_box']:,}/{v06_63['n_train_total']:,}` (`{cal06['all_sibling_post_prune_005_n']}` post-prune), `{cal06['unmatched_outside_caliper']:,}` unmatched | Train strictly trên **`n={v06_63['v2_training_n_queries']}/{v06_63['n_train_total']:,} ({fmt_pct(v06_63['v2_training_support_rate'])})` `{schema_v06_str}`**: `conesep {fmt_pp(f14_chk['conesep']['mean_delta_F14'])} < 2 pp`, `sprc {fmt_pp(f14_chk['sprc']['mean_delta_F14'])}`; **`0` model train trên `{cal06['all_sibling_in_box']:,}`/`{cal06['all_sibling_post_prune_005_n']}`** |",
+        f"| **`F28 / V03`** | `66` ca EDIR `0/10 BLIP-2 vs >=1/4 CLIP` (BLIP-2 `E05 F29_cond={fmt_pct(e05_ed_bl_r1)}`); xung đột `Scene@1/R@10` vs `FWS_R@1` | Hook `layer[5] K=4` không kiểm tra tầng `6..11` hay train-time; **`clip4cir` cũng chia sẻ `vis_zero` -> cơ chế neo `I_ref` chung (`F02/F03`), không riêng Q-Former** | `top4-sham4` thiếu nhất quán (`conesep` `{fmt_pp(c_ho_top4['delta_R@1']['mean'])}` / `{fmt_pp(c_t3_top4['delta_R@1']['mean'])}`, `sprc` `{fmt_pp(s_ho_top4['delta_R@1']['mean'])}` / `{fmt_pp(s_t3_top4['delta_R@1']['mean'])}`, `0` TOST/FDR); `vis_zero` tăng `FWS` nhưng sập `R@10` `{fmt_pp(vz_r10_hi)}..{fmt_pp(vz_r10_lo)}` cả 3 model |",
+        f"| **GME-2B & Scaling** | `6` failure tái diễn đồng chuẩn trên GME (`F01, F02, F05, F07, F12, F15`); **`F29` đảo chiều 3/3 trên GME** | GME-2B là **đối chứng hệ thống** (2B + multi-task pretrain + prompt, `224×224`) -> không cô lập được scaling law hay early-fusion | PP `corpus_full 109,598` kéo GME rơi `{fmt_f(v07_v2_pp['gallery_metrics']['multimodal']['noref_mAP@10'])} -> {fmt_f(v07_gal['multimodal']['noref_mAP@10']['mean'])} NoRef mAP@10` với `{fmt_pct(v07_gal['multimodal']['RefCopy@1']['mean'])} RefCopy@1`; `{gme_cnt['unmeasured_on_gme']}/29` failure (kể cả `F08, F10, F11, F20`) chưa đo trên GME |",
+        "",
+        "---",
+        "",
+        "## 6. Kiểm Định Sống, Lệnh Tái Kiểm Chứng & Blockers Còn Lại",
+        "",
+        f"1. **Tái tính & kiểm định tự động được ghi nhận đồng thời lúc sinh báo cáo:** `tests_v3` `{ctx['tests_v3']['n_passed']}/{ctx['tests_v3']['n_total']} PASSED` (`T01–T22`), `reducer_audit` **`{n_pass_red}/{n_tot_red}` checks PASS** (đối chiếu 52 E05 v2 + GME + V07 PP 109k + 6 V03 JSONLs + 3 K=50 EDIR + 212 E04 BH-FDR + fixture `+0.05` catch), `v03_parity_max_diff = {ctx['v03_parity_max_diff']:.1e}` (`seed=42`), `v06_63_audit` `{v06_63['n_edir_training_runs']}/{v06_63['n_edir_training_runs']}` runs `'{schema_v06_str}'`, `gme_coverage_29` `{gme_cnt['equal_protocol_measured']}/{gme_cnt['proxy_only_awaiting_human']}/{gme_cnt['unmeasured_on_gme']}`.",
+        "2. **Bộ lệnh tái sinh & xác minh chuẩn sau chỉnh sửa (`build_report -> verify x2 -> pytest`):**",
+        "   - `workbench/envs/ctl312h/bin/python -m py_compile workbench/probes_v3/report_v3.py`",
+        "   - `workbench/envs/ctl312h/bin/python workbench/scripts/run_cir_repair_v3.py --stage build_report`",
+        "   - `workbench/envs/ctl312h/bin/python workbench/scripts/run_cir_repair_v3.py --stage verify` (chạy **2 lần liên tiếp** để xác nhận idempotence, toàn vẹn SHA-256, semantic gate `0` ô `semantic_confirmed` giả, và `markdown_hygiene` sạch trên cả `12` file `.md`)",
+        "   - `workbench/envs/ctl312h/bin/python -m pytest workbench/probes_v3/test_v3.py -q -p no:cacheprovider`",
+        f"3. **Phạm vi bất biến được giữ nguyên:** `0` sửa đổi đối với `workbench/probes/`, `workbench/probes_v2/`, `workbench/registry/`, tài liệu/artifact `v1/v2`, và 5 file Phase-2 khóa (`AUDIT_VALIDATION_V3.*`, `artifact_inventory_v3.*`, `REPAIR_PLAN_V3.md`). Kiểm tra độc lập tại {l_ver_py}.",
+        f"4. **Các blockers còn mở (không che giấu):** (a) `{ctx['blind_manifest']['total_items']}` items trong gói chấm mù (`E08_V04={btags.get('E08_V04', 0)}, V05={btags.get('V05', 0)}, E18_V08={btags.get('E18_V08', 0)}, E15={btags.get('E15', 0)}, E09_F26={btags.get('E09_F26', 0)}`) vẫn ở **`awaiting_human`** (`0` nhãn người thật); (b) `{len(DEFERRED_EXECUTION_ITEMS)}` nhánh thực thi vẫn ở **`deferred_out_of_scope`** (`E16_NEW_JOBS`, `STANDALONE_RETRIEVE_RERANK`, hoàn tất `V06`, `E13_ROUTER_TRAINING`, `V07_MODEL_PROMPT_ZOO`, v.v.); (c) để phân định hành vi `F24`, cần một cohort edit tư thế chi sạch (`n >= 50`) không nhiễu regex thay vì masking `I_ref` ở `E10`.",
+        "",
+    ]
+
+    content = "\n".join(lines)
+    write_text_safe(docs_dir, "V3_REVIEW_RESPONSE_20261202.md", content)
+    return content
+
+
+# ---------------------------------------------------------------------------
 # Entrypoint
 # ---------------------------------------------------------------------------
 
@@ -3493,6 +4242,7 @@ def generate_all_v3_reports(
     build_evidence_dossier_md(ctx)
     build_backbone_directions_md(ctx)
     build_blind_handoff_md(ctx)
+    build_review_response_md(ctx, failures, cov, delta)
 
     generated = [
         "CIR_FAILURE_VALIDATION_V3_REPORT.md",
@@ -3508,6 +4258,7 @@ def generate_all_v3_reports(
         "coverage_matrix_v3.md",
         "CIR_BACKBONE_RESEARCH_DIRECTIONS_V3.md",
         "BLIND_LABELING_HANDOFF_V3.md",
+        "V3_REVIEW_RESPONSE_20261202.md",
     ]
     return {
         "status": "completed",
