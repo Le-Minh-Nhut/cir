@@ -1,7 +1,7 @@
 {
   "schema_version": "v3.0",
   "run_id": "20261201_repair_v3",
-  "generated_utc": "2026-12-02T04:54:53Z",
+  "generated_utc": "2026-12-02T06:22:42Z",
   "human_labels_imported": false,
   "n_suite_cells": 22,
   "n_failure_cells": 29,
@@ -229,7 +229,7 @@
       "execution_status": "completed",
       "label_status": "automated_metadata_proxy (F21 awaiting_human SKU verify)",
       "evidence_level": "qualified",
-      "remaining_dependency": "F21 ch\u1edd x\u00e1c minh SKU \u1edf E18 (`blind_labeling_pack_v3`); F23 y\u1ebfu (n=5); F24 E10 I_ref ROI-masking null tr\u00ean t\u1eadp regex n=45 (kh\u00f4ng b\u00e1c b\u1ecf h\u00e0nh vi Limb Pose Blindness; E05 EDIR F24 cao h\u01a1n Non-F24 \u1edf 14/16 model -> undetermined).",
+      "remaining_dependency": "F21 ch\u1edd x\u00e1c minh SKU \u1edf E18 (`blind_labeling_pack_v3`); F23 y\u1ebfu (n=5); F24 E10 I_ref ROI-masking null tr\u00ean t\u1eadp regex n=45 kh\u00f4ng b\u00e1c b\u1ecf h\u00e0nh vi Limb Pose Blindness, v\u00e0 E05 raw F24 vs Non-F24 (14/16 model cao h\u01a1n) ch\u1ec9 l\u00e0 ki\u1ec3m tra m\u00f4 t\u1ea3 kh\u00f4ng \u0111\u1ed1i ch\u1ee9ng (kh\u00f4ng ki\u1ec3m so\u00e1t \u0111\u1ed9 kh\u00f3/category/distractor) n\u00ean kh\u00f4ng b\u00e1c b\u1ecf l\u1eabn x\u00e1c nh\u1eadn F24 -> undetermined.",
       "artifact_ref": "workbench/artifacts/probe_runs/20261129_rerun_v2/models/*/*/e10_v2.json"
     },
     {
@@ -408,7 +408,7 @@
       "execution_status": "completed",
       "label_status": "official_benchmark_qrels (E09/F26 & E08/F04 proxy_awaiting_human)",
       "evidence_level": "confirmed_in_scope",
-      "remaining_dependency": "\u0110\u00e3 ho\u00e0n t\u1ea5t PinPoint `corpus_full (109,598)`; \u0111\u1ecbnh v\u1ecb l\u00e0 system-level generalist control (9 equal-protocol [F29 \u0111\u1ea3o chi\u1ec1u 3/3], 2 proxy-only, 18 unmeasured g\u1ed3m F08/F10/F11/F20).",
+      "remaining_dependency": "\u0110\u00e3 ho\u00e0n t\u1ea5t PinPoint `corpus_full (109,598)`; \u0111\u1ecbnh v\u1ecb l\u00e0 system-level generalist control (9 equal-protocol [F29: multimodal > score_add_dev 3/3 benchmark, nh\u01b0ng f29_cond > 0 c\u1ea3 3/3: EDIR `5/308 = 1.62%`, FIQ `1/327 = 0.31%`, PP 109k `6/589 = 1.02%`], 2 proxy-only, 18 unmeasured g\u1ed3m F08/F10/F11/F20).",
       "artifact_ref": "workbench/artifacts/probe_runs/20261201_repair_v3/v07_gme_pinpoint_full/v07_gme_pinpoint_full_summary.json"
     },
     {

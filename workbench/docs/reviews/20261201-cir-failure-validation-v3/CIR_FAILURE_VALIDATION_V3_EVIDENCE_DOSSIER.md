@@ -48,6 +48,8 @@
 | `tme` | 1.70% | +1.65 pp [-0.74, +4.27] | 0.00% | -0.44 pp [-1.12, +0.00] |
 | **`V07 GME-2B` (`corpus_full 109k` PP / `v2` FIQ)** | 1.02% | +5.31 pp [+2.61, +8.26] | 0.31% | +1.33 pp |
 
+> **Phân biệt 2 đại lượng trên `V07 GME-2B`:** (1) *Tổng hợp vs `score_add_dev`:* GME-2B đảo chiều dấu thắng/thua trên 3/3 benchmark (`multimodal > score_add_dev`: EDIR `38.38% vs 32.40%`, FIQ `44.17% vs 37.67%`, PP 109k `0.2249 vs 0.1674`, pairwise ΔAcc: EDIR `+2.69 pp`, FIQ `+1.33 pp`, PP 109k `+5.31 pp`); (2) *Pure conditional fusion failure `f29_cond = P(F- | I+, T+)`:* giảm mạnh so với dàn 16 specialist (`7.55%` EDIR med), **nhưng VẪN TỒN TẠI `> 0` trên cả 3/3 benchmark** (EDIR `5/308 = 1.62%`, FIQ `1/327 = 0.31%`, PP 109k `6/589 = 1.02%`) — không bị triệt tiêu hoàn toàn.
+
 ### 1.3. Đối Chiếu Tách Rời `E05` Full-Gallery vs Pairwise Trên 3 Benchmark (Cảnh Báo Protocol Prompt §11.1 `L370, L374`)
 
 > **Quy tắc tách biệt giao thức:** Tuyệt đối không dùng tỷ lệ thắng ở bài toán 2-ứng-viên (`pairwise`) để đại diện cho truy hồi toàn kho (`full-gallery`) — điển hình trên **PinPoint (`109,598`)** fusion thắng **`13/16` ở pairwise (`+2.06 pp`)** nhưng **THUA `10/16` ở full-gallery `NoRef mAP@10` (`0.1837` vs `0.1936`)**.
@@ -118,7 +120,7 @@
 | `F26` | Gender-Identity Drop | `proxy_only_awaiting_human` | PP corpus_full 88-episode proxy + locked bank (`pinpoint__v07_gme_2b__e09_f26_scores.jsonl`) | Proxy: 3/88 edit_only_viol_cat (3.41%); semantic ground truth awaiting_human |
 | `F27` | Visual Edit-Distance Cliff | `unmeasured_on_gme` | Not run in V07 GME suites (E03/E04/E10/E11/E12/E14/E15/E16/E18/V03/V06 excluded) | Unmeasured on GME-2B (config: frozen_zero_shot_generalist, 224x224, max_image_tokens=64) |
 | `F28` | BLIP-2 Blind Spot | `unmeasured_on_gme` | Not run in V07 GME suites (E03/E04/E10/E11/E12/E14/E15/E16/E18/V03/V06 excluded) | Unmeasured on GME-2B (config: frozen_zero_shot_generalist, 224x224, max_image_tokens=64) |
-| `F29` | Pure Fusion Failure | `equal_protocol_measured` | EDIR (28,645), FIQ (15,415 / n=600 full & 450 pair), PP corpus_full (109,598 / n=1,337) | REVERSES F29 on 3/3 benchmarks: EDIR R@1 38.38% vs add_dev 32.40% (f29_cond=1.62%, ΔAcc=+2.69 pp); FIQ R@10 44.17% vs 37.67% (f29_cond=0.31%, ΔAcc=+1.33 pp); PP corpus_full 0.2249 vs 0.1674 (f29_cond=1.02%, ΔAcc=+5.31 pp). Confounds: 2B scale, multi-task MLLM pretraining & instruction prompt (system-level control, not isolated early-fusion). |
+| `F29` | Pure Fusion Failure | `equal_protocol_measured` | EDIR (28,645), FIQ (15,415 / n=600 full & 450 pair), PP corpus_full (109,598 / n=1,337) | Aggregate win/loss vs score_add_dev flips (multimodal > score_add_dev on 3/3 benchmarks, ΔAcc: EDIR `+2.69 pp`, FIQ `+1.33 pp`, PP 109k `+5.31 pp`): EDIR R@1 38.38% vs 32.40%; FIQ R@10 44.17% vs 37.67%; PP corpus_full 0.2249 vs 0.1674. HOWEVER pure conditional fusion failure f29_cond=P(F-|I+,T+) shrinks vs 16-specialist EDIR med (7.55%) yet REMAINS > 0 on all 3/3 benchmarks (EDIR `5/308 = 1.62%`, FIQ `1/327 = 0.31%`, PP 109k `6/589 = 1.02%`) — NOT completely eliminated! Confounds: 2B scale, multi-task MLLM pretraining & instruction prompt (system-level control, not isolated early-fusion). |
 
 ## 3. Bảng `V03` Theo Từng Model × Cohort × Can Thiệp × Stratum (`test_v03` vs `edir_v03_holdout`, Thống Nhất `seed=42`)
 
@@ -286,7 +288,7 @@
 
 - **E10 `I_ref` diff-ROI masking (`n=45` EDIR regex episodes, box `0.38×0.38` area med=0.1440):** `mean_delta_roi_mask` med=+0.000816, `mean_delta_3rand_sham` med=+0.004062, `roi_minus_3sham` med=-0.001346 (`11/16 < 0`, `5/16 > 0`); chứa `11/45` (24.44%) ca regex false positive rõ rệt (VD: `query_id`: `1045`, `1273`, `1330`, `1998`, `2351`, `3165`).
 - **E04 `F24_is_pose_text` (`text_tag_only`):** `16/16` fixed B=999, `5/5` refit B=99; native bal_acc `0.7273–0.8713` (med `0.8326`) vs lexical `0.7906`; `image_only_control` yếu `0.5801–0.6838` (med `0.5887`).
-- **E05 hành vi trực tiếp trên EDIR `F24 (n=45)` vs `Non-F24 (n=958)` (`16` raw JSONLs):** `14/16` model đạt full-gallery `R@1` cao hơn trên `F24` (med `36.67%` vs `26.36%`, per-model diff med `+9.74 pp`); `score_add_dev R@1` med `61.11%` vs `39.09%`; pairwise med `63.33%` vs `57.25%`.
+- **E05 kiểm tra mô tả trên EDIR `F24 (n=45)` vs `Non-F24 (n=958)` (`16` raw JSONLs):** `14/16` model đạt full-gallery `R@1` cao hơn trên `F24` (med `36.67%` vs `26.36%`, per-model diff med `+9.74 pp`); `score_add_dev R@1` med `61.11%` vs `39.09%`; pairwise med `63.33%` vs `57.25%`. **Lưu ý kỷ luật suy diễn:** đây **chỉ là kiểm tra mô tả không đối chứng trên cohort nhiễu regex (`11/45` FPs), không kiểm soát độ khó query, tỷ trọng loại chỉnh sửa (`edit category mix`) hay độ khó distractor** — do đó **KHÔNG đóng vai trò phản chứng bác bỏ `F24`** (tương tự E10 `I_ref` ROI-masking null không bác bỏ `F24`); nó chỉ cho thấy lát cắt EDIR `n=45` hiện có không ghi nhận suy giảm `R@1` thô và không xác nhận được `F24`, củng cố **`undetermined`**.
 
 | Model | `F24 R@1 (n=45)` | `Non-F24 R@1 (n=958)` | `ΔR@1 (F24 - Non)` | `F24 adddev R@1` | `Non adddev R@1` | `F24 pair` vs `Non pair` | E10 `roi - 3sham` |
 |---|---:|---:|---:|---:|---:|---|---:|

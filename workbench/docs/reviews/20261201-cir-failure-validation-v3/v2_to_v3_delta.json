@@ -1,7 +1,7 @@
 {
   "schema_version": "v3.0",
   "run_id": "20261201_repair_v3",
-  "generated_utc": "2026-12-02T04:54:53Z",
+  "generated_utc": "2026-12-02T06:22:42Z",
   "audit_verdict_counts": {
     "CONFIRMED": 37,
     "PARTIALLY_CONFIRMED": 3,
@@ -126,7 +126,7 @@
         "A12_orig_provenance:CONFIRMED"
       ],
       "old_v2": "D\u1ef1 b\u00e1o `48.4% / +10 pp`; b\u1ea5t bi\u1ebfn tuy\u1ebfn t\u00ednh & 't\u00edch v\u00f4 h\u01b0\u1edbng kh\u00f4ng d\u1ea5u'; Ep1 Scene@1; tuy\u00ean b\u1ed1 v2 \u0111\u00e3 ho\u00e0n t\u1ea5t ki\u1ec3m \u0111\u1ecbnh s\u1ea1ch to\u00e0n ph\u1ea7n; gi\u1ea3 \u0111\u1ecbnh NaViT gi\u1ea3i quy\u1ebft OCR/count; l\u1ea5y V06 ckpts; GME PP ch\u1ec9 ch\u1ea1y `corpus_test (8,609)` cho `0.3497` v\u00e0 quy c\u00f4ng early-fusion.",
-      "new_v3": "R\u00fat to\u00e0n b\u1ed9 overclaims M\u1ee5c 15.2. Ch\u1ea1y **V07 GME-2B \u0111\u1ed3ng chu\u1ea9n `PinPoint corpus_full (109,598)`**: \u0111i\u1ec3m r\u01a1i t\u1eeb `0.2833 raw / 0.3497 noref` (`corpus_test 8,609`) xu\u1ed1ng **`0.1856 raw / 0.2249 NoRef mAP@10`** (`RefCopy@1 = 43.90%`), v\u1eabn v\u01b0\u1ee3t `score_add_dev` (`0.1674`, \u0394=`+0.0575`). Ch\u1ea1y **E05 minimal `K=50` shortlist** thay `48.4%` (`conesep 44.97%` vs t\u00edch sai `72.66%`; `sprc 45.96%` vs `71.21%`; GME `29.92%` vs `63.00%`). Truy nguy\u00ean 100% 6 b\u00e1o c\u00e1o g\u1ed1c.",
+      "new_v3": "R\u00fat to\u00e0n b\u1ed9 overclaims M\u1ee5c 15.2. Ch\u1ea1y **V07 GME-2B \u0111\u1ed3ng chu\u1ea9n `PinPoint corpus_full (109,598)`**: \u0111i\u1ec3m r\u01a1i t\u1eeb `0.2833 raw / 0.3497 noref` (`corpus_test 8,609`) xu\u1ed1ng **`0.1856 raw / 0.2249 NoRef mAP@10`** (`RefCopy@1 = 43.90%`), v\u1eabn v\u01b0\u1ee3t `score_add_dev` \u1edf t\u1ed5ng h\u1ee3p (`0.1674`, \u0394=`+0.0575`, nh\u01b0ng pure `f29_cond = P(F-|I+,T+)` v\u1eabn > 0 c\u1ea3 3/3: EDIR `5/308 = 1.62%`, FIQ `1/327 = 0.31%`, PP 109k `6/589 = 1.02%`). Ch\u1ea1y **E05 minimal `K=50` shortlist** thay `48.4%` (`conesep 44.97%` vs t\u00edch sai `72.66%`; `sprc 45.96%` vs `71.21%`; GME `29.92%` vs `63.00%`). Truy nguy\u00ean 100% 6 b\u00e1o c\u00e1o g\u1ed1c.",
       "scope": "GME `corpus_full (109,598)` (`independent_confirmation`); E05 minimal `K=50` (`same_score_control=0.0`); `STANDALONE_RETRIEVE_RERANK` & `V07_MODEL_PROMPT_ZOO` `deferred_out_of_scope`.",
       "artifact": "`workbench/artifacts/probe_runs/20261201_repair_v3/v07_gme_pinpoint_full/v07_gme_pinpoint_full_summary.json`, `e05_shortlist_k50/e05_minimal_shortlist_k50_summary.json`"
     }

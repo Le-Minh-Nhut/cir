@@ -1,7 +1,7 @@
 # Nhật Ký Thực Thi & Tách Kế Hoạch Khỏi Thực Tế (`EXECUTION_LOG_V3`)
 
 > **Nguyên tắc Mục 15 #5:** Tách rạch ròi giữa **kế hoạch ([REPAIR_PLAN_V3.md](REPAIR_PLAN_V3.md))**, **thực thi thực tế** (đọc 100% từ `` `workbench/artifacts/probe_runs/20261201_repair_v3/execution_log_v3.jsonl` `` với chữ ký SHA-256 đầy đủ trong [run_manifest_v3.json](run_manifest_v3.json)), và **các nhánh hoãn (`deferred_out_of_scope`)** ở [V2_TO_V3_DELTA.md](V2_TO_V3_DELTA.md).
-> - **`HEAD` thực thi:** `79a19dd5b76906c6976c94f925b3fd8378772b81` trên nhánh `research/cir-failure-workbench` | **Tổng thời gian log các stage trong `execution_log_v3.jsonl`:** `16715.33s` (`278.59` phút).
+> - **`HEAD` thực thi:** `8623c2977d629c16280ba756d8d91a1de37d1212` trên nhánh `research/cir-failure-workbench` | **Tổng thời gian log các stage trong `execution_log_v3.jsonl`:** `16729.91s` (`278.83` phút).
 
 ## 1. Các Stage & Command Thực Chạy (Đọc Trực Tiếp Từ `execution_log_v3.jsonl`)
 
@@ -29,12 +29,15 @@
 | 20 | `2026-12-02T04:53:48Z` | `build_report` | 0.80s | `` `workbench/scripts/run_cir_repair_v3.py --stage build_report` `` | 0 | 0 |
 | 21 | `2026-12-02T04:54:01Z` | `verify` | 6.85s | `` `workbench/scripts/run_cir_repair_v3.py --stage verify` `` | 0 | 1 |
 | 22 | `2026-12-02T04:54:08Z` | `verify` | 6.88s | `` `workbench/scripts/run_cir_repair_v3.py --stage verify` `` | 0 | 1 |
+| 23 | `2026-12-02T04:54:53Z` | `build_report` | 0.80s | `` `workbench/scripts/run_cir_repair_v3.py --stage build_report` `` | 0 | 0 |
+| 24 | `2026-12-02T04:55:00Z` | `verify` | 6.85s | `` `workbench/scripts/run_cir_repair_v3.py --stage verify` `` | 0 | 1 |
+| 25 | `2026-12-02T04:55:07Z` | `verify` | 6.93s | `` `workbench/scripts/run_cir_repair_v3.py --stage verify` `` | 0 | 1 |
 
-*(Ghi chú trình tự tạo báo cáo: sau khi hoàn tất `11` stage chính (`22` lượt chạy log trong `execution_log_v3.jsonl`) và xác nhận `verify_v3_report.json` sạch 0 lỗi, `report_v3.py` được chạy qua `workbench/envs/ctl312h/bin/python -m workbench.probes_v3.report_v3` hoặc `run_cir_repair_v3.py --stage build_report`, rồi chạy lại `run_cir_repair_v3.py --stage verify` hai lần liên tiếp để lưu snapshot bất biến `verification/verify_v3_report_<UTC>.json` & xác minh toàn vẹn idempotent trên toàn bộ 14 file deliverable của `report_v3.py` [9 `.md` + 5 JSON/CSV] và tổng 12 tài liệu Markdown trong thư mục v3.)*
+*(Ghi chú trình tự tạo báo cáo: sau khi hoàn tất `11` stage chính (`25` lượt chạy log trong `execution_log_v3.jsonl`) và xác nhận `verify_v3_report.json` sạch 0 lỗi, `report_v3.py` được chạy qua `workbench/envs/ctl312h/bin/python -m workbench.probes_v3.report_v3` hoặc `run_cir_repair_v3.py --stage build_report`, rồi chạy lại `run_cir_repair_v3.py --stage verify` hai lần liên tiếp để lưu snapshot bất biến `verification/verify_v3_report_<UTC>.json` & xác minh toàn vẹn idempotent trên toàn bộ 14 file deliverable của `report_v3.py` [9 `.md` + 5 JSON/CSV] và tổng 12 tài liệu Markdown trong thư mục v3.)*
 
 ## 2. Phân Biệt Kế Hoạch vs Thực Tế vs Hoãn (`Plan vs Executed vs Deferred`)
 
-- **Trong phạm vi thực thi & đã hoàn tất 100%:** `run_tests` (22/22 live), `build_blind_pack` (822 items, 0 leaks), `v03_mechanism_and_holdout` (3 models x 2 cohorts), `e05_minimal_shortlist` (K=50 trên 3 EDIR models), `locked_candidate_banks` (49 bank files), `v07_gme_pinpoint_full` (`corpus_full 109,598`), `e04_fdr_recompute` (`B=999` + `B=99`), `recompute_core_v3`, `verify`, `recompute_only` (`gpu_calls=0`). *(Tổng 22 lượt chạy log trong `execution_log_v3.jsonl`.)*
+- **Trong phạm vi thực thi & đã hoàn tất 100%:** `run_tests` (22/22 live), `build_blind_pack` (822 items, 0 leaks), `v03_mechanism_and_holdout` (3 models x 2 cohorts), `e05_minimal_shortlist` (K=50 trên 3 EDIR models), `locked_candidate_banks` (49 bank files), `v07_gme_pinpoint_full` (`corpus_full 109,598`), `e04_fdr_recompute` (`B=999` + `B=99`), `recompute_core_v3`, `verify`, `recompute_only` (`gpu_calls=0`). *(Tổng 25 lượt chạy log trong `execution_log_v3.jsonl`.)*
 - **Chạy mã nguồn qua orchestrator:** [run_cir_repair_v3.py](../../../scripts/run_cir_repair_v3.py) gọi đúng môi trường `gme_v2` cho `v07_gme_pinpoint_full` (1 GPU tuần tự) và `ctl312h` cho toàn bộ các stage còn lại (`<=8` CPU workers, `OMP=1`).
 - **Hoãn (`deferred_out_of_scope`, 0 GPU chạy mới):** 8 nhánh theo bảng tại [V2_TO_V3_DELTA.md](V2_TO_V3_DELTA.md).
 - **Đang chờ người chấm (`awaiting_human`, chưa chạy V05 retrain):** `E08_V04 (248)`, `V05 (200)`, `E18_V08 (181)`, `E15 (120)`, `E09_F26 (88)` -> xem hướng dẫn chạy `import-labels -> recompute_only` ở [BLIND_LABELING_HANDOFF_V3.md](BLIND_LABELING_HANDOFF_V3.md).
