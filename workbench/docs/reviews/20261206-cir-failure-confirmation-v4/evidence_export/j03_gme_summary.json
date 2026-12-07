@@ -1,0 +1,108 @@
+{
+  "protocol": "v4.0",
+  "timestamp_utc": "2026-12-06T19:16:51Z",
+  "gme_config": {
+    "model_id": "Alibaba-NLP/gme-Qwen2-VL-2B-Instruct",
+    "hf_revision": "9cfa6413f704a7c1cf5064d240748e10c876b286",
+    "code_sha256": "055f993ba6c9bc212ce9a38569eba5e14b4bb97718f5829608c2ec7a2128ed92",
+    "min_image_tokens": 64,
+    "max_image_tokens": 64,
+    "preprocess_policy": "native_smart_resize_tok64",
+    "actual_compute_dtype": "bfloat16",
+    "storage_dtype": "float16",
+    "normalization": "l2",
+    "scorer": "cosine_dot_fp32",
+    "instructions": {
+      "cir": "Find an image that matches the given reference image and modification text.",
+      "img": "Find an image visually similar to the given image.",
+      "txt": "Find an image that matches the given text description."
+    }
+  },
+  "e11": {
+    "F08_geom": {
+      "n": 40,
+      "R@1": 0.325,
+      "R@10": 0.925,
+      "ForcedWithinScene_R@1": 0.325
+    },
+    "F09_cardinality": {
+      "n": 35,
+      "R@1": 0.2571428571428571,
+      "R@10": 1.0,
+      "ForcedWithinScene_R@1": 0.3142857142857143
+    },
+    "F10_ocr": {
+      "n": 55,
+      "R@1": 0.3090909090909091,
+      "R@10": 0.9090909090909091,
+      "ForcedWithinScene_R@1": 0.3090909090909091
+    },
+    "F23_genuine_gaze": {
+      "n": 5,
+      "R@1": 0.0,
+      "R@10": 1.0,
+      "ForcedWithinScene_R@1": 0.2
+    },
+    "F28_blip2_blindspot": {
+      "n": 35,
+      "R@1": 0.2857142857142857,
+      "R@10": 0.9714285714285714,
+      "ForcedWithinScene_R@1": 0.37142857142857144
+    },
+    "ocr_caveat": "E11 retrieval scores measure fine-detail candidate discrimination, NOT character transcription OCR accuracy."
+  },
+  "e12_paraphrase_266": {
+    "n_groups": 266,
+    "raw_ap10_mean_across_groups": 0.18274873067942174,
+    "raw_ap10_worst_across_groups": 0.11645132826870654,
+    "mean_pair_flip_rate": 0.38490924280397965,
+    "flip_decomposition": {
+      "both_correct_diff_top1": 99,
+      "correct_to_wrong": 167,
+      "wrong_to_correct": 219,
+      "both_wrong_diff_top1": 548,
+      "identical_top1": 1587,
+      "total_pairs": 2620
+    }
+  },
+  "e06_f20": {
+    "n_episodes": 105,
+    "by_variant": {
+      "explicit_blue_1of4": {
+        "n": 105,
+        "valid_hit1": 0.6857142857142857
+      },
+      "negated_not_red_3of4": {
+        "n": 105,
+        "valid_hit1": 0.5714285714285714
+      },
+      "open_another_color_3of4": {
+        "n": 105,
+        "valid_hit1": 0.5142857142857142
+      }
+    }
+  },
+  "e12_f25_homophone": {
+    "true_homophone": {
+      "n": 118,
+      "mean_delta_homophone": -0.025558245005243917,
+      "mean_delta_typo": -0.010038928712828684,
+      "mean_delta_synonym": -0.011377584126036046,
+      "mean_tok_orig": 13.703389830508474,
+      "mean_tok_homophone": 13.703389830508474
+    },
+    "near_homophone": {
+      "n": 47,
+      "mean_delta_homophone": -0.018311950120520084,
+      "mean_delta_typo": -0.011449168337152359,
+      "mean_delta_synonym": -0.01829475037595059,
+      "mean_tok_orig": 13.659574468085106,
+      "mean_tok_homophone": 14.404255319148936
+    }
+  },
+  "e08_banks": {
+    "edir_rows": 214,
+    "fiq_rows": 88,
+    "semantic_verdict": "pending_human_labels"
+  }
+}

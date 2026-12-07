@@ -1,0 +1,378 @@
+{
+  "disclaimer": "VLM-JUDGE PROXY DIAGNOSTIC \u2014 NOT HUMAN GROUND TRUTH",
+  "label_source": "proxy_vlm_judge_tiered",
+  "proxy_present": true,
+  "n_items_labeled": 822,
+  "n_slots_resolved": 4688,
+  "n_slots_unknown_joint": 12,
+  "suite_audits": {
+    "e18_v08": {
+      "diagnostic_watermark": "VLM-JUDGE PROXY DIAGNOSTIC \u2014 NOT HUMAN GROUND TRUTH",
+      "label_source": "proxy_vlm_judge_tiered",
+      "all_e18_items_unweighted": {
+        "n_items": 181,
+        "n_gt_slots": 274,
+        "gt_noise_invalid_rate": 0.708029197080292,
+        "gt_unknown_rate": 0.0,
+        "n_nongt_slots": 813,
+        "hidden_fn_slot_rate": 0.10209102091020911,
+        "nongt_unknown_rate": 0.0,
+        "item_any_hidden_fn_rate": 0.1712707182320442,
+        "by_dataset": {
+          "edir": {
+            "items": 51,
+            "gt_slots": 51,
+            "gt_invalid": 37,
+            "gt_unknown": 0,
+            "nongt_slots": 165,
+            "nongt_valid": 9,
+            "nongt_unknown": 0
+          },
+          "fashioniq": {
+            "items": 80,
+            "gt_slots": 80,
+            "gt_invalid": 52,
+            "gt_unknown": 0,
+            "nongt_slots": 200,
+            "nongt_valid": 6,
+            "nongt_unknown": 0
+          },
+          "pinpoint": {
+            "items": 50,
+            "gt_slots": 143,
+            "gt_invalid": 105,
+            "gt_unknown": 0,
+            "nongt_slots": 448,
+            "nongt_valid": 68,
+            "nongt_unknown": 0
+          }
+        }
+      },
+      "probability_sample_weighted": {
+        "n_items": 130,
+        "n_gt_slots": 223,
+        "gt_noise_invalid_rate": 0.6847241560753481,
+        "gt_unknown_rate": 0.0,
+        "n_nongt_slots": 730,
+        "hidden_fn_slot_rate": 0.10204449709170643,
+        "nongt_unknown_rate": 0.0,
+        "item_any_hidden_fn_rate": 0.27357232974910395,
+        "by_dataset": {
+          "edir": {
+            "items": 50,
+            "gt_slots": 50,
+            "gt_invalid": 36,
+            "gt_unknown": 0,
+            "nongt_slots": 162,
+            "nongt_valid": 9,
+            "nongt_unknown": 0
+          },
+          "fashioniq": {
+            "items": 30,
+            "gt_slots": 30,
+            "gt_invalid": 11,
+            "gt_unknown": 0,
+            "nongt_slots": 120,
+            "nongt_valid": 6,
+            "nongt_unknown": 0
+          },
+          "pinpoint": {
+            "items": 50,
+            "gt_slots": 143,
+            "gt_invalid": 105,
+            "gt_unknown": 0,
+            "nongt_slots": 448,
+            "nongt_valid": 68,
+            "nongt_unknown": 0
+          }
+        }
+      },
+      "probability_sample_unweighted": {
+        "n_items": 130,
+        "n_gt_slots": 223,
+        "gt_noise_invalid_rate": 0.6816143497757847,
+        "gt_unknown_rate": 0.0,
+        "n_nongt_slots": 730,
+        "hidden_fn_slot_rate": 0.1136986301369863,
+        "nongt_unknown_rate": 0.0,
+        "item_any_hidden_fn_rate": 0.23846153846153847,
+        "by_dataset": {
+          "edir": {
+            "items": 50,
+            "gt_slots": 50,
+            "gt_invalid": 36,
+            "gt_unknown": 0,
+            "nongt_slots": 162,
+            "nongt_valid": 9,
+            "nongt_unknown": 0
+          },
+          "fashioniq": {
+            "items": 30,
+            "gt_slots": 30,
+            "gt_invalid": 11,
+            "gt_unknown": 0,
+            "nongt_slots": 120,
+            "nongt_valid": 6,
+            "nongt_unknown": 0
+          },
+          "pinpoint": {
+            "items": 50,
+            "gt_slots": 143,
+            "gt_invalid": 105,
+            "gt_unknown": 0,
+            "nongt_slots": 448,
+            "nongt_valid": 68,
+            "nongt_unknown": 0
+          }
+        }
+      }
+    },
+    "v05": {
+      "diagnostic_watermark": "VLM-JUDGE PROXY DIAGNOSTIC \u2014 NOT HUMAN GROUND TRUTH",
+      "label_source": "proxy_vlm_judge_tiered",
+      "n_items": 200,
+      "overall_pos_joint_valid_rate": 0.02,
+      "overall_neg_false_negative_rate": 0.004166666666666667,
+      "by_split": {
+        "dev_seen": {
+          "items": 30,
+          "pos_slots": 30,
+          "pos_joint_valid": 1,
+          "pos_joint_invalid": 29,
+          "pos_unknown": 0,
+          "neg_slots": 90,
+          "neg_joint_valid_fn": 0,
+          "neg_unknown": 0,
+          "neg_all_clauses_satisfied": 12,
+          "state10_c1_satisfied": 11,
+          "state10_total": 30,
+          "state01_c0_satisfied": 4,
+          "state01_total": 30
+        },
+        "dev_unseen": {
+          "items": 30,
+          "pos_slots": 30,
+          "pos_joint_valid": 1,
+          "pos_joint_invalid": 29,
+          "pos_unknown": 0,
+          "neg_slots": 90,
+          "neg_joint_valid_fn": 1,
+          "neg_unknown": 0,
+          "neg_all_clauses_satisfied": 7,
+          "state10_c1_satisfied": 7,
+          "state10_total": 30,
+          "state01_c0_satisfied": 2,
+          "state01_total": 30
+        },
+        "test_unseen": {
+          "items": 80,
+          "pos_slots": 80,
+          "pos_joint_valid": 2,
+          "pos_joint_invalid": 78,
+          "pos_unknown": 0,
+          "neg_slots": 240,
+          "neg_joint_valid_fn": 1,
+          "neg_unknown": 0,
+          "neg_all_clauses_satisfied": 16,
+          "state10_c1_satisfied": 15,
+          "state10_total": 80,
+          "state01_c0_satisfied": 3,
+          "state01_total": 80
+        },
+        "train_single": {
+          "items": 60,
+          "pos_slots": 60,
+          "pos_joint_valid": 0,
+          "pos_joint_invalid": 60,
+          "pos_unknown": 0,
+          "neg_slots": 60,
+          "neg_joint_valid_fn": 0,
+          "neg_unknown": 0,
+          "neg_all_clauses_satisfied": 2,
+          "state10_c1_satisfied": 0,
+          "state10_total": 0,
+          "state01_c0_satisfied": 0,
+          "state01_total": 0
+        }
+      },
+      "by_combination": {
+        "black+long_sleeve": {
+          "items": 20,
+          "pos_valid": 1,
+          "pos_tot": 20,
+          "neg_valid_fn": 0,
+          "neg_tot": 60
+        },
+        "black+striped": {
+          "items": 15,
+          "pos_valid": 1,
+          "pos_tot": 15,
+          "neg_valid_fn": 1,
+          "neg_tot": 45
+        },
+        "blue+printed": {
+          "items": 20,
+          "pos_valid": 0,
+          "pos_tot": 20,
+          "neg_valid_fn": 0,
+          "neg_tot": 60
+        },
+        "blue+striped": {
+          "items": 15,
+          "pos_valid": 1,
+          "pos_tot": 15,
+          "neg_valid_fn": 0,
+          "neg_tot": 45
+        },
+        "red+short_sleeve": {
+          "items": 15,
+          "pos_valid": 0,
+          "pos_tot": 15,
+          "neg_valid_fn": 0,
+          "neg_tot": 45
+        },
+        "red+solid": {
+          "items": 20,
+          "pos_valid": 1,
+          "pos_tot": 20,
+          "neg_valid_fn": 0,
+          "neg_tot": 60
+        },
+        "single_color=black": {
+          "items": 6,
+          "pos_valid": 0,
+          "pos_tot": 6,
+          "neg_valid_fn": 0,
+          "neg_tot": 6
+        },
+        "single_color=blue": {
+          "items": 6,
+          "pos_valid": 0,
+          "pos_tot": 6,
+          "neg_valid_fn": 0,
+          "neg_tot": 6
+        },
+        "single_color=red": {
+          "items": 6,
+          "pos_valid": 0,
+          "pos_tot": 6,
+          "neg_valid_fn": 0,
+          "neg_tot": 6
+        },
+        "single_color=white": {
+          "items": 6,
+          "pos_valid": 0,
+          "pos_tot": 6,
+          "neg_valid_fn": 0,
+          "neg_tot": 6
+        },
+        "single_style=long_sleeve": {
+          "items": 6,
+          "pos_valid": 0,
+          "pos_tot": 6,
+          "neg_valid_fn": 0,
+          "neg_tot": 6
+        },
+        "single_style=printed": {
+          "items": 6,
+          "pos_valid": 0,
+          "pos_tot": 6,
+          "neg_valid_fn": 0,
+          "neg_tot": 6
+        },
+        "single_style=short_sleeve": {
+          "items": 6,
+          "pos_valid": 0,
+          "pos_tot": 6,
+          "neg_valid_fn": 0,
+          "neg_tot": 6
+        },
+        "single_style=sleeveless": {
+          "items": 6,
+          "pos_valid": 0,
+          "pos_tot": 6,
+          "neg_valid_fn": 0,
+          "neg_tot": 6
+        },
+        "single_style=solid": {
+          "items": 6,
+          "pos_valid": 0,
+          "pos_tot": 6,
+          "neg_valid_fn": 0,
+          "neg_tot": 6
+        },
+        "single_style=striped": {
+          "items": 6,
+          "pos_valid": 0,
+          "pos_tot": 6,
+          "neg_valid_fn": 0,
+          "neg_tot": 6
+        },
+        "white+short_sleeve": {
+          "items": 15,
+          "pos_valid": 0,
+          "pos_tot": 15,
+          "neg_valid_fn": 0,
+          "neg_tot": 45
+        },
+        "white+sleeveless": {
+          "items": 20,
+          "pos_valid": 0,
+          "pos_tot": 20,
+          "neg_valid_fn": 1,
+          "neg_tot": 60
+        }
+      },
+      "train_single_caption_heldout_combo_entanglement_hits": {
+        "black+long_sleeve": 2,
+        "white+sleeveless": 0,
+        "blue+printed": 0,
+        "red+solid": 0
+      }
+    },
+    "e15": {
+      "diagnostic_watermark": "VLM-JUDGE PROXY DIAGNOSTIC \u2014 NOT HUMAN GROUND TRUTH",
+      "label_source": "proxy_vlm_judge_tiered",
+      "all": {
+        "n_items": 120,
+        "n_absent_slots": 1080,
+        "absent_fn_rate_unweighted": 0.022222222222222223,
+        "absent_fn_rate_weighted": 0.029292955603629267,
+        "absent_unknown_rate_unweighted": 0.0,
+        "n_pos_slots": 120,
+        "pos_gt_noise_invalid_rate": 0.6666666666666666,
+        "pos_unknown_rate": 0.008333333333333333,
+        "episodes_contaminated_absent_has_valid": 11,
+        "episodes_certified_all_absent_invalid": 109,
+        "episodes_unverified_unknown": 0
+      },
+      "edir": {
+        "n_items": 60,
+        "n_absent_slots": 360,
+        "absent_fn_rate_unweighted": 0.06111111111111111,
+        "absent_fn_rate_weighted": 0.061111136646096915,
+        "absent_unknown_rate_unweighted": 0.0,
+        "n_pos_slots": 60,
+        "pos_gt_noise_invalid_rate": 0.7666666666666667,
+        "pos_unknown_rate": 0.0,
+        "episodes_contaminated_absent_has_valid": 9,
+        "episodes_certified_all_absent_invalid": 51,
+        "episodes_unverified_unknown": 0
+      },
+      "fashioniq": {
+        "n_items": 60,
+        "n_absent_slots": 720,
+        "absent_fn_rate_unweighted": 0.002777777777777778,
+        "absent_fn_rate_weighted": 0.002777777777777778,
+        "absent_unknown_rate_unweighted": 0.0,
+        "n_pos_slots": 60,
+        "pos_gt_noise_invalid_rate": 0.5666666666666667,
+        "pos_unknown_rate": 0.016666666666666666,
+        "episodes_contaminated_absent_has_valid": 2,
+        "episodes_certified_all_absent_invalid": 58,
+        "episodes_unverified_unknown": 0
+      }
+    }
+  },
+  "warning": "Isolated proxy diagnostics only. Refused by human production semantic gate."
+}

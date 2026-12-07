@@ -1,0 +1,11 @@
+{
+  "protocol": "v4.0",
+  "timestamp_utc": "2026-12-07T10:58:00Z",
+  "status": "blocked_labels",
+  "human_labels_present": false,
+  "human_labels_path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/labels/validated_labels_v3.json",
+  "missing_items": 822,
+  "missing_slots": 4688,
+  "blocker_reason": "validated_labels_v3.json absent on disk (0/4,688 human blind ratings)",
+  "note": "J10 cleanly blocked awaiting independent dual-rater + adjudicated human labels; proxy diagnostics isolated in proxy_diagnostic_annex.json."
+}

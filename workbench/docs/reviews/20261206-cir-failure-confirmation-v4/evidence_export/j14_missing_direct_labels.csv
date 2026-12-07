@@ -1,0 +1,6 @@
+F_id,status,available_n,blocker_reason
+F23,blocked_labels,5,Only n=5 filtered genuine gaze items in EDIR test; lacks direct human gaze annotations distinguishing subject gaze from camera angle.
+F09,blocked_labels,35,Strict count 1..4 test cohort n=19 (e11=35); lacks non-occluded count-balanced distractor human verification.
+F24,blocked_labels,45,Existing e10_f24_v2 (n=45) is regex-derived (~11/45 false positives); requires human limb-pose verification + paired behavioral distractors.
+F21,blocked_data,75,FashionIQ lacks SKU/product ID metadata; e10_f21_v2 (n=75) is a CLIP>=0.76 studio-vs-natural proxy awaiting human same-SKU confirmation.
+F13,blocked_labels,611,"PinPoint descriptive Explore(33)/Complement(70)/ContextFit(508) computed on official qrels, but direct pragmatic blindness requires human relevance on prompt controls."

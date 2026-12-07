@@ -1,0 +1,24 @@
+{
+  "slice_parity": {
+    "n_corpus_test": 8609,
+    "n_test_queries": 1337,
+    "raw_mAP@10": 0.28333806592528143,
+    "raw_R@1": 0.3089005235602094,
+    "noref_mAP@10": 0.3514478023681286,
+    "noref_R@1": 0.5235602094240838,
+    "RefCopy@1": 0.49214659685863876,
+    "stored_embs_dtype": "float16",
+    "v3_manifest_sha256_ok": true
+  },
+  "forward_sample_audit": {
+    "runtime_param_dtype": "torch.bfloat16",
+    "output_tensor_dtype": "torch.float32",
+    "live_224_vs_v3_cached_max_abs_diff": 0.0006103515625,
+    "live_224_vs_v3_cached_mean_cos": 0.999969482421875,
+    "bs1_vs_bs32_max_abs_diff": 0.006045974791049957,
+    "preresize224_vs_native_max_abs_diff": 0.04656495153903961,
+    "preresize224_vs_native_mean_cos": 0.9753537178039551
+  },
+  "v3_pp_full_cache_valid": true,
+  "explanation": "Runtime base parameters execute in bfloat16 while outputs are persisted in float16. Pre-resizing to <=224 vs native smart_resize differs slightly; v3 109,598 PinPoint embeddings match live <=224 bf16->fp16 runtime cleanly and are verified reusable for tok=64."
+}

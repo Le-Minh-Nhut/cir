@@ -1,0 +1,17 @@
+model,fiq_diagnostic_g1_g2,publisher_status,edir_pinpoint_certified_by_fiq
+clip4cir,0_non_tie_swaps_verified,DIAGNOSTIC_ONLY_NO_V3_PUBLISH,False
+encoder,0_non_tie_swaps_verified,PARITY_STALE_PRE_FIX (current diagnostic G1+G2 exact; publisher v3 un-rerun),False
+tgcir,0_non_tie_swaps_verified,PARITY_STALE_PRE_FIX (current diagnostic G1+G2 exact; publisher v3 un-rerun),False
+limn,0_non_tie_swaps_verified,PARITY_MANDATORY_SUBCHECK_FAILED (1 tie-only #1<->#2 shirt swap: 516 vs 517),False
+clvcnet,0_non_tie_swaps_verified,PARITY_EVIDENCE_MALFORMED (30/30 roles G1+G2 exact <= 1.13e-6; schema SHA256 hex blocker),False
+dcnet,0_non_tie_swaps_verified,DIAGNOSTIC_ONLY_NO_V3_PUBLISH,False
+qure,not_in_fiq_g1_g2_ledger,DIAGNOSTIC_ONLY_NO_V3_PUBLISH,False
+sprc,0_non_tie_swaps_verified,DIAGNOSTIC_ONLY_NO_V3_PUBLISH,False
+mtst_ptha,0_non_tie_swaps_verified,DIAGNOSTIC_ONLY_NO_V3_PUBLISH,False
+csmcir,0_non_tie_swaps_verified,DIAGNOSTIC_ONLY_NO_V3_PUBLISH,False
+hint,0_non_tie_swaps_verified,PARITY_STALE_PRE_FIX (current diagnostic G1+G2 exact; publisher v3 un-rerun),False
+habit,0_non_tie_swaps_verified,PARITY_STALE_PRE_FIX (current diagnostic G1+G2 exact; publisher v3 un-rerun),False
+intent,0_non_tie_swaps_verified,DIAGNOSTIC_ONLY_NO_V3_PUBLISH,False
+conesep,0_non_tie_swaps_verified,DIAGNOSTIC_ONLY_NO_V3_PUBLISH,False
+airknow,0_non_tie_swaps_verified,DIAGNOSTIC_ONLY_NO_V3_PUBLISH,False
+tme,0_non_tie_swaps_verified,PARITY_EVIDENCE_MALFORMED (schema blocker in prepare_clvc_tme_v3_plans),False

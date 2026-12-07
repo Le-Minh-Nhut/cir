@@ -1,0 +1,191 @@
+{
+  "run_id": "20261206_confirm_v4",
+  "protocol_version": "v4.0",
+  "status": "completed",
+  "timestamp_utc": "2026-12-06T18:46:03Z",
+  "git": {
+    "repo_root": "/home/heheboiz/data/cir",
+    "branch": "research/cir-failure-workbench",
+    "head": "363045d80145bafc8559c9436219da65faea42b7",
+    "is_clean_tracked": true,
+    "dirty_short": [
+      "?? edir.pdf",
+      "?? pinpoint-dataset/",
+      "?? pinpoint.pdf",
+      "?? workbench/docs/reviews/20261120-tme-native-preflight/",
+      "?? workbench/probes_v4/",
+      "?? workbench/scripts/run_cir_confirm_v4.py"
+    ],
+    "agents_md_sha256": "cd6610b154521d3c24e97973545614d7cef74b4f18f777152a1b660f0428548e"
+  },
+  "disk_free_gb": 109.66,
+  "estimated_peak_disk_gb": 7.5,
+  "estimated_total_hours": 12.05,
+  "v05_missing_audit": {
+    "unique_images_by_split": {
+      "train_combo": 1977,
+      "train_single": 608,
+      "dev_seen": 30,
+      "dev_unseen": 30,
+      "test_seen": 80,
+      "test_unseen": 80
+    },
+    "total_missing_image_axis_rows": 8415
+  },
+  "v06_support_n": 741,
+  "v06_smd": {
+    "pre_prune_sim_ref_smd": 0.13828824139691515,
+    "pre_prune_edit_margin_smd": -0.08475460665316191,
+    "post_prune_sim_ref_smd": 0.04997040345998043,
+    "post_prune_edit_margin_smd": -0.0069375929050921135
+  },
+  "j13_domains": {
+    "domain_a": "Women's Fashion",
+    "domain_b": "Men's Fashion"
+  },
+  "smoke": {
+    "skipped": false,
+    "gme_high256": {
+      "ok": true,
+      "elapsed_sec": 5.71,
+      "vram_peak_gb": 4.416,
+      "emb_shape": [
+        6,
+        1536
+      ],
+      "param_dtype": "torch.bfloat16",
+      "grid_info": [
+        {
+          "orig_size": [
+            1920,
+            1080
+          ],
+          "thw": [
+            1,
+            24,
+            42
+          ],
+          "visual_tokens": 252,
+          "pixel_shape": [
+            1008,
+            1176
+          ]
+        },
+        {
+          "orig_size": [
+            1500,
+            1500
+          ],
+          "thw": [
+            1,
+            32,
+            32
+          ],
+          "visual_tokens": 256,
+          "pixel_shape": [
+            1024,
+            1176
+          ]
+        },
+        {
+          "orig_size": [
+            1200,
+            800
+          ],
+          "thw": [
+            1,
+            26,
+            38
+          ],
+          "visual_tokens": 247,
+          "pixel_shape": [
+            988,
+            1176
+          ]
+        },
+        {
+          "orig_size": [
+            800,
+            1197
+          ],
+          "thw": [
+            1,
+            38,
+            26
+          ],
+          "visual_tokens": 247,
+          "pixel_shape": [
+            988,
+            1176
+          ]
+        },
+        {
+          "orig_size": [
+            500,
+            1197
+          ],
+          "thw": [
+            1,
+            48,
+            20
+          ],
+          "visual_tokens": 240,
+          "pixel_shape": [
+            960,
+            1176
+          ]
+        },
+        {
+          "orig_size": [
+            683,
+            1024
+          ],
+          "thw": [
+            1,
+            38,
+            26
+          ],
+          "visual_tokens": 247,
+          "pixel_shape": [
+            988,
+            1176
+          ]
+        }
+      ]
+    },
+    "clip4cir": {
+      "ok": true,
+      "elapsed_sec": 10.62,
+      "vram_peak_gb": 11.76,
+      "weight_delta": 0.0002277810126543045,
+      "reload_diff": 0.0,
+      "loss_start": 0.7276595234870911,
+      "loss_end": 0.0056777349673211575
+    },
+    "conesep": {
+      "ok": true,
+      "elapsed_sec": 17.35,
+      "vram_peak_gb": 5.673,
+      "weight_delta": 8.954107761383057e-05,
+      "stream_vit_gal_max_abs_diff": 1.16787850856781e-06
+    },
+    "sprc": {
+      "ok": true,
+      "elapsed_sec": 10.27,
+      "qformer_layers": 12
+    }
+  },
+  "expanded_subrun_counts": {
+    "dag_jobs_total": 32,
+    "j06_conditions_estimate": 132,
+    "j12_v06_training_runs": 27,
+    "j12_v06_init_baselines": 3,
+    "j13_e16_training_runs": 36,
+    "j13_e16_init_baselines": 3,
+    "blocked_h_gate_jobs": [
+      "j10_label_import",
+      "j11_v05_train",
+      "j14_weak_data_probes (direct_subtasks)"
+    ]
+  }
+}

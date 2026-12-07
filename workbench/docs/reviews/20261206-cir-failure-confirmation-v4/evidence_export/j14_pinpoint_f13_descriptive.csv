@@ -1,0 +1,86 @@
+model,category,n_queries,raw_map10,noref_map10,raw_r1,raw_r10
+clip4cir,Complement,70,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.057143,0.4
+clip4cir,Context Fit,508,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.088583,0.5
+clip4cir,Explore,33,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.060606,0.424242
+clip4cir,Negation,53,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.018868,0.396226
+clip4cir,Swap,673,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.127786,0.615156
+encoder,Complement,70,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.028571,0.428571
+encoder,Context Fit,508,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.106299,0.547244
+encoder,Explore,33,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.121212,0.575758
+encoder,Negation,53,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.018868,0.509434
+encoder,Swap,673,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.10847,0.674591
+tgcir,Complement,70,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.028571,0.328571
+tgcir,Context Fit,508,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.086614,0.580709
+tgcir,Explore,33,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.151515,0.515152
+tgcir,Negation,53,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.0,0.396226
+tgcir,Swap,673,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.098068,0.640416
+limn,Complement,70,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.042857,0.457143
+limn,Context Fit,508,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.086614,0.594488
+limn,Explore,33,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.181818,0.545455
+limn,Negation,53,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.018868,0.45283
+limn,Swap,673,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.142645,0.735513
+clvcnet,Complement,70,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.014286,0.114286
+clvcnet,Context Fit,508,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.01378,0.094488
+clvcnet,Explore,33,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.0,0.060606
+clvcnet,Negation,53,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.0,0.037736
+clvcnet,Swap,673,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.014859,0.099554
+dcnet,Complement,70,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.0,0.028571
+dcnet,Context Fit,508,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.007874,0.104331
+dcnet,Explore,33,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.0,0.0
+dcnet,Negation,53,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.0,0.018868
+dcnet,Swap,673,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.02526,0.1263
+qure,Complement,70,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.1,0.357143
+qure,Context Fit,508,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.175197,0.645669
+qure,Explore,33,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.060606,0.515152
+qure,Negation,53,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.018868,0.320755
+qure,Swap,673,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.181278,0.679049
+sprc,Complement,70,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.114286,0.542857
+sprc,Context Fit,508,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.279528,0.702756
+sprc,Explore,33,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.151515,0.484848
+sprc,Negation,53,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.113208,0.471698
+sprc,Swap,673,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.267459,0.665676
+mtst_ptha,Complement,70,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.057143,0.271429
+mtst_ptha,Context Fit,508,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.234252,0.679134
+mtst_ptha,Explore,33,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.030303,0.454545
+mtst_ptha,Negation,53,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.056604,0.433962
+mtst_ptha,Swap,673,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.282318,0.684993
+csmcir,Complement,70,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.228571,0.585714
+csmcir,Context Fit,508,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.25,0.69685
+csmcir,Explore,33,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.242424,0.545455
+csmcir,Negation,53,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.0,0.603774
+csmcir,Swap,673,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.239227,0.729569
+hint,Complement,70,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.128571,0.5
+hint,Context Fit,508,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.242126,0.61811
+hint,Explore,33,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.151515,0.575758
+hint,Negation,53,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.075472,0.433962
+hint,Swap,673,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.239227,0.716196
+habit,Complement,70,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.257143,0.642857
+habit,Context Fit,508,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.232283,0.655512
+habit,Explore,33,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.060606,0.69697
+habit,Negation,53,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.0,0.396226
+habit,Swap,673,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.225854,0.67162
+intent,Complement,70,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.228571,0.5
+intent,Context Fit,508,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.244094,0.726378
+intent,Explore,33,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.121212,0.575758
+intent,Negation,53,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.018868,0.509434
+intent,Swap,673,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.273403,0.750371
+conesep,Complement,70,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.171429,0.628571
+conesep,Context Fit,508,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.269685,0.730315
+conesep,Explore,33,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.212121,0.69697
+conesep,Negation,53,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.037736,0.471698
+conesep,Swap,673,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.276374,0.756315
+airknow,Complement,70,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.071429,0.5
+airknow,Context Fit,508,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.244094,0.714567
+airknow,Explore,33,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.060606,0.666667
+airknow,Negation,53,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.018868,0.490566
+airknow,Swap,673,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.282318,0.754829
+tme,Complement,70,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.1,0.557143
+tme,Context Fit,508,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.269685,0.716535
+tme,Explore,33,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.060606,0.515152
+tme,Negation,53,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.09434,0.396226
+tme,Swap,673,NA_r1_only_in_v2_pq,NA_r1_only_in_v2_pq,0.274889,0.693908
+gme_2b,Complement,70,0.07075,0.084946,0.128571,0.485714
+gme_2b,Context Fit,508,0.158066,0.183438,0.273622,0.681102
+gme_2b,Explore,33,0.09877,0.123155,0.090909,0.606061
+gme_2b,Negation,53,0.158244,0.207994,0.132075,0.603774
+gme_2b,Swap,673,0.224831,0.27709,0.251114,0.756315

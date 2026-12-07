@@ -1,0 +1,452 @@
+{
+  "run_id": "20261206_confirm_v4",
+  "protocol_version": "v4.0",
+  "generated_utc": "2026-12-07T11:02:23Z",
+  "n_files": 74,
+  "files": [
+    {
+      "job_id": "j00_preflight",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/manifest/preflight.json",
+      "sha256": "96f515209fc512a3daedf186fc5fdd88be7f216c3435345fadf8f767365df1ba",
+      "bytes": 4202
+    },
+    {
+      "job_id": "j00_preflight",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/manifest/available_artifacts.json",
+      "sha256": "7e72aa7ec944aaea569dc786e24addd3433bb1b194cebe5e699da5b0dbf798b2",
+      "bytes": 10447
+    },
+    {
+      "job_id": "j00_preflight",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/manifest/missing_inputs.csv",
+      "sha256": "73f79d8429731b86d2d7b3c06c999a324c7e97190927708451c02ff11e5b5254",
+      "bytes": 256
+    },
+    {
+      "job_id": "j00_preflight",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/manifest/missing_image_axis_labels.csv",
+      "sha256": "ed4a2ed29268638f846465ce2cd24b58a7129cb142e5782bd76ff1306d6b0ad7",
+      "bytes": 449820
+    },
+    {
+      "job_id": "j00_preflight",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/manifest/queue.lock.json",
+      "sha256": "eea9f29220856b85dc9d89363e947eb9efbe1925b41aea863eef44699762a6f0",
+      "bytes": 126344
+    },
+    {
+      "job_id": "j00_preflight",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/manifest/resource_estimate.md",
+      "sha256": "878cc136b33215b2650a6b4d0727ff525f088b0180dee1ac3eef6da763008cfb",
+      "bytes": 1290
+    },
+    {
+      "job_id": "j00_preflight",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/manifest/section_b_audit.json",
+      "sha256": "2cbddab10a4c8678ecabbfb087d0da6e246d7e5f63b6f7a2c9fcae0729c60632",
+      "bytes": 2341
+    },
+    {
+      "job_id": "j00_preflight",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/manifest/v06_edir_all_sibling_support.json",
+      "sha256": "f2bc4c1a521aa0c075083d395ce6f45aedec8ae403a478f48fab4a4108c5178c",
+      "bytes": 462362
+    },
+    {
+      "job_id": "j00_preflight",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/manifest/j13_domain_lock.json",
+      "sha256": "8f2e6190ec6ee23e82ac62ff0f5e20eaa5ac9097e0f10f72e6420b6741ac1755",
+      "bytes": 5379
+    },
+    {
+      "job_id": "j01_parity",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j01_parity/parity_summary_v4.json",
+      "sha256": "360d563a078440fca0207abeedcf11f51d89b0157a4783b63ed00b7aedcab745",
+      "bytes": 22013
+    },
+    {
+      "job_id": "j01_parity",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j01_parity/table_a_native_adapter.csv",
+      "sha256": "376bde79f7907c0d91d31b69079f9e74b4ee6feaa8ffb65890969c90304194fe",
+      "bytes": 829
+    },
+    {
+      "job_id": "j01_parity",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j01_parity/table_b_publisher_v3.csv",
+      "sha256": "6085f68be8d196e24c8fb2c8f0467826c156a279240155b0437010b0e4c5edfd",
+      "bytes": 1511
+    },
+    {
+      "job_id": "j01_parity",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j01_parity/gme_runtime_audit.json",
+      "sha256": "9469434268af1ce52e29cd41e2e5781bf8a855b05100975d602e3ad986da7d50",
+      "bytes": 1069
+    },
+    {
+      "job_id": "j02_recompute",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j02_recompute/recompute_summary_v4.json",
+      "sha256": "aba4cd511b4abfefd3ee9082fc6fd946265c66a5edaba32eb645f32365398049",
+      "bytes": 1367457
+    },
+    {
+      "job_id": "j02_recompute",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j02_recompute/pp_overlap_sensitivity.json",
+      "sha256": "30af3cae54ab12e08d2b849a8aa41013808a55d745340af71396e7ed2f490cf5",
+      "bytes": 13041
+    },
+    {
+      "job_id": "j02_recompute",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j02_recompute/e17_epoch_availability.json",
+      "sha256": "65a4016585cb7401d010602303163c1e5ee860706d404baffb10d17af8ab4de3",
+      "bytes": 248437
+    },
+    {
+      "job_id": "j02_recompute",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j02_recompute/e03_rarity_nesting.json",
+      "sha256": "81e54216b5955fd0514db6cdc3f52432e6dbdb32e9c30d1232f8b5628f00b4dd",
+      "bytes": 17014
+    },
+    {
+      "job_id": "j02_recompute",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j02_recompute/e01_density_controlled.json",
+      "sha256": "9e877bd4ad89aac1ad7e59ed850ea374797edc4935080e29d190a50875400779",
+      "bytes": 3271
+    },
+    {
+      "job_id": "j03_gme_behavior",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j03_gme/j03_gme_summary.json",
+      "sha256": "0a97858097a18547e69561899a17d6e19f2140f9995942ed1165c08f114456bd",
+      "bytes": 3172
+    },
+    {
+      "job_id": "j03_gme_behavior",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j03_gme/e11_gme_low64_per_query.jsonl",
+      "sha256": "94d200918056bc110f512dfcc0ca8901b60f8ed34dca3c3a47206774390e2047",
+      "bytes": 20507
+    },
+    {
+      "job_id": "j03_gme_behavior",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j03_gme/e12_gme_paraphrase_266.jsonl",
+      "sha256": "9be0217622602ab2800b5b7d97c769ecc85864a527e5059d56c13fb4c0be69c1",
+      "bytes": 83201
+    },
+    {
+      "job_id": "j03_gme_behavior",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j03_gme/e06_gme_f20_another_color.jsonl",
+      "sha256": "93632ed704aa07b49488be4009b462d5571ae837cbb6fbc320be594ee30ae6c6",
+      "bytes": 50510
+    },
+    {
+      "job_id": "j03_gme_behavior",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j03_gme/e12_gme_f25_homophone.jsonl",
+      "sha256": "9834c02388ffb8764f6ba2a06ea1119a5282a665dc32db930d4325caee63a4f0",
+      "bytes": 69620
+    },
+    {
+      "job_id": "j03_gme_behavior",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/banks/edir__v07_gme_2b__e08_edir_scores.jsonl",
+      "sha256": "cd9e9da30e5618ad9276df36f68322b7eb6e4cf092d4e22db35603dbcdfe9b81",
+      "bytes": 419280
+    },
+    {
+      "job_id": "j03_gme_behavior",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/banks/fashioniq__v07_gme_2b__e08_fiq_scores.jsonl",
+      "sha256": "0cd99125b6ac148c22ac45372f5f6ad68f3188987918b6feb5135b0cc38cbcf2",
+      "bytes": 145872
+    },
+    {
+      "job_id": "j03_gme_behavior",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/gme_cache/edir_low64/embedding_cache_manifest.json",
+      "sha256": "083ad9b97bbbbd8b94bf5b33195da402b142392cfd8df2a947a6bb3f7a3137a8",
+      "bytes": 1183
+    },
+    {
+      "job_id": "j04_gme_resolution",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j04_gme_resolution/j04_resolution_2x2_summary.json",
+      "sha256": "c1543564b517743e503307c145d3268687f84a4eda441b06daaa9293caa72e50",
+      "bytes": 11372
+    },
+    {
+      "job_id": "j04_gme_resolution",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j04_gme_resolution/j04_resolution_2x2_per_query.jsonl",
+      "sha256": "b58bf04994d85617939211d448c04847f007133c296a5580d1b099c355eae0ec",
+      "bytes": 646637
+    },
+    {
+      "job_id": "j04_gme_resolution",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/gme_cache/edir_high256/embedding_cache_manifest.json",
+      "sha256": "b3b5cd821094746eda7b5dde05683d21c94310f5b3d80016864f94849f38db4b",
+      "bytes": 1194
+    },
+    {
+      "job_id": "j05_fusion_decomp",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j05_fusion_decomp/j05_fusion_decomp_summary.json",
+      "sha256": "273e71a040c888ccf012b412dbbed3d550df92ef99819750330937980b9c11ca",
+      "bytes": 482390
+    },
+    {
+      "job_id": "j05_fusion_decomp",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j05_fusion_decomp/gme_edir_shortlist_k50_per_query.jsonl",
+      "sha256": "91d79da9f21982ea294567abdb57783dcda0fd911ab6444f11bdb271baf82966",
+      "bytes": 190370
+    },
+    {
+      "job_id": "j06_conesep",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j06_qformer/j06_conesep_summary.json",
+      "sha256": "cfa70e9ca71f9e0c447ccc7280bcb5debe41f21cb852e8050faf48b0b097c877",
+      "bytes": 22060
+    },
+    {
+      "job_id": "j06_conesep",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j06_qformer/j06_conesep_per_query.jsonl",
+      "sha256": "669b56588d6cbf453af515047414a7eda5bb2418ad08c494c30d796581af3a7c",
+      "bytes": 6691273
+    },
+    {
+      "job_id": "j06_sprc",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j06_qformer/j06_sprc_summary.json",
+      "sha256": "342bc6bb0ff39c65358eda4e862f31d3ac7a92903f8ed65f2ac96b118fedb6ac",
+      "bytes": 23858
+    },
+    {
+      "job_id": "j06_sprc",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j06_qformer/j06_sprc_per_query.jsonl",
+      "sha256": "09b13d10fe79e6ca60fe9f88bb18628506f30097663dbbae2602befd81a99800",
+      "bytes": 7243305
+    },
+    {
+      "job_id": "j06_clip4cir",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j06_qformer/j06_clip4cir_summary.json",
+      "sha256": "3a252ab5b866f7a20078507dd78e72f3f094805cb1e1ca7ee92dba6a8b179fb7",
+      "bytes": 1406
+    },
+    {
+      "job_id": "j06_clip4cir",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j06_qformer/j06_clip4cir_per_query.jsonl",
+      "sha256": "2e7c0297be60de60cffd9937a10e3e04744a9f7fa7931ebe3675ed4855daac64",
+      "bytes": 454975
+    },
+    {
+      "job_id": "j06_aggregate",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j06_qformer/j06_aggregate_summary.json",
+      "sha256": "90ef889ae7d56569f32f0ad6af6d3c8ecbc5135d8137d889af15d7cc54a9555a",
+      "bytes": 68592
+    },
+    {
+      "job_id": "j07_capture_clip4cir",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j07_probes/clip4cir_reps_manifest.json",
+      "sha256": "d81d0993014e664d8b92eab9a8540015332a7756e8d6ab9c020d4d5eed6deae2",
+      "bytes": 557
+    },
+    {
+      "job_id": "j07_capture_conesep",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j07_probes/conesep_reps_manifest.json",
+      "sha256": "620b04af7fdba50f156fe82bd76cb93d5d829d66ce11722667fe65756e1565c5",
+      "bytes": 623
+    },
+    {
+      "job_id": "j07_capture_sprc",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j07_probes/sprc_reps_manifest.json",
+      "sha256": "02fce4ca116c80de9294f549f256a93b12aea31459a7317fb8f3fdba7f26e2be",
+      "bytes": 611
+    },
+    {
+      "job_id": "j07_probes_fit",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j07_probes/j07_probes_summary.json",
+      "sha256": "4a3feb4ae9310350f469b18abee852e8f570a0dea7dd0d8ffb5fc4affdaf3e80",
+      "bytes": 43963
+    },
+    {
+      "job_id": "j07_probes_fit",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j07_probes/j07_probes_table.csv",
+      "sha256": "359bf2469e7a5ccbf89d7dd9e234ac02eaf79aebc1a0f8aa6ae52f1133980396",
+      "bytes": 10283
+    },
+    {
+      "job_id": "j08_comp_specialists",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j08_composition/j08_specialists_summary.json",
+      "sha256": "530d56123329081890ec9d0e329bf0b3b238e2cca4b17964c776af1c5665ff78",
+      "bytes": 11889
+    },
+    {
+      "job_id": "j08_comp_specialists",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j08_composition/j08_specialists_per_item.jsonl",
+      "sha256": "0c31b9bca8ae0080ec9b5a666adaa42d4806ed0baf97d38c21fc10d794944ed3",
+      "bytes": 312901
+    },
+    {
+      "job_id": "j08_comp_gme",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j08_composition/j08_gme_summary.json",
+      "sha256": "0eb505d119be724679cb4652d9d60ab249d8ca3547820626663ddf4f467ccd07",
+      "bytes": 3762
+    },
+    {
+      "job_id": "j08_comp_gme",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j08_composition/j08_gme_per_item.jsonl",
+      "sha256": "d58c30884935ecd3cbc40f9bcaf9e8577f28eaf943ebffdd9c91ac0909d4bb00",
+      "bytes": 103923
+    },
+    {
+      "job_id": "j08_aggregate",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j08_composition/j08_aggregate_summary.json",
+      "sha256": "38977b838ffff03a10d20c9d4e4049f587b52a3b53084dee804f7574f6159b67",
+      "bytes": 15940
+    },
+    {
+      "job_id": "j09_banks_audit",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j09_j10_labels/j09_banks_audit.json",
+      "sha256": "075a8ebfff13f4e82b331e0ceb85974d3d6d4f16ca56ed343bdc89dba85ce14e",
+      "bytes": 18249
+    },
+    {
+      "job_id": "j09_banks_audit",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j09_j10_labels/missing_labels_by_suite.csv",
+      "sha256": "3298e3ecc6f5eb0d5d5cc3a56b3cb990085da70e1f3845dd25349deb41b1c7f6",
+      "bytes": 189
+    },
+    {
+      "job_id": "j10_label_import",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j09_j10_labels/j10_label_status.json",
+      "sha256": "bfdc4447620eb4ea5037aa494e835d9dc2ae238eb938377463884d6895fcfa16",
+      "bytes": 556
+    },
+    {
+      "job_id": "j10_label_import",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j09_j10_labels/proxy_diagnostic_annex.json",
+      "sha256": "2ccb17cd5c11bc099c5829c36fcb6518a0a13576cb183a2d61c0b23ddf3f0f06",
+      "bytes": 10914
+    },
+    {
+      "job_id": "j11_v05_feature_banks",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j11_v05/v05_feature_banks_manifest.json",
+      "sha256": "f1a3a070f8c91d56226b396156f9585731c21dc3df8337b3b3d63162c1ce40df",
+      "bytes": 350
+    },
+    {
+      "job_id": "j12_v06_clip4cir",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j12_v06/j12_clip4cir_summary.json",
+      "sha256": "9c9d134895369efb61674fc0d67f812636ff5e1e49ca229bfda5273af3316867",
+      "bytes": 14071
+    },
+    {
+      "job_id": "j12_v06_clip4cir",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j12_v06/j12_clip4cir_per_query.jsonl",
+      "sha256": "00bbf3665f9c01aedee8f1a6715d44e17476c25e0696c053692b58f1d09828b3",
+      "bytes": 6861171
+    },
+    {
+      "job_id": "j12_v06_conesep",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j12_v06/j12_conesep_summary.json",
+      "sha256": "334b3d9bc8ac3f1e2bc399d2de50fef769a782d4fb7c564deb4b06052dc88ad9",
+      "bytes": 14063
+    },
+    {
+      "job_id": "j12_v06_conesep",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j12_v06/j12_conesep_per_query.jsonl",
+      "sha256": "e697bfa979cab72ac1e31a8a76b174fc40ba77bf5042f9ad4abe396e71315ad2",
+      "bytes": 6832894
+    },
+    {
+      "job_id": "j12_v06_sprc",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j12_v06/j12_sprc_summary.json",
+      "sha256": "32676231f353530f26f406463b067c7ed92c2d5324cb5b55023f38d93779015b",
+      "bytes": 14040
+    },
+    {
+      "job_id": "j12_v06_sprc",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j12_v06/j12_sprc_per_query.jsonl",
+      "sha256": "3b513435be24c80d0ea35787f586e733ac1f1a330eae88ed028f83fa73a7590c",
+      "bytes": 6758133
+    },
+    {
+      "job_id": "j12_v06_aggregate",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j12_v06/j12_v06_aggregate_summary.json",
+      "sha256": "427d2d82ce2d4e7cc695327feeb002dd4412450dc6603537e027a6e2e20e2c14",
+      "bytes": 51111
+    },
+    {
+      "job_id": "j13_e16_clip4cir",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j13_e16/j13_clip4cir_summary.json",
+      "sha256": "840e0aaa1335af3ed1b7fe4addece10ed14dc9ea399de08107f41736471dfbfe",
+      "bytes": 38095
+    },
+    {
+      "job_id": "j13_e16_clip4cir",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j13_e16/j13_clip4cir_per_query.jsonl",
+      "sha256": "500061c0947306f8a7c111e724124f3039e8020d27e2d6d887e88f5f5792332d",
+      "bytes": 1154779
+    },
+    {
+      "job_id": "j13_e16_conesep",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j13_e16/j13_conesep_summary.json",
+      "sha256": "bd5f05952c82bdcf260815f1211ebb47c3d54789defbc0de031fc21ad9c2c370",
+      "bytes": 38900
+    },
+    {
+      "job_id": "j13_e16_conesep",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j13_e16/j13_conesep_per_query.jsonl",
+      "sha256": "1de65a7094be481df263928db73ddee7a2012cb617f148107c409dbd0883420b",
+      "bytes": 1161409
+    },
+    {
+      "job_id": "j13_e16_sprc",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j13_e16/j13_sprc_summary.json",
+      "sha256": "caf3545b21e773b46f6abf32e38f99ede407a1cc73b90a4432d71803e14e9582",
+      "bytes": 38764
+    },
+    {
+      "job_id": "j13_e16_sprc",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j13_e16/j13_sprc_per_query.jsonl",
+      "sha256": "f28d23ba6b159c2c289b095cd68b41e947a5ffc58ad3d107f40c0cbbdd66864b",
+      "bytes": 1134906
+    },
+    {
+      "job_id": "j13_e16_aggregate",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j13_e16/j13_e16_aggregate_summary.json",
+      "sha256": "691eaede5d993195b7e331469cb5da217e0e88faedfda6bf13b1d375d6c9be64",
+      "bytes": 134768
+    },
+    {
+      "job_id": "j14_weak_data_probes",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j14_weak_data/j14_weak_data_summary.json",
+      "sha256": "93bf85a4ee3c868904a88edaa384addb6a002285fdcb94ba0b41f68d13a5ea46",
+      "bytes": 12817
+    },
+    {
+      "job_id": "j14_weak_data_probes",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j14_weak_data/j14_pinpoint_f13_descriptive.csv",
+      "sha256": "9dc9f5dac6630c00212fb975aa893f68b77509c2e2944b97f898caa521af16fd",
+      "bytes": 6493
+    },
+    {
+      "job_id": "j14_weak_data_probes",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j14_weak_data/j14_missing_direct_labels.csv",
+      "sha256": "76b0524446c96abf748ec38fd12066c711f68c3545cc8de485fb8b72d99e1b8a",
+      "bytes": 845
+    },
+    {
+      "job_id": "j15_cheap_extensions",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j15_extensions/j15_extensions_summary.json",
+      "sha256": "2a6211597c7f79c30403ccb29b72487c0e38d8d840e7038b1cf8128d4f7722e1",
+      "bytes": 39694
+    },
+    {
+      "job_id": "j15_cheap_extensions",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j15_extensions/e13_retention_all17.csv",
+      "sha256": "5db9bede4a759b4106c06b566dc1c4a62285b03d6346a5d0705dbffd1c6aa5bb",
+      "bytes": 1973
+    },
+    {
+      "job_id": "j15_cheap_extensions",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j15_extensions/f16_gme_csls.json",
+      "sha256": "c45e1b88ab104059433711093464459635b8d73a8821657e85f580a3bfab9687",
+      "bytes": 3446
+    },
+    {
+      "job_id": "j15_cheap_extensions",
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/j15_extensions/f17_dev_calibrated_detector.json",
+      "sha256": "7d791f62fd21e238b81d7aa1af188131d19509b7f7e041fb4bdb550a68ecb280",
+      "bytes": 8921
+    }
+  ]
+}

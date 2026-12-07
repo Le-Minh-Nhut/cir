@@ -1,0 +1,75 @@
+{
+  "checked_utc": "2026-12-06T18:45:06Z",
+  "findings": [
+    {
+      "id": "B1_inventory_snapshot_vs_actual",
+      "status": "confirmed_with_evidence",
+      "evidence": {
+        "inventory_file": "/home/heheboiz/data/cir/workbench/docs/reviews/20261201-cir-failure-validation-v3/artifact_inventory_v3.json",
+        "inventory_schema_version": "3.0.0-pre-edit",
+        "inventory_git_head": "41394d8f96431fac84a7f9814826fbec254196d8",
+        "v3_locked_candidate_banks_on_disk": 49,
+        "v3_gme_gallery_emb_on_disk": true,
+        "v3_verify_errors": 0,
+        "v3_verify_checks_passed": null
+      }
+    },
+    {
+      "id": "B2_v05_no_training_loop_wired",
+      "status": "confirmed_with_evidence",
+      "evidence": {
+        "file": "workbench/probes_v3/v05_repaired_v3.py",
+        "line_approx": 885,
+        "contains_ready_for_official_train": true,
+        "contains_optimizer_in_run_v05": false
+      }
+    },
+    {
+      "id": "B3_runner_v3_idempotency_existence_only",
+      "status": "confirmed_with_evidence",
+      "evidence": {
+        "file": "workbench/scripts/run_cir_repair_v3.py",
+        "line_approx": 299,
+        "checks_is_file_only": true
+      }
+    },
+    {
+      "id": "B4_gme_cache_missing_encoder_config_key",
+      "status": "confirmed_with_evidence",
+      "evidence": {
+        "file": "workbench/probes_v3/v07_gme_full_v3.py",
+        "line_approx": 904,
+        "gme_manifest_has_encoder_config": false
+      }
+    },
+    {
+      "id": "B5_gme_compute_bf16_vs_storage_fp16",
+      "status": "confirmed_with_evidence",
+      "evidence": {
+        "file": "workbench/probes_v3/v07_gme_full_v3.py",
+        "line_cast": 169,
+        "casts_bfloat16": true,
+        "saves_fp16_npy": true,
+        "preresizes_224_before_embed": true
+      }
+    },
+    {
+      "id": "B6_runner_v3_no_fault_tolerant_supervisor",
+      "status": "confirmed_with_evidence",
+      "evidence": {
+        "file": "workbench/scripts/run_cir_repair_v3.py",
+        "line_approx": 170,
+        "uses_blocking_subprocess_run": true
+      }
+    },
+    {
+      "id": "B7_vlm_proxy_strictly_isolated",
+      "status": "confirmed_with_evidence",
+      "evidence": {
+        "human_validated_labels_exists": false,
+        "proxy_labels_exists": true,
+        "proxy_label_source": "proxy_vlm_judge_tiered"
+      }
+    }
+  ]
+}
