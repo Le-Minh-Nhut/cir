@@ -1,7 +1,7 @@
 {
   "run_id": "20261206_confirm_v4",
   "protocol_version": "v4.0",
-  "generated_utc": "2026-12-09T10:22:51Z",
+  "generated_utc": "2026-12-09T11:00:06Z",
   "n_files": 74,
   "files": [
     {
@@ -409,8 +409,8 @@
     {
       "job_id": "j14_weak_data_probes",
       "path": "workbench/artifacts/probe_runs/20261206_confirm_v4/j14_weak_data/j14_weak_data_summary.json",
-      "sha256": "2b18f3c5d9c47785009fee2329e6715aa31d74303c159bb594de721a5c3099af",
-      "bytes": 13096
+      "sha256": "5b13be835adb94b3de01ffbf7d7d760dc4b2f746c042dac2f6b151001d935c8a",
+      "bytes": 13125
     },
     {
       "job_id": "j14_weak_data_probes",

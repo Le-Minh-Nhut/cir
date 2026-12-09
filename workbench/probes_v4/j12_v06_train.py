@@ -103,12 +103,12 @@ def _hash_tensor_dict(h: Any, prefix: str, td: Dict[str, Any]) -> None:
         t = v.detach().cpu().contiguous() if isinstance(v, torch.Tensor) else torch.as_tensor(v).cpu().contiguous()
         h.update(f"{prefix}{k}".encode("utf-8") + b"\0")
         h.update(repr(tuple(t.shape)).encode("utf-8") + b"\0" + str(t.dtype).encode("utf-8") + b"\0")
-        raw = t.view(torch.uint8).numpy().tobytes() if t.numel() > 0 else b""
+        raw = t.reshape(-1).view(torch.uint8).numpy().tobytes() if t.numel() > 0 else b""
         h.update(len(raw).to_bytes(8, "little") + raw)
 
 
 def _state_hash(sd: Dict[str, Any]) -> str:
-    """Hash full parameter state (key, shape, dtype, all tensor bytes; safe for bf16/fp16/empty)."""
+    """Hash full parameter state (key, shape, dtype, all tensor bytes; safe for 0-D scalars/bf16/fp16/empty)."""
     import hashlib
     h = hashlib.sha256()
     if "clip" in sd and "comb" in sd:

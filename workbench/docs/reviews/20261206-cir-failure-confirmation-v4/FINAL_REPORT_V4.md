@@ -1,6 +1,6 @@
 # CIR One-Run Verification Report (`20261206_confirm_v4`)
 
-- **Generated UTC:** `2026-12-09T10:22:51Z`
+- **Generated UTC:** `2026-12-09T11:00:06Z`
 - **Protocol:** `v4.0` (post-`18735b7` review remediation)
 - **Human Labels Present (`validated_labels_v3.json`):** `False`
 - **VLM Proxy Boundary Intact (`label_source`):** `proxy_vlm_judge_tiered` (strictly isolated in `proxy_diagnostic_annex.json`, NEVER used as human GT)

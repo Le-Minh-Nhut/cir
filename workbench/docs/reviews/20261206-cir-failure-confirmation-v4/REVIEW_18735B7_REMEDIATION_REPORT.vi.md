@@ -82,6 +82,18 @@
    - `j01_parity` (`3m25s`): thêm tham chiếu native upstream độc lập cho `clip4cir`, `conesep`, `sprc`, `dcnet` × `edir`, `pinpoint`, `fashioniq` (`12/12` `non_tie_swaps=0`, `top10_overlap=1.000`).
 4. **Kiểm thử & Trình kiểm định đã thực chạy (với `workbench/envs/ctl312h/bin/python`):**
    - `py_compile` toàn bộ `workbench/probes_v4/*.py` & `run_cir_confirm_v4.py`: **exit `0`**.
-   - `pytest workbench/probes_v4/test_v4.py -v -p no:cacheprovider`: **`13 passed in 10.13s`** (`T1–T13`).
+   - `pytest workbench/probes_v4/test_v4.py -v -p no:cacheprovider`: **`14 passed`** (`T1–T13`, gồm `T10b`).
    - `verify_v4.py` (`full` & `--export-only` -> [`verify_v4_report.json`](verify_v4_report.json)): **`TOTAL ERRORS=0, WARNINGS=0`**.
    - `workbench/probes_v3/verify_v3.py --skip-live-tests`: chạy xác nhận sau chót không làm hỏng v3.
+
+---
+
+## Mục 4. Hậu kiểm bổ sung trên commit `b7e8c4a` (3 phát hiện)
+
+| # | Phát hiện (review `b7e8c4a`) | Phán quyết kiểm chứng | Bằng chứng & Thay đổi đã triển khai |
+|---|---|---|---|
+| 1 | `j12_v06_train.py::_hash_tensor_dict`: `t.view(torch.uint8)` không xử lý tensor scalar `0-D` (như CLIP `logit_scale`). | **`confirmed`** | Tái hiện thực bằng PyTorch trước sửa: `_state_hash` ném `RuntimeError: self.dim() cannot be 0 to view Float/Long/BFloat16 as Byte` với scalar `float32`, `int64`, `bfloat16`. Sửa thành `t.reshape(-1).view(torch.uint8).numpy().tobytes() if t.numel() > 0 else b""`, vẫn băm `repr(tuple(t.shape))` và `str(t.dtype)` gốc. Bổ sung kiểm thử scalar `float32/int64/bfloat16/bool`, `()` vs `(1,)`, và `_MiniCLIPWithScalar.state_dict()` trong `T9` của `test_v4.py` (giữ nguyên kiểm thử tail sensitivity & empty tensor). |
+| 2 | `j11_v05_train.py::run_train_official`: `fold_seen` gộp mọi tập kiểm thử khác `fold_key`, lẫn cả các tổ hợp chưa từng được học (`unseen`). | **`confirmed`** | Kiểm tra trên code và `cohorts_v2.json["v05_split"]` (`train_combo` 18 tổ hợp; `test_unseen` 4 tổ hợp rời rạc): dòng cũ `fold_seen = [e for e in all_test if _extract_combo_id(e) != fold_key]` đẩy cả các tổ hợp chưa học khác vào `fold_seen`. Sửa để xác định `exposed_train_combos` chỉ từ các episode `kept_train_combo` thực sự đóng góp mẫu huấn luyện; tách `all_test` thành 3 nhóm rời nhau: `fold_unseen`, `fold_seen` (`in exposed_train_combos_set`), và `fold_other_unseen` (các tổ hợp khác không được học trong fold); lọc chồng chéo ảnh và `group_id` giữa train và eval cùng kiểm định `disjointness_audit` (ném `ValueError` nếu vi phạm). Mở rộng `T11` với kịch bản `train_combo=[]` và kịch bản có ≥2 tổ hợp `unseen` + kiểm thử exact stop/resume `final_hash`. |
+| 3 | `j14_weak_data_probes.py::ingest_direct_human_labels`: chấp nhận `19` dòng rỗng `{}` + `1` mẫu, trùng `item_id`, thiếu `group_id`, hoặc giá trị `hit=7`. | **`confirmed`** | Code cũ kiểm tra `len(raw_items) >= 20` trước khi kiểm nội dung từng dòng, tạo `group_id` giả `f"{fid}_{idx}"`, không kiểm trùng ID và nhận mọi `float(hv)`. Đã siết validator trong `j14_weak_data_probes.py`: ép kiểu dict gốc/từng dòng, `item_id`/`query_id` duy nhất không rỗng, bắt buộc `group_id`/`scene_id` thật, ép miền nhị phân hữu hạn `{0, 1}` (loại `bool`/`str`/`NaN`/`Inf`/`7`/`0.5`/`-1`), kiểm tra cặp đối chứng `control_hits` bắt buộc theo probe (`F24/F21/F13`) & cấm orphan `control_hits`, đếm số mẫu hợp lệ (`>=20`) và số nhóm (`>=2`) **riêng cho từng model sau validation**, giữ nguyên `blocked_labels` khi thiếu/lỗi. Bổ sung `test_t10b_j14_strict_validation_regressions`. |
+
+**Phạm vi chạy lại sau 3 bản vá:** `0 GPU` bị ảnh hưởng (`J12`/`J13` đã hoàn tất trước khi gặp scalar `logit_scale`; `J11` và `J14` đang ở trạng thái khóa nhãn người `blocked_labels`). Đã chạy lại trên CPU: `j14_weak_data_probes`, `j16_finalize`, `pytest` (`14/14 passed`), `verify_v4.py` (`full` & `--export-only`), và `verify_v3.py --skip-live-tests`.

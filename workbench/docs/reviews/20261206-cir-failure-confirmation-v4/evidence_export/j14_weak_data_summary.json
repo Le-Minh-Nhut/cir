@@ -1,11 +1,12 @@
 {
   "protocol": "v4.0",
-  "timestamp_utc": "2026-12-09T10:20:45Z",
+  "timestamp_utc": "2026-12-09T11:00:01Z",
   "status": "blocked_labels",
   "direct_labels_ingest": {
     "status": "missing_file",
     "human_verified": false,
-    "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/labels/direct_weak_data_labels_v4.json"
+    "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/labels/direct_weak_data_labels_v4.json",
+    "rejected_failures": {}
   },
   "direct_human_metrics": {},
   "f13_descriptive": {

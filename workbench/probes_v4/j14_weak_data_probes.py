@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import argparse
 import csv
+import math
 import os
 import re
 import sys
 from collections import defaultdict
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -40,13 +41,44 @@ DIRECT_FIDS = ("F23", "F09", "F24", "F21", "F13")
 MIN_HUMAN_ITEMS_PER_FAILURE = 20
 _FORBIDDEN_LABEL_TOKENS = ("proxy", "vlm", "llm", "regex", "synthetic")
 
+DIRECT_PROBE_SPECS: Dict[str, Dict[str, Any]] = {
+    "F23": {"requires_paired_control": False, "allowed_domain": (0.0, 1.0)},
+    "F09": {"requires_paired_control": False, "allowed_domain": (0.0, 1.0)},
+    "F24": {"requires_paired_control": True, "allowed_domain": (0.0, 1.0)},
+    "F21": {"requires_paired_control": True, "allowed_domain": (0.0, 1.0)},
+    "F13": {"requires_paired_control": True, "allowed_domain": (0.0, 1.0)},
+}
+
+
+def _parse_binary_hit(val: Any) -> Optional[float]:
+    """Validate strictly finite binary score in {0, 1}, rejecting bool, str, NaN, Inf, and out-of-range values."""
+    if isinstance(val, bool) or not isinstance(val, (int, float, np.integer, np.floating)):
+        return None
+    f = float(val)
+    if not math.isfinite(f) or f not in (0.0, 1.0):
+        return None
+    return f
+
+
+def _validate_nonempty_str(val: Any) -> Optional[str]:
+    if not isinstance(val, str):
+        if isinstance(val, (int, np.integer)) and not isinstance(val, bool):
+            val = str(val)
+        else:
+            return None
+    s = val.strip()
+    return s if s else None
+
 
 def ingest_direct_human_labels(direct_labels_path: Path) -> Dict[str, Any]:
-    """Validate and aggregate human-verified direct weak-data labels with strict proxy/LLM refusal."""
+    """Validate schema, IDs, groups, value domain, paired controls, and per-model counts with strict proxy refusal."""
     if not direct_labels_path.is_file():
-        return {"status": "missing_file", "human_verified": False, "path": str(direct_labels_path), "by_failure": {}}
+        return {"status": "missing_file", "human_verified": False, "path": str(direct_labels_path), "by_failure": {}, "rejected_failures": {}}
 
     doc = read_json(direct_labels_path)
+    if not isinstance(doc, dict):
+        return {"status": "invalid_schema", "human_verified": False, "path": str(direct_labels_path), "by_failure": {}, "rejected_failures": {}}
+
     src = str(doc.get("label_source", "")).strip()
     src_low = src.lower()
     if src not in ALLOWED_PRODUCTION_LABEL_SOURCES or any(tok in src_low for tok in _FORBIDDEN_LABEL_TOKENS):
@@ -56,6 +88,7 @@ def ingest_direct_human_labels(direct_labels_path: Path) -> Dict[str, Any]:
             "path": str(direct_labels_path),
             "label_source": src,
             "by_failure": {},
+            "rejected_failures": {},
         }
     if not bool(doc.get("adjudication_complete", False)):
         return {
@@ -64,41 +97,169 @@ def ingest_direct_human_labels(direct_labels_path: Path) -> Dict[str, Any]:
             "path": str(direct_labels_path),
             "label_source": src,
             "by_failure": {},
+            "rejected_failures": {},
         }
 
-    failures_blob = doc.get("failures") or {}
+    failures_blob = doc.get("failures")
+    if not isinstance(failures_blob, dict):
+        return {
+            "status": "invalid_schema",
+            "human_verified": False,
+            "path": str(direct_labels_path),
+            "label_source": src,
+            "by_failure": {},
+            "rejected_failures": {},
+        }
+
     by_failure: Dict[str, Any] = {}
+    rejected_failures: Dict[str, Any] = {}
     for fid in DIRECT_FIDS:
-        raw_items = failures_blob.get(fid)
-        if not isinstance(raw_items, list) or len(raw_items) < MIN_HUMAN_ITEMS_PER_FAILURE:
+        if fid not in failures_blob:
             continue
-        # Validate every item carries human_verified=True (or top-level human source) and compute per-model + paired CIs
+        raw_items = failures_blob.get(fid)
+        spec = DIRECT_PROBE_SPECS[fid]
+        requires_ctrl = bool(spec["requires_paired_control"])
+        if not isinstance(raw_items, list):
+            rejected_failures[fid] = {
+                "status": "invalid_schema",
+                "n_raw_items": 0,
+                "n_valid_items": 0,
+                "per_model_valid_counts": {},
+                "validation_errors": [f"{fid}: expected list of items"],
+            }
+            continue
+
+        seen_ids: set = set()
+        validation_errors: List[str] = []
+        valid_item_ids: List[str] = []
         model_vals: Dict[str, List[float]] = defaultdict(list)
         model_ctrl: Dict[str, List[float]] = defaultdict(list)
+        model_missing_ctrl: Dict[str, int] = defaultdict(int)
         model_gids: Dict[str, List[str]] = defaultdict(list)
-        for idx, it in enumerate(raw_items):
-            gid = str(it.get("group_id") or it.get("scene_id") or it.get("item_id") or it.get("query_id") or f"{fid}_{idx}")
-            hits = it.get("model_hits")
-            ctrl = it.get("control_hits") or {}
-            if isinstance(hits, dict):
-                for mk, hv in hits.items():
-                    model_vals[str(mk)].append(float(hv))
-                    model_gids[str(mk)].append(gid)
-                    if isinstance(ctrl, dict) and mk in ctrl:
-                        model_ctrl[str(mk)].append(float(ctrl[mk]))
-            elif "correct" in it:
-                model_vals["overall"].append(float(it["correct"]))
-                model_gids["overall"].append(gid)
-                if "control_correct" in it:
-                    model_ctrl["overall"].append(float(it["control_correct"]))
 
-        if not model_vals:
+        for idx, it in enumerate(raw_items):
+            if not isinstance(it, dict):
+                validation_errors.append(f"row_{idx}:not_a_dict")
+                continue
+
+            raw_iid = it.get("item_id") if it.get("item_id") is not None else it.get("query_id")
+            iid = _validate_nonempty_str(raw_iid)
+            if iid is None:
+                validation_errors.append(f"row_{idx}:missing_item_id")
+                continue
+            if iid in seen_ids:
+                validation_errors.append(f"row_{idx}:duplicate_item_id:{iid}")
+                continue
+            seen_ids.add(iid)
+
+            raw_gid = it.get("group_id") if it.get("group_id") is not None else it.get("scene_id")
+            gid = _validate_nonempty_str(raw_gid)
+            if gid is None:
+                validation_errors.append(f"row_{idx}:missing_group_id:{iid}")
+                continue
+
+            has_model_hits = "model_hits" in it and it.get("model_hits") is not None
+            has_scalar_hit = "correct" in it and it.get("correct") is not None
+            if not has_model_hits and not has_scalar_hit:
+                validation_errors.append(f"row_{idx}:missing_hits_payload:{iid}")
+                continue
+
+            row_obs: List[Tuple[str, float, Optional[float]]] = []
+            row_ok = True
+            if has_model_hits:
+                hits = it.get("model_hits")
+                if not isinstance(hits, dict) or len(hits) == 0:
+                    validation_errors.append(f"row_{idx}:empty_or_invalid_model_hits:{iid}")
+                    row_ok = False
+                else:
+                    ctrl_raw = it.get("control_hits")
+                    if ctrl_raw is not None and not isinstance(ctrl_raw, dict):
+                        validation_errors.append(f"row_{idx}:invalid_control_hits_type:{iid}")
+                        row_ok = False
+                        ctrl_raw = {}
+                    ctrl_dict: Dict[str, Any] = ctrl_raw if isinstance(ctrl_raw, dict) else {}
+                    orphan_ctrl = set(ctrl_dict.keys()) - set(hits.keys())
+                    if orphan_ctrl:
+                        validation_errors.append(f"row_{idx}:orphan_control_keys:{sorted(orphan_ctrl)}")
+                        row_ok = False
+                    for mk_raw, hv_raw in hits.items():
+                        mk = _validate_nonempty_str(mk_raw)
+                        hv = _parse_binary_hit(hv_raw)
+                        if mk is None or hv is None:
+                            validation_errors.append(f"row_{idx}:invalid_hit_value:{mk_raw}={hv_raw!r}")
+                            row_ok = False
+                            continue
+                        cv: Optional[float] = None
+                        if mk in ctrl_dict:
+                            cv = _parse_binary_hit(ctrl_dict[mk])
+                            if cv is None:
+                                validation_errors.append(f"row_{idx}:invalid_control_value:{mk}={ctrl_dict[mk]!r}")
+                                row_ok = False
+                                continue
+                        elif requires_ctrl:
+                            validation_errors.append(f"row_{idx}:missing_required_paired_control:{mk}:{iid}")
+                            row_ok = False
+                            continue
+                        row_obs.append((mk, hv, cv))
+            else:
+                hv = _parse_binary_hit(it.get("correct"))
+                if hv is None:
+                    validation_errors.append(f"row_{idx}:invalid_correct_value:{it.get('correct')!r}")
+                    row_ok = False
+                cv = None
+                if "control_correct" in it and it.get("control_correct") is not None:
+                    cv = _parse_binary_hit(it.get("control_correct"))
+                    if cv is None:
+                        validation_errors.append(f"row_{idx}:invalid_control_correct:{it.get('control_correct')!r}")
+                        row_ok = False
+                elif requires_ctrl:
+                    validation_errors.append(f"row_{idx}:missing_required_paired_control:overall:{iid}")
+                    row_ok = False
+                if row_ok and hv is not None:
+                    row_obs.append(("overall", hv, cv))
+
+            if not row_ok or not row_obs:
+                continue
+            valid_item_ids.append(iid)
+            for mk, hv, cv in row_obs:
+                model_vals[mk].append(hv)
+                model_gids[mk].append(gid)
+                if cv is not None:
+                    model_ctrl[mk].append(cv)
+                else:
+                    model_missing_ctrl[mk] += 1
+
+        per_model_counts = {mk: len(vals) for mk, vals in sorted(model_vals.items())}
+        if not per_model_counts:
+            validation_errors.append(f"{fid}:no_valid_model_observations")
+        for mk, n_mk in per_model_counts.items():
+            if n_mk < MIN_HUMAN_ITEMS_PER_FAILURE:
+                validation_errors.append(f"{fid}:{mk}:insufficient_valid_items:{n_mk}<{MIN_HUMAN_ITEMS_PER_FAILURE}")
+            if len(set(model_gids[mk])) < 2:
+                validation_errors.append(f"{fid}:{mk}:insufficient_unique_groups:{len(set(model_gids[mk]))}<2")
+            n_ctrl_mk = len(model_ctrl.get(mk, []))
+            if requires_ctrl and n_ctrl_mk != n_mk:
+                validation_errors.append(f"{fid}:{mk}:missing_required_paired_controls:{n_ctrl_mk}/{n_mk}")
+            elif 0 < n_ctrl_mk < n_mk:
+                validation_errors.append(f"{fid}:{mk}:inconsistent_partial_paired_controls:{n_ctrl_mk}/{n_mk}")
+
+        if validation_errors:
+            rejected_failures[fid] = {
+                "F_id": fid,
+                "status": "validation_rejected_blocked",
+                "n_raw_items": len(raw_items),
+                "n_valid_items": len(valid_item_ids),
+                "per_model_valid_counts": per_model_counts,
+                "validation_errors": validation_errors[:25],
+                "n_validation_errors": len(validation_errors),
+            }
             continue
+
         per_model: Dict[str, Any] = {}
         for mk, vals in sorted(model_vals.items()):
             gids = model_gids[mk]
             ci = cluster_bootstrap_ci(vals, gids, n_boot=2000, seed=DEFAULT_BOOT_SEED)
-            entry: Dict[str, Any] = {"n": len(vals), **ci}
+            entry: Dict[str, Any] = {"n": len(vals), "n_groups": len(set(gids)), **ci}
             if len(model_ctrl.get(mk, [])) == len(vals):
                 entry["paired_vs_control"] = paired_cluster_bootstrap_ci(
                     vals, model_ctrl[mk], gids, n_boot=2000, seed=DEFAULT_BOOT_SEED
@@ -107,7 +268,10 @@ def ingest_direct_human_labels(direct_labels_path: Path) -> Dict[str, Any]:
         by_failure[fid] = {
             "F_id": fid,
             "status": "completed_human_verified",
-            "n_items": len(raw_items),
+            "n_items": len(valid_item_ids),
+            "n_raw_items": len(raw_items),
+            "per_model_valid_counts": per_model_counts,
+            "requires_paired_control": requires_ctrl,
             "label_source": src,
             "models": per_model,
         }
@@ -118,6 +282,7 @@ def ingest_direct_human_labels(direct_labels_path: Path) -> Dict[str, Any]:
         "path": str(direct_labels_path),
         "label_source": src,
         "by_failure": by_failure,
+        "rejected_failures": rejected_failures,
     }
 
 
@@ -213,6 +378,7 @@ def run_j14(run_root: Path, direct_labels_path: Path, skip_descriptive: bool = F
     write_heartbeat(hb, "j14_weak_data_probes", "ingest_direct_labels", 1, 3)
     direct_ingest = ingest_direct_human_labels(direct_labels_path)
     verified_fids = direct_ingest.get("by_failure", {})
+    rejected_fids = direct_ingest.get("rejected_failures", {})
 
     base_blockers = {
         "F23": ("blocked_labels", n_edir_test_gaze, "Only n=5 filtered genuine gaze items in EDIR test; lacks direct human gaze annotations distinguishing subject gaze from camera angle."),
@@ -233,7 +399,10 @@ def run_j14(run_root: Path, direct_labels_path: Path, skip_descriptive: bool = F
             })
         else:
             st_default, n_avail, rsn_default = base_blockers[fid]
-            if direct_ingest["status"] == "refused_non_human_label_source":
+            if fid in rejected_fids:
+                rej = rejected_fids[fid]
+                rsn_default = f"REJECTED invalid human direct labels (valid={rej['n_valid_items']}/{rej['n_raw_items']}, errors={rej['validation_errors'][:3]}); {rsn_default}"
+            elif direct_ingest["status"] == "refused_non_human_label_source":
                 rsn_default = f"REFUSED non-human label_source={direct_ingest.get('label_source')}; {rsn_default}"
             missing_rows.append({
                 "F_id": fid,

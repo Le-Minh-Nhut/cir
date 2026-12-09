@@ -506,6 +506,31 @@ def test_t9_state_hash_full_tensor_tail_sensitivity() -> None:
     assert _state_hash({"bf": bf}) != _state_hash({"bf": bf_mut})
     assert isinstance(_state_hash({"empty": torch.empty(0, dtype=torch.float32)}), str)
 
+    # 0-D scalar tensors (e.g., CLIP logit_scale, BatchNorm num_batches_tracked)
+    for dt, v1, v2 in [
+        (torch.float32, 2.5, 3.5),
+        (torch.int64, 7, 8),
+        (torch.bfloat16, 1.25, 2.25),
+        (torch.bool, True, False),
+    ]:
+        s1 = torch.tensor(v1, dtype=dt)
+        s2 = torch.tensor(v2, dtype=dt)
+        assert s1.ndim == 0 and s1.shape == ()
+        assert _state_hash({"s": s1}) != _state_hash({"s": s2})
+    assert _state_hash({"s": torch.tensor(2.5, dtype=torch.float32)}) != _state_hash({"s": torch.tensor([2.5], dtype=torch.float32)})
+
+    class _MiniCLIPWithScalar(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.logit_scale = torch.nn.Parameter(torch.tensor(4.60517, dtype=torch.float32))
+            self.bn = torch.nn.BatchNorm2d(2)
+            self.proj = torch.nn.Linear(4, 2)
+
+    sd1 = _MiniCLIPWithScalar().state_dict()
+    sd2 = {k: v.clone() for k, v in sd1.items()}
+    sd2["logit_scale"] = torch.tensor(4.99, dtype=torch.float32)
+    assert _state_hash(sd1) != _state_hash(sd2)
+
 
 # ---------------------------------------------------------------------------
 # T10: J14 strict human-label gate, proxy refusal, and direct-label ingest CLI
@@ -569,6 +594,132 @@ def test_t10_j14_human_label_gate_and_ingest(tmp_path: Path) -> None:
     s_full = read_json(rr / "j14_weak_data/j14_weak_data_summary.json")
     assert s_full["status"] == "completed"
     assert not (rr / "heartbeats/j14_weak_data_probes.terminal.json").is_file()
+
+
+def test_t10b_j14_strict_validation_regressions(tmp_path: Path) -> None:
+    from workbench.probes_v4.j14_weak_data_probes import ingest_direct_human_labels
+
+    def _valid_item(i: int, *, include_ctrl: bool = True, hit_a: int = 1, hit_b: int = 0) -> Dict[str, object]:
+        row: Dict[str, object] = {
+            "item_id": f"id_{i}",
+            "group_id": f"grp_{i % 4}",
+            "model_hits": {"clip4cir": hit_a, "conesep": hit_b},
+        }
+        if include_ctrl:
+            row["control_hits"] = {"clip4cir": 0, "conesep": 0}
+        return row
+
+    base_out = tmp_path / "j14_out"
+    base_out.mkdir(parents=True, exist_ok=True)
+
+    # 1) 19 empty dicts + 1 valid row MUST stay blocked
+    sparse_p = tmp_path / "sparse.json"
+    atomic_write_json(sparse_p, {
+        "label_source": "human_blind_dual_adjudicated",
+        "adjudication_complete": True,
+        "failures": {"F23": [{} for _ in range(19)] + [_valid_item(0, include_ctrl=False)]},
+    })
+    r_sparse = ingest_direct_human_labels(sparse_p)
+    assert r_sparse["by_failure"] == {}
+    assert "F23" in r_sparse["rejected_failures"]
+
+    # 2) Duplicate item_id -> rejected
+    dup_p = tmp_path / "dup.json"
+    dup_items = [_valid_item(i, include_ctrl=False) for i in range(20)]
+    dup_items[5]["item_id"] = "id_0"
+    atomic_write_json(dup_p, {
+        "label_source": "human_blind_dual_adjudicated",
+        "adjudication_complete": True,
+        "failures": {"F23": dup_items},
+    })
+    assert ingest_direct_human_labels(dup_p)["by_failure"] == {}
+
+    # 3) Missing group_id (no synthetic fallback allowed) -> rejected
+    nogrp_p = tmp_path / "nogrp.json"
+    nogrp_items = [_valid_item(i, include_ctrl=False) for i in range(20)]
+    del nogrp_items[3]["group_id"]
+    atomic_write_json(nogrp_p, {
+        "label_source": "human_blind_dual_adjudicated",
+        "adjudication_complete": True,
+        "failures": {"F23": nogrp_items},
+    })
+    assert ingest_direct_human_labels(nogrp_p)["by_failure"] == {}
+
+    # 4) Out-of-domain / non-finite / bool / string hits (hit=7, NaN, bool, 0.5, -1) -> rejected
+    for bad_val in (7, -1, 0.5, True, "1", float("nan")):
+        bad_items = [_valid_item(i, include_ctrl=False) for i in range(20)]
+        bad_items[0]["model_hits"] = {"clip4cir": bad_val}
+        bad_p = tmp_path / f"bad_{type(bad_val).__name__}.json"
+        if isinstance(bad_val, float) and bad_val != bad_val:
+            bad_p.write_text('{"label_source": "human_blind_dual_adjudicated", "adjudication_complete": true, "failures": {"F23": [{"item_id": "x0", "group_id": "g0", "model_hits": {"clip4cir": NaN}}]}}')
+        else:
+            atomic_write_json(bad_p, {
+                "label_source": "human_blind_dual_adjudicated",
+                "adjudication_complete": True,
+                "failures": {"F23": bad_items},
+            })
+        assert ingest_direct_human_labels(bad_p)["by_failure"] == {}
+
+    # 5) Per-model count check: clip4cir has 20 valid items across 2 groups, conesep only 5 (<20) -> rejected
+    unbal_p = tmp_path / "unbal.json"
+    unbal_items = []
+    for i in range(20):
+        mh = {"clip4cir": 1} if i >= 5 else {"clip4cir": 1, "conesep": 0}
+        unbal_items.append({"item_id": f"u_{i}", "group_id": f"g_{i % 3}", "model_hits": mh})
+    atomic_write_json(unbal_p, {
+        "label_source": "human_blind_dual_adjudicated",
+        "adjudication_complete": True,
+        "failures": {"F23": unbal_items},
+    })
+    r_unbal = ingest_direct_human_labels(unbal_p)
+    assert r_unbal["by_failure"] == {}
+    assert any("conesep:insufficient_valid_items:5<20" in e for e in r_unbal["rejected_failures"]["F23"]["validation_errors"])
+
+    # 6) Paired-control enforcement on F13 (missing control_hits / partial control_hits) & orphan control_hits on F23
+    f13_no_ctrl_p = tmp_path / "f13_no_ctrl.json"
+    atomic_write_json(f13_no_ctrl_p, {
+        "label_source": "human_blind_dual_adjudicated",
+        "adjudication_complete": True,
+        "failures": {"F13": [_valid_item(i, include_ctrl=False) for i in range(20)]},
+    })
+    assert ingest_direct_human_labels(f13_no_ctrl_p)["by_failure"] == {}
+
+    f13_partial_ctrl_p = tmp_path / "f13_partial_ctrl.json"
+    f13_partial = [_valid_item(i, include_ctrl=True) for i in range(20)]
+    f13_partial[2]["control_hits"] = {"clip4cir": 0}
+    atomic_write_json(f13_partial_ctrl_p, {
+        "label_source": "human_blind_dual_adjudicated",
+        "adjudication_complete": True,
+        "failures": {"F13": f13_partial},
+    })
+    assert ingest_direct_human_labels(f13_partial_ctrl_p)["by_failure"] == {}
+
+    f23_orphan_ctrl_p = tmp_path / "f23_orphan_ctrl.json"
+    f23_orphan = [_valid_item(i, include_ctrl=False) for i in range(20)]
+    f23_orphan[0]["control_hits"] = {"sprc": 0}
+    atomic_write_json(f23_orphan_ctrl_p, {
+        "label_source": "human_blind_dual_adjudicated",
+        "adjudication_complete": True,
+        "failures": {"F23": f23_orphan},
+    })
+    assert ingest_direct_human_labels(f23_orphan_ctrl_p)["by_failure"] == {}
+
+    # 7) Valid F23 accepted cleanly while others absent -> by_failure has ['F23'], run_j14 remains blocked_labels
+    good_p = tmp_path / "good_f23_only.json"
+    atomic_write_json(good_p, {
+        "label_source": "human_blind_dual_adjudicated",
+        "adjudication_complete": True,
+        "failures": {"F23": [_valid_item(i, include_ctrl=False) for i in range(20)]},
+    })
+    r_good = ingest_direct_human_labels(good_p)
+    assert list(r_good["by_failure"].keys()) == ["F23"]
+    assert r_good["by_failure"]["F23"]["n_items"] == 20
+    rr_partial = tmp_path / "j14_partial_good"
+    subprocess.run(
+        [CTL_PYTHON, "-m", "workbench.probes_v4.j14_weak_data_probes", "--run-root", str(rr_partial), "--direct-labels-path", str(good_p), "--skip-descriptive"],
+        cwd=str(REPO_ROOT), check=True,
+    )
+    assert read_json(rr_partial / "j14_weak_data/j14_weak_data_summary.json")["status"] == "blocked_labels"
 
 
 # ---------------------------------------------------------------------------
@@ -666,7 +817,60 @@ def test_t11_j11_official_entrypoint_loo_and_resume(tmp_path: Path) -> None:
         _mk_eval_ep("tu_blk", "black", "long_sleeve", 0, 0),
         _mk_eval_ep("tu_red", "red", "long_sleeve", 1, 0),
     ]
-    v05_split = {
+
+    # Disjoint train_combo episodes exposing ONLY "blue+short_sleeve", plus held-out & leaky attempts to test filtering
+    train_combo = []
+    for k in range(3):
+        r_tc = f"tc_ref_{k}"
+        p_tc = f"tc_pos_{k}"
+        for iid, ci, si in [(r_tc, 2, 1), (p_tc, 2, 1)]:
+            img_ids.append(iid)
+            img_embs_list.append(_vec(ci, si))
+            items_truth[f"slot_{iid}"] = {
+                "episode_id": f"ep_tc_{k}",
+                "combination_id": "blue+short_sleeve",
+                "candidates_by_id": {
+                    iid: {"verified_truth": {"color": "blue", "sleeve_length": "short_sleeve", "pattern": "solid"}}
+                },
+            }
+        train_combo.append({
+            "episode_id": f"ep_tc_{k}",
+            "combination_key": "color=blue__style=short_sleeve",
+            "combination_id": "blue+short_sleeve",
+            "color": "blue",
+            "style": "short_sleeve",
+            "group_id": f"g_tc_{k}",
+            "ref_id": r_tc,
+            "pos_id": p_tc,
+            "text_A": "is blue",
+            "text_B": "has short_sleeve",
+        })
+    train_combo.append({
+        "episode_id": "ep_tc_heldout_blk",
+        "combination_key": "color=black__style=long_sleeve",
+        "combination_id": "black+long_sleeve",
+        "color": "black",
+        "style": "long_sleeve",
+        "group_id": "g_tc_blk",
+        "ref_id": "tr_ref_0",
+        "pos_id": "tr_blk_0",
+        "text_A": "is black",
+        "text_B": "has long_sleeve",
+    })
+    train_combo.append({
+        "episode_id": "ep_tc_leak_grp",
+        "combination_key": "color=black__style=short_sleeve",
+        "combination_id": "black+short_sleeve",
+        "color": "black",
+        "style": "short_sleeve",
+        "group_id": "g_ts",
+        "ref_id": "tr_ref_1",
+        "pos_id": "tr_blk_1",
+        "text_A": "is black",
+        "text_B": "has short_sleeve",
+    })
+
+    v05_split_no_combo = {
         "unseen_test_keys": ["color=black__style=long_sleeve", "color=red__style=long_sleeve"],
         "unseen_dev_keys": ["color=red__style=long_sleeve"],
         "train_combo": [],
@@ -676,6 +880,7 @@ def test_t11_j11_official_entrypoint_loo_and_resume(tmp_path: Path) -> None:
         "test_seen": test_seen,
         "test_unseen": test_unseen,
     }
+    v05_split = {**v05_split_no_combo, "train_combo": train_combo}
 
     q_texts = [
         "is red", "is black", "is blue", "has long_sleeve", "has short_sleeve",
@@ -702,6 +907,22 @@ def test_t11_j11_official_entrypoint_loo_and_resume(tmp_path: Path) -> None:
     human_lbl = tmp_path / "human_lbl.json"
     atomic_write_json(human_lbl, {"label_source": "human_blind_dual_adjudicated", "label_status": "verified_human", "items": items_truth})
 
+    # 2a. Zero train_combo exposure -> fold_seen is EMPTY and unexposed test combos go to other_unseen
+    zero_rr = tmp_path / "loo_zero_combo"
+    res_zero = run_train_official(
+        zero_rr, human_lbl, v05_split_override=v05_split_no_combo, feature_bank_dir=fb_dir,
+        models=("clip4cir",), seeds=(42,), epochs=2, batch_size=2,
+        loo_folds=("black+long_sleeve", "red+long_sleeve"),
+    )
+    assert res_zero["status"] == "completed" and len(res_zero["runs"]) == 2
+    r_zero_blk = [r for r in res_zero["runs"] if r["fold_key"] == "black+long_sleeve"][0]
+    assert r_zero_blk["exposed_train_combos"] == []
+    assert r_zero_blk["seen_combos"] == []
+    assert r_zero_blk["n_test_seen"] == 0 and r_zero_blk["test_seen_exact_11"] is None
+    assert r_zero_blk["other_unseen_combos"] == ["blue+short_sleeve", "red+long_sleeve"]
+    assert r_zero_blk["n_test_other_unseen"] == 2
+
+    # 2b. With train_combo exposing "blue+short_sleeve" and >=2 unseen combos: seen vs other_unseen separated strictly
     full_rr = tmp_path / "loo_full"
     res_full = run_train_official(
         full_rr, human_lbl, v05_split_override=v05_split, feature_bank_dir=fb_dir,
@@ -709,7 +930,20 @@ def test_t11_j11_official_entrypoint_loo_and_resume(tmp_path: Path) -> None:
         loo_folds=("black+long_sleeve", "red+long_sleeve"),
     )
     assert res_full["status"] == "completed" and len(res_full["runs"]) == 2
-    assert all(r["test_seen_exact_11"] is not None for r in res_full["runs"])
+    by_fold = {r["fold_key"]: r for r in res_full["runs"]}
+    for fk, exp_other in [("black+long_sleeve", ["red+long_sleeve"]), ("red+long_sleeve", ["black+long_sleeve"])]:
+        rf = by_fold[fk]
+        assert rf["exposed_train_combos"] == ["blue+short_sleeve"]
+        assert rf["seen_combos"] == ["blue+short_sleeve"]
+        assert rf["other_unseen_combos"] == exp_other
+        assert rf["n_test_unseen"] == 1 and rf["n_test_seen"] == 1 and rf["n_test_other_unseen"] == 1
+        assert rf["test_seen_exact_11"] is not None and rf["test_other_unseen_exact_11"] is not None
+        da = rf["disjointness_audit"]
+        assert da["heldout_not_in_train_exposure"] is True
+        assert da["seen_subset_of_train_exposure"] is True
+        assert da["other_unseen_disjoint_from_train_exposure"] is True
+        assert da["train_eval_img_overlap"] == 0 and da["train_eval_group_overlap"] == 0
+        assert da["unseen_vs_seen_group_overlap"] == 0 and da["unseen_vs_other_unseen_group_overlap"] == 0
 
     # 3. Interrupt after 2 epochs -> in_progress_resumable, then resume -> identical final hashes!
     part_rr = tmp_path / "loo_resume"

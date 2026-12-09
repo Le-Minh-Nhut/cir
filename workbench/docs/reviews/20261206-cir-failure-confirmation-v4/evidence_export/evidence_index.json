@@ -1,6 +1,6 @@
 {
   "run_id": "20261206_confirm_v4",
-  "generated_utc": "2026-12-09T10:22:51Z",
+  "generated_utc": "2026-12-09T11:00:07Z",
   "n_files": 44,
   "files": [
     {
@@ -145,8 +145,8 @@
     },
     {
       "name": "j14_weak_data_summary.json",
-      "sha256": "2b18f3c5d9c47785009fee2329e6715aa31d74303c159bb594de721a5c3099af",
-      "bytes": 13096
+      "sha256": "5b13be835adb94b3de01ffbf7d7d760dc4b2f746c042dac2f6b151001d935c8a",
+      "bytes": 13125
     },
     {
       "name": "j14_pinpoint_f13_descriptive.csv",
@@ -175,12 +175,12 @@
     },
     {
       "name": "FINAL_STATUS.json",
-      "sha256": "0b582c166c94e5c929b4082693ece7e9b77747289b76dfe60fc95e59653dd953",
+      "sha256": "11edbabdb03ecec129cad8b1b1758a94275b2144823276acb04656a143bb8e36",
       "bytes": 3564
     },
     {
       "name": "failure_status_F01_F29_v4.json",
-      "sha256": "1cea51cf1298a22acb8790f80c67e806f53d66587083b77786cdaed6d91719f6",
+      "sha256": "05e0973b03532107986dfb26853c63895cb6df69f1e4915cfb6fc67df08af210",
       "bytes": 37686
     },
     {
@@ -195,32 +195,32 @@
     },
     {
       "name": "j12_clip4cir_per_query_eval.jsonl.gz",
-      "sha256": "242f2bf2083000af8f47d50574e8c59d5277b44eaaffbd7dd0a2b33d0cc2b8dc",
+      "sha256": "5b4d9ce2b819647d587a661957379eb0f5f1bc67b81a996bb988d17db81edc3a",
       "bytes": 115104
     },
     {
       "name": "j13_clip4cir_per_query.jsonl.gz",
-      "sha256": "a1864f33e686d65d14781016264ce40e4c03925efd839288414a44cf3be3d712",
+      "sha256": "6e96f4caf388f12e5e445f75b7831745217e804f27db4f323de76cb7899dd064",
       "bytes": 60625
     },
     {
       "name": "j12_conesep_per_query_eval.jsonl.gz",
-      "sha256": "62be8ca7d03d3fcb43cbd7e89533d4766df3f2a2f1c782c68a99bf287e7738a8",
+      "sha256": "ffef707d862f7152c83f3b0b35bac2c06c6442cd3c5b551f4094767e2b4c3cc3",
       "bytes": 114299
     },
     {
       "name": "j13_conesep_per_query.jsonl.gz",
-      "sha256": "8b5fcf979974eba4e70b120fdf45e23aa0eaaf7e13f95b9b458bff9b7671cd06",
+      "sha256": "d2a4d2ce10ce42ca2a57119c1bf5757a4c3a17385b6b6edb1b8c2c106bed5975",
       "bytes": 65611
     },
     {
       "name": "j12_sprc_per_query_eval.jsonl.gz",
-      "sha256": "ed47ab7328899a55f116d85d68c4d38cffd09f910eac0acccb34483825444a8d",
+      "sha256": "c4f4b3d94f783b39a3c3b9ecf8369d6834fa8f4ca19538e6bc0a1b499cef8425",
       "bytes": 118806
     },
     {
       "name": "j13_sprc_per_query.jsonl.gz",
-      "sha256": "a2c6315a01343174c15b96bb9f806a6e1797408816f4fd7930ddec9656a56e3d",
+      "sha256": "4407c35183bbbcad8d61b67552211ea17e8a5f785a68a82637cde1fba8dfb2dc",
       "bytes": 58507
     }
   ]

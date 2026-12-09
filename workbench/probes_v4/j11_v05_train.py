@@ -198,6 +198,7 @@ def train_v05_head_loop(
     resume_checkpoint: Optional[Path] = None,
     device_str: str = "cpu",
     test_seen_episodes: Optional[Sequence[Dict[str, Any]]] = None,
+    test_other_unseen_episodes: Optional[Sequence[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Train ResidualCombinerHead with v05_repaired_v3.multi_positive_masked_infonce + full optimizer/RNG/sampler resume."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -368,7 +369,9 @@ def train_v05_head_loop(
 
     stats = compute_v05_combo_stats(test_recs, score_key="exact_11", n_boot=500, seed=seed) if test_recs else {}
     seen_recs = _eval_split(test_seen_episodes, use_head=True) if test_seen_episodes else []
+    other_unseen_recs = _eval_split(test_other_unseen_episodes, use_head=True) if test_other_unseen_episodes else []
     seen_acc = float(np.mean([r["exact_11"] for r in seen_recs])) if seen_recs else None
+    other_unseen_acc = float(np.mean([r["exact_11"] for r in other_unseen_recs])) if other_unseen_recs else None
     unseen_acc = float(np.mean([r["exact_11"] for r in test_recs])) if test_recs else 0.0
     return {
         "model_name": model_name,
@@ -384,8 +387,12 @@ def train_v05_head_loop(
         "total_exposures": total_exposures,
         "skipped_uninformative": skipped_uninformative,
         "dev_curve": dev_curve,
+        "n_test_unseen": len(test_recs),
+        "n_test_seen": len(seen_recs),
+        "n_test_other_unseen": len(other_unseen_recs),
         "test_exact_11": unseen_acc,
         "test_seen_exact_11": seen_acc,
+        "test_other_unseen_exact_11": other_unseen_acc,
         "seen_minus_unseen": (None if seen_acc is None else float(seen_acc - unseen_acc)),
         "fixed_baselines": fixed_baselines,
         "combo_stats": stats,
@@ -396,6 +403,37 @@ def train_v05_head_loop(
 
 def _extract_combo_id(ep: Dict[str, Any]) -> str:
     return str(ep.get("combination_id") or normalize_combination_id(ep.get("combination_key", "")))
+
+
+def _episode_imgs(ep: Dict[str, Any]) -> set:
+    out: set = set()
+    for k in ("ref_id", "pos_id", "neg_id", "neg_10", "neg_01", "neg_00"):
+        if ep.get(k):
+            out.add(str(ep[k]))
+    for pid in ep.get("pool_ids") or []:
+        if pid:
+            out.add(str(pid))
+    for st_id in (ep.get("states") or {}).values():
+        if st_id:
+            out.add(str(st_id))
+    return out
+
+
+def _episode_group(ep: Dict[str, Any]) -> Optional[str]:
+    g = ep.get("group_id") or ep.get("source_group_id")
+    if g is None:
+        return None
+    gs = str(g).strip()
+    return gs if gs else None
+
+
+def _style_axis_and_val(raw_style: str) -> Tuple[Optional[str], str]:
+    norm_s = normalize_combination_id(f"x+{raw_style}").split("+", 1)[1] if "+" not in str(raw_style) else str(raw_style).strip().lower()
+    if norm_s in SLEEVE_VALUES:
+        return "sleeve_length", norm_s
+    if norm_s in PATTERN_VALUES:
+        return "pattern", norm_s
+    return None, norm_s
 
 
 def run_train_official(
@@ -460,18 +498,10 @@ def run_train_official(
     all_dev = list(v05_split.get("dev_seen", [])) + list(v05_split.get("dev_unseen", []))
     all_test = list(v05_split.get("test_seen", [])) + list(v05_split.get("test_unseen", []))
 
-    base_single_samples: List[Dict[str, Any]] = []
-    for s in raw_train_single:
-        raw_ax = str(s.get("axis") or s.get("attr_type") or "color")
-        val = str(s.get("value") or s.get("attr_val") or "")
-        if raw_ax == "style":
-            ax = "sleeve_length" if val in SLEEVE_VALUES else ("pattern" if val in PATTERN_VALUES else "sleeve_length")
-        else:
-            ax = raw_ax
-        base_single_samples.append({"ref_id": s["ref_id"], "pos_id": s["pos_id"], "text": s["text"], "axis": ax, "value": val})
-
     default_folds = [normalize_combination_id(k) for k in v05_split.get("unseen_test_keys", [])]
     folds_use = [normalize_combination_id(k) for k in loo_folds] if loo_folds else (default_folds or ["canonical_unseen"])
+    unseen_test_set = {normalize_combination_id(k) for k in v05_split.get("unseen_test_keys", [])}
+    unseen_dev_set = {normalize_combination_id(k) for k in v05_split.get("unseen_dev_keys", [])}
 
     fb_dir = feature_bank_dir if feature_bank_dir is not None else (out_dir / "feature_banks")
     run_logs: List[Dict[str, Any]] = []
@@ -488,20 +518,102 @@ def run_train_official(
         txt_map = {t: q_tx_embs[i] for i, t in enumerate(q_texts)}
 
         for fold_key in folds_use:
-            fold_unseen = [e for e in all_test if _extract_combo_id(e) == fold_key] or list(v05_split.get("test_unseen", []))
-            fold_seen = [e for e in all_test if _extract_combo_id(e) != fold_key] or list(v05_split.get("test_seen", []))
-            fold_dev = [e for e in all_dev if _extract_combo_id(e) != fold_key] or list(v05_split.get("dev_unseen", []))
-            # Exclude held-out combination from any extra combo supervision (keep train_single atomic supervision)
-            held_imgs = {str(x) for e in fold_unseen for x in [e.get("ref_id")] + list(e.get("pool_ids", [])) if x}
-            fold_train = [s for s in base_single_samples if str(s["ref_id"]) not in held_imgs and str(s["pos_id"]) not in held_imgs]
+            fold_excluded_combos = {fold_key} | unseen_test_set | unseen_dev_set
+            fold_unseen = [e for e in all_test if _extract_combo_id(e) == fold_key]
+            if not fold_unseen and fold_key == "canonical_unseen":
+                fold_unseen = list(v05_split.get("test_unseen", []))
+            fold_dev = [e for e in all_dev if _extract_combo_id(e) != fold_key]
+
+            eval_eps_all = all_test + fold_dev
+            eval_imgs = {img for ep in eval_eps_all for img in _episode_imgs(ep)}
+            eval_groups = {g for ep in eval_eps_all for g in [_episode_group(ep)] if g}
+
+            kept_train_combo: List[Dict[str, Any]] = []
             for ep in raw_train_combo:
-                if _extract_combo_id(ep) == fold_key:
+                cid = _extract_combo_id(ep)
+                if cid in fold_excluded_combos:
                     continue
-                if any(str(ep.get(k)) in held_imgs for k in ("ref_id", "pos_id") if ep.get(k)):
+                if _episode_imgs(ep) & eval_imgs:
                     continue
-                # Include atomic color-supervised positive anchor if verified truth exists
-                if ep.get("text_A") and ep.get("color"):
-                    fold_train.append({"ref_id": ep["ref_id"], "pos_id": ep["pos_id"], "text": ep["text_A"], "axis": "color", "value": ep["color"]})
+                eg = _episode_group(ep)
+                if eg is not None and eg in eval_groups:
+                    continue
+                kept_train_combo.append(ep)
+
+            fold_train: List[Dict[str, Any]] = []
+            for s in raw_train_single:
+                s_imgs = _episode_imgs(s)
+                sg = _episode_group(s)
+                if s_imgs & eval_imgs:
+                    continue
+                if sg is not None and sg in eval_groups:
+                    continue
+                raw_ax = str(s.get("axis") or s.get("attr_type") or "color")
+                val = str(s.get("value") or s.get("attr_val") or "")
+                if raw_ax == "style":
+                    ax = "sleeve_length" if val in SLEEVE_VALUES else ("pattern" if val in PATTERN_VALUES else "sleeve_length")
+                else:
+                    ax = raw_ax
+                if str(s["text"]) in txt_map:
+                    fold_train.append({"ref_id": s["ref_id"], "pos_id": s["pos_id"], "text": s["text"], "axis": ax, "value": val, "group_id": sg})
+
+            # Expose combo-supervised samples strictly from non-held-out train_combo & compute ACTUAL combo exposure
+            exposed_train_combos_set: set = set()
+            for ep in kept_train_combo:
+                added_for_ep = False
+                cid = _extract_combo_id(ep)
+                eg = _episode_group(ep)
+                if ep.get("text_A") and str(ep["text_A"]) in txt_map and ep.get("color"):
+                    fold_train.append({"ref_id": ep["ref_id"], "pos_id": ep["pos_id"], "text": ep["text_A"], "axis": "color", "value": str(ep["color"]).strip().lower(), "group_id": eg})
+                    added_for_ep = True
+                if ep.get("text_B") and str(ep["text_B"]) in txt_map and ep.get("style"):
+                    st_ax, st_val = _style_axis_and_val(str(ep["style"]))
+                    if st_ax is not None:
+                        fold_train.append({"ref_id": ep["ref_id"], "pos_id": ep["pos_id"], "text": ep["text_B"], "axis": st_ax, "value": st_val, "group_id": eg})
+                        added_for_ep = True
+                if added_for_ep and cid:
+                    exposed_train_combos_set.add(cid)
+
+            exposed_train_combos = sorted(exposed_train_combos_set)
+            fold_seen = [e for e in all_test if _extract_combo_id(e) in exposed_train_combos_set and _extract_combo_id(e) != fold_key]
+            fold_other_unseen = [e for e in all_test if _extract_combo_id(e) != fold_key and _extract_combo_id(e) not in exposed_train_combos_set]
+
+            seen_combos = sorted({_extract_combo_id(e) for e in fold_seen})
+            other_unseen_combos = sorted({_extract_combo_id(e) for e in fold_other_unseen})
+            train_imgs_used = {str(x[k]) for x in fold_train for k in ("ref_id", "pos_id") if x.get(k)} | {
+                img for ep in kept_train_combo for img in _episode_imgs(ep)
+            }
+            train_groups_used = {str(x["group_id"]) for x in fold_train if x.get("group_id")} | {
+                g for ep in kept_train_combo for g in [_episode_group(ep)] if g
+            }
+            unseen_groups = {g for ep in fold_unseen for g in [_episode_group(ep)] if g}
+            seen_groups = {g for ep in fold_seen for g in [_episode_group(ep)] if g}
+            other_unseen_groups = {g for ep in fold_other_unseen for g in [_episode_group(ep)] if g}
+            unseen_imgs = {img for ep in fold_unseen for img in _episode_imgs(ep)}
+            seen_imgs = {img for ep in fold_seen for img in _episode_imgs(ep)}
+            other_unseen_imgs = {img for ep in fold_other_unseen for img in _episode_imgs(ep)}
+
+            disjointness_audit = {
+                "heldout_not_in_train_exposure": fold_key not in exposed_train_combos_set,
+                "seen_subset_of_train_exposure": set(seen_combos) <= exposed_train_combos_set,
+                "other_unseen_disjoint_from_train_exposure": set(other_unseen_combos).isdisjoint(exposed_train_combos_set),
+                "train_eval_img_overlap": len(train_imgs_used & eval_imgs),
+                "train_eval_group_overlap": len(train_groups_used & eval_groups),
+                "unseen_vs_seen_group_overlap": len(unseen_groups & seen_groups),
+                "unseen_vs_other_unseen_group_overlap": len(unseen_groups & other_unseen_groups),
+                "unseen_vs_seen_img_overlap": len(unseen_imgs & seen_imgs),
+                "unseen_vs_other_unseen_img_overlap": len(unseen_imgs & other_unseen_imgs),
+            }
+            if not (
+                disjointness_audit["heldout_not_in_train_exposure"]
+                and disjointness_audit["seen_subset_of_train_exposure"]
+                and disjointness_audit["other_unseen_disjoint_from_train_exposure"]
+                and disjointness_audit["train_eval_img_overlap"] == 0
+                and disjointness_audit["train_eval_group_overlap"] == 0
+                and disjointness_audit["unseen_vs_seen_group_overlap"] == 0
+                and disjointness_audit["unseen_vs_other_unseen_group_overlap"] == 0
+            ):
+                raise ValueError(f"V05 LOO fold={fold_key} disjointness violation: {disjointness_audit}")
 
             for sd in seeds:
                 job_i += 1
@@ -523,6 +635,7 @@ def run_train_official(
                     dev_episodes=fold_dev,
                     test_episodes=fold_unseen,
                     test_seen_episodes=fold_seen,
+                    test_other_unseen_episodes=fold_other_unseen,
                     truth_by_img=truth_by_img,
                     out_dir=fold_dir,
                     model_name=mk,
@@ -535,6 +648,10 @@ def run_train_official(
                     resume_checkpoint=(resume_pt if resume_pt.is_file() else None),
                 )
                 res["fold_key"] = fold_key
+                res["exposed_train_combos"] = exposed_train_combos
+                res["seen_combos"] = seen_combos
+                res["other_unseen_combos"] = other_unseen_combos
+                res["disjointness_audit"] = disjointness_audit
                 atomic_write_json(fold_done_p, res)
                 run_logs.append(res)
 
@@ -544,12 +661,14 @@ def run_train_official(
         sub = [r for r in run_logs if r["model_name"] == mk and r.get("completed")]
         if sub:
             seen_vals = [float(r["test_seen_exact_11"]) for r in sub if r.get("test_seen_exact_11") is not None]
+            other_unseen_vals = [float(r["test_other_unseen_exact_11"]) for r in sub if r.get("test_other_unseen_exact_11") is not None]
             unseen_vals = [float(r["test_exact_11"]) for r in sub]
             smu_vals = [float(r["seen_minus_unseen"]) for r in sub if r.get("seen_minus_unseen") is not None]
             per_model_agg[mk] = {
                 "n_completed_runs": len(sub),
                 "mean_test_unseen_exact_11": float(np.mean(unseen_vals)),
                 "mean_test_seen_exact_11": (float(np.mean(seen_vals)) if seen_vals else None),
+                "mean_test_other_unseen_exact_11": (float(np.mean(other_unseen_vals)) if other_unseen_vals else None),
                 "mean_seen_minus_unseen": (float(np.mean(smu_vals)) if smu_vals else None),
             }
 
