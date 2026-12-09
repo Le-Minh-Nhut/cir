@@ -1,0 +1,522 @@
+{
+  "protocol": "v4.0",
+  "timestamp_utc": "2026-12-09T10:20:45Z",
+  "status": "blocked_labels",
+  "direct_labels_ingest": {
+    "status": "missing_file",
+    "human_verified": false,
+    "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/labels/direct_weak_data_labels_v4.json"
+  },
+  "direct_human_metrics": {},
+  "f13_descriptive": {
+    "clip4cir": {
+      "Complement": {
+        "n": 70,
+        "raw_r1": 0.05714285714285714,
+        "raw_r10": 0.4
+      },
+      "Context Fit": {
+        "n": 508,
+        "raw_r1": 0.08858267716535433,
+        "raw_r10": 0.5
+      },
+      "Explore": {
+        "n": 33,
+        "raw_r1": 0.06060606060606061,
+        "raw_r10": 0.42424242424242425
+      },
+      "Negation": {
+        "n": 53,
+        "raw_r1": 0.018867924528301886,
+        "raw_r10": 0.39622641509433965
+      },
+      "Swap": {
+        "n": 673,
+        "raw_r1": 0.1277860326894502,
+        "raw_r10": 0.6151560178306092
+      }
+    },
+    "encoder": {
+      "Complement": {
+        "n": 70,
+        "raw_r1": 0.02857142857142857,
+        "raw_r10": 0.42857142857142855
+      },
+      "Context Fit": {
+        "n": 508,
+        "raw_r1": 0.1062992125984252,
+        "raw_r10": 0.547244094488189
+      },
+      "Explore": {
+        "n": 33,
+        "raw_r1": 0.12121212121212122,
+        "raw_r10": 0.5757575757575758
+      },
+      "Negation": {
+        "n": 53,
+        "raw_r1": 0.018867924528301886,
+        "raw_r10": 0.5094339622641509
+      },
+      "Swap": {
+        "n": 673,
+        "raw_r1": 0.10846953937592868,
+        "raw_r10": 0.674591381872214
+      }
+    },
+    "tgcir": {
+      "Complement": {
+        "n": 70,
+        "raw_r1": 0.02857142857142857,
+        "raw_r10": 0.32857142857142857
+      },
+      "Context Fit": {
+        "n": 508,
+        "raw_r1": 0.08661417322834646,
+        "raw_r10": 0.5807086614173228
+      },
+      "Explore": {
+        "n": 33,
+        "raw_r1": 0.15151515151515152,
+        "raw_r10": 0.5151515151515151
+      },
+      "Negation": {
+        "n": 53,
+        "raw_r1": 0.0,
+        "raw_r10": 0.39622641509433965
+      },
+      "Swap": {
+        "n": 673,
+        "raw_r1": 0.09806835066864784,
+        "raw_r10": 0.6404160475482912
+      }
+    },
+    "limn": {
+      "Complement": {
+        "n": 70,
+        "raw_r1": 0.04285714285714286,
+        "raw_r10": 0.45714285714285713
+      },
+      "Context Fit": {
+        "n": 508,
+        "raw_r1": 0.08661417322834646,
+        "raw_r10": 0.594488188976378
+      },
+      "Explore": {
+        "n": 33,
+        "raw_r1": 0.18181818181818182,
+        "raw_r10": 0.5454545454545454
+      },
+      "Negation": {
+        "n": 53,
+        "raw_r1": 0.018867924528301886,
+        "raw_r10": 0.4528301886792453
+      },
+      "Swap": {
+        "n": 673,
+        "raw_r1": 0.1426448736998514,
+        "raw_r10": 0.7355126300148589
+      }
+    },
+    "clvcnet": {
+      "Complement": {
+        "n": 70,
+        "raw_r1": 0.014285714285714285,
+        "raw_r10": 0.11428571428571428
+      },
+      "Context Fit": {
+        "n": 508,
+        "raw_r1": 0.013779527559055118,
+        "raw_r10": 0.09448818897637795
+      },
+      "Explore": {
+        "n": 33,
+        "raw_r1": 0.0,
+        "raw_r10": 0.06060606060606061
+      },
+      "Negation": {
+        "n": 53,
+        "raw_r1": 0.0,
+        "raw_r10": 0.03773584905660377
+      },
+      "Swap": {
+        "n": 673,
+        "raw_r1": 0.014858841010401188,
+        "raw_r10": 0.09955423476968796
+      }
+    },
+    "dcnet": {
+      "Complement": {
+        "n": 70,
+        "raw_r1": 0.0,
+        "raw_r10": 0.02857142857142857
+      },
+      "Context Fit": {
+        "n": 508,
+        "raw_r1": 0.007874015748031496,
+        "raw_r10": 0.10433070866141732
+      },
+      "Explore": {
+        "n": 33,
+        "raw_r1": 0.0,
+        "raw_r10": 0.0
+      },
+      "Negation": {
+        "n": 53,
+        "raw_r1": 0.0,
+        "raw_r10": 0.018867924528301886
+      },
+      "Swap": {
+        "n": 673,
+        "raw_r1": 0.02526002971768202,
+        "raw_r10": 0.1263001485884101
+      }
+    },
+    "qure": {
+      "Complement": {
+        "n": 70,
+        "raw_r1": 0.1,
+        "raw_r10": 0.35714285714285715
+      },
+      "Context Fit": {
+        "n": 508,
+        "raw_r1": 0.17519685039370078,
+        "raw_r10": 0.6456692913385826
+      },
+      "Explore": {
+        "n": 33,
+        "raw_r1": 0.06060606060606061,
+        "raw_r10": 0.5151515151515151
+      },
+      "Negation": {
+        "n": 53,
+        "raw_r1": 0.018867924528301886,
+        "raw_r10": 0.32075471698113206
+      },
+      "Swap": {
+        "n": 673,
+        "raw_r1": 0.1812778603268945,
+        "raw_r10": 0.6790490341753344
+      }
+    },
+    "sprc": {
+      "Complement": {
+        "n": 70,
+        "raw_r1": 0.11428571428571428,
+        "raw_r10": 0.5428571428571428
+      },
+      "Context Fit": {
+        "n": 508,
+        "raw_r1": 0.2795275590551181,
+        "raw_r10": 0.702755905511811
+      },
+      "Explore": {
+        "n": 33,
+        "raw_r1": 0.15151515151515152,
+        "raw_r10": 0.48484848484848486
+      },
+      "Negation": {
+        "n": 53,
+        "raw_r1": 0.11320754716981132,
+        "raw_r10": 0.4716981132075472
+      },
+      "Swap": {
+        "n": 673,
+        "raw_r1": 0.2674591381872214,
+        "raw_r10": 0.6656760772659732
+      }
+    },
+    "mtst_ptha": {
+      "Complement": {
+        "n": 70,
+        "raw_r1": 0.05714285714285714,
+        "raw_r10": 0.2714285714285714
+      },
+      "Context Fit": {
+        "n": 508,
+        "raw_r1": 0.234251968503937,
+        "raw_r10": 0.6791338582677166
+      },
+      "Explore": {
+        "n": 33,
+        "raw_r1": 0.030303030303030304,
+        "raw_r10": 0.45454545454545453
+      },
+      "Negation": {
+        "n": 53,
+        "raw_r1": 0.05660377358490566,
+        "raw_r10": 0.4339622641509434
+      },
+      "Swap": {
+        "n": 673,
+        "raw_r1": 0.2823179791976226,
+        "raw_r10": 0.6849925705794948
+      }
+    },
+    "csmcir": {
+      "Complement": {
+        "n": 70,
+        "raw_r1": 0.22857142857142856,
+        "raw_r10": 0.5857142857142857
+      },
+      "Context Fit": {
+        "n": 508,
+        "raw_r1": 0.25,
+        "raw_r10": 0.6968503937007874
+      },
+      "Explore": {
+        "n": 33,
+        "raw_r1": 0.24242424242424243,
+        "raw_r10": 0.5454545454545454
+      },
+      "Negation": {
+        "n": 53,
+        "raw_r1": 0.0,
+        "raw_r10": 0.6037735849056604
+      },
+      "Swap": {
+        "n": 673,
+        "raw_r1": 0.23922734026745915,
+        "raw_r10": 0.7295690936106983
+      }
+    },
+    "hint": {
+      "Complement": {
+        "n": 70,
+        "raw_r1": 0.12857142857142856,
+        "raw_r10": 0.5
+      },
+      "Context Fit": {
+        "n": 508,
+        "raw_r1": 0.2421259842519685,
+        "raw_r10": 0.6181102362204725
+      },
+      "Explore": {
+        "n": 33,
+        "raw_r1": 0.15151515151515152,
+        "raw_r10": 0.5757575757575758
+      },
+      "Negation": {
+        "n": 53,
+        "raw_r1": 0.07547169811320754,
+        "raw_r10": 0.4339622641509434
+      },
+      "Swap": {
+        "n": 673,
+        "raw_r1": 0.23922734026745915,
+        "raw_r10": 0.7161961367013373
+      }
+    },
+    "habit": {
+      "Complement": {
+        "n": 70,
+        "raw_r1": 0.2571428571428571,
+        "raw_r10": 0.6428571428571429
+      },
+      "Context Fit": {
+        "n": 508,
+        "raw_r1": 0.23228346456692914,
+        "raw_r10": 0.655511811023622
+      },
+      "Explore": {
+        "n": 33,
+        "raw_r1": 0.06060606060606061,
+        "raw_r10": 0.696969696969697
+      },
+      "Negation": {
+        "n": 53,
+        "raw_r1": 0.0,
+        "raw_r10": 0.39622641509433965
+      },
+      "Swap": {
+        "n": 673,
+        "raw_r1": 0.22585438335809807,
+        "raw_r10": 0.6716196136701337
+      }
+    },
+    "intent": {
+      "Complement": {
+        "n": 70,
+        "raw_r1": 0.22857142857142856,
+        "raw_r10": 0.5
+      },
+      "Context Fit": {
+        "n": 508,
+        "raw_r1": 0.2440944881889764,
+        "raw_r10": 0.7263779527559056
+      },
+      "Explore": {
+        "n": 33,
+        "raw_r1": 0.12121212121212122,
+        "raw_r10": 0.5757575757575758
+      },
+      "Negation": {
+        "n": 53,
+        "raw_r1": 0.018867924528301886,
+        "raw_r10": 0.5094339622641509
+      },
+      "Swap": {
+        "n": 673,
+        "raw_r1": 0.27340267459138184,
+        "raw_r10": 0.75037147102526
+      }
+    },
+    "conesep": {
+      "Complement": {
+        "n": 70,
+        "raw_r1": 0.17142857142857143,
+        "raw_r10": 0.6285714285714286
+      },
+      "Context Fit": {
+        "n": 508,
+        "raw_r1": 0.26968503937007876,
+        "raw_r10": 0.7303149606299213
+      },
+      "Explore": {
+        "n": 33,
+        "raw_r1": 0.21212121212121213,
+        "raw_r10": 0.696969696969697
+      },
+      "Negation": {
+        "n": 53,
+        "raw_r1": 0.03773584905660377,
+        "raw_r10": 0.4716981132075472
+      },
+      "Swap": {
+        "n": 673,
+        "raw_r1": 0.2763744427934621,
+        "raw_r10": 0.7563150074294205
+      }
+    },
+    "airknow": {
+      "Complement": {
+        "n": 70,
+        "raw_r1": 0.07142857142857142,
+        "raw_r10": 0.5
+      },
+      "Context Fit": {
+        "n": 508,
+        "raw_r1": 0.2440944881889764,
+        "raw_r10": 0.7145669291338582
+      },
+      "Explore": {
+        "n": 33,
+        "raw_r1": 0.06060606060606061,
+        "raw_r10": 0.6666666666666666
+      },
+      "Negation": {
+        "n": 53,
+        "raw_r1": 0.018867924528301886,
+        "raw_r10": 0.49056603773584906
+      },
+      "Swap": {
+        "n": 673,
+        "raw_r1": 0.2823179791976226,
+        "raw_r10": 0.7548291233283804
+      }
+    },
+    "tme": {
+      "Complement": {
+        "n": 70,
+        "raw_r1": 0.1,
+        "raw_r10": 0.5571428571428572
+      },
+      "Context Fit": {
+        "n": 508,
+        "raw_r1": 0.26968503937007876,
+        "raw_r10": 0.7165354330708661
+      },
+      "Explore": {
+        "n": 33,
+        "raw_r1": 0.06060606060606061,
+        "raw_r10": 0.5151515151515151
+      },
+      "Negation": {
+        "n": 53,
+        "raw_r1": 0.09433962264150944,
+        "raw_r10": 0.39622641509433965
+      },
+      "Swap": {
+        "n": 673,
+        "raw_r1": 0.274888558692422,
+        "raw_r10": 0.6939078751857355
+      }
+    },
+    "gme_2b": {
+      "Complement": {
+        "n": 70,
+        "raw_map10": 0.07075009448223733,
+        "noref_map10": 0.08494634983623078,
+        "raw_r1": 0.12857142857142856,
+        "raw_r10": 0.4857142857142857
+      },
+      "Context Fit": {
+        "n": 508,
+        "raw_map10": 0.15806572758514312,
+        "noref_map10": 0.18343754618718291,
+        "raw_r1": 0.2736220472440945,
+        "raw_r10": 0.6811023622047244
+      },
+      "Explore": {
+        "n": 33,
+        "raw_map10": 0.09877044252044252,
+        "noref_map10": 0.12315536315536316,
+        "raw_r1": 0.09090909090909091,
+        "raw_r10": 0.6060606060606061
+      },
+      "Negation": {
+        "n": 53,
+        "raw_map10": 0.15824442198262953,
+        "noref_map10": 0.20799403514026155,
+        "raw_r1": 0.1320754716981132,
+        "raw_r10": 0.6037735849056604
+      },
+      "Swap": {
+        "n": 673,
+        "raw_map10": 0.22483072915204275,
+        "noref_map10": 0.27708959237208725,
+        "raw_r1": 0.2511144130757801,
+        "raw_r10": 0.7563150074294205
+      }
+    }
+  },
+  "f13_caveat": "Low category accuracy on official PinPoint qrels does NOT establish pragmatic intent blindness without human-verified matched prompt controls.",
+  "failure_gates": [
+    {
+      "F_id": "F23",
+      "status": "blocked_labels",
+      "available_n": 5,
+      "blocker_reason": "Only n=5 filtered genuine gaze items in EDIR test; lacks direct human gaze annotations distinguishing subject gaze from camera angle."
+    },
+    {
+      "F_id": "F09",
+      "status": "blocked_labels",
+      "available_n": 35,
+      "blocker_reason": "Strict count 1..4 test cohort n=19 (e11=35); lacks non-occluded count-balanced distractor human verification."
+    },
+    {
+      "F_id": "F24",
+      "status": "blocked_labels",
+      "available_n": 45,
+      "blocker_reason": "Existing e10_f24_v2 (n=45) is regex-derived (~11/45 false positives); requires human limb-pose verification + paired behavioral distractors."
+    },
+    {
+      "F_id": "F21",
+      "status": "blocked_data",
+      "available_n": 75,
+      "blocker_reason": "FashionIQ lacks SKU/product ID metadata; e10_f21_v2 (n=75) is a CLIP>=0.76 studio-vs-natural proxy awaiting human same-SKU confirmation."
+    },
+    {
+      "F_id": "F13",
+      "status": "blocked_labels",
+      "available_n": 611,
+      "blocker_reason": "PinPoint descriptive Explore(33)/Complement(70)/ContextFit(508) computed on official qrels, but direct pragmatic blindness requires human relevance on prompt controls."
+    }
+  ],
+  "curation_counts": {
+    "cirr_val_available_for_future_curation": 4181,
+    "edir_test_gaze_strict": 5,
+    "edir_test_pose_regex_unverified": 45,
+    "fiq_f21_clip_proxy_unverified": 75,
+    "regex_used_as_gt": false
+  }
+}

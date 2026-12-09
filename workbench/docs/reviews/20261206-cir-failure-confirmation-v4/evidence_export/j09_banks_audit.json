@@ -1,0 +1,394 @@
+{
+  "protocol": "v4.0",
+  "timestamp_utc": "2026-12-06T22:23:23Z",
+  "n_banks_verified": 51,
+  "v3_49_ok": true,
+  "v4_gme_2_ok": true,
+  "e15_finite_pools_verified": {
+    "edir_dev": {
+      "n_episodes": 250,
+      "pool_size": 6
+    },
+    "edir_test": {
+      "n_episodes": 400,
+      "pool_size": 6
+    },
+    "pinpoint_dev": {
+      "n_episodes": 250,
+      "pool_size": 16
+    },
+    "pinpoint_test": {
+      "n_episodes": 400,
+      "pool_size": 16
+    },
+    "fashioniq_dev": {
+      "n_episodes": 150,
+      "pool_size": 12
+    },
+    "fashioniq_test": {
+      "n_episodes": 240,
+      "pool_size": 12
+    }
+  },
+  "blind_pack_total_items": 822,
+  "banks": [
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__airknow__e08_edir_scores.jsonl",
+      "name": "edir__airknow__e08_edir_scores.jsonl",
+      "rows": 214,
+      "sha256": "be9701c9c7404ff263f226e8ca73476630eb70ba8533f389f9b6d4e6f31f8bf3",
+      "bytes": 310109
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__clip4cir__e08_edir_scores.jsonl",
+      "name": "edir__clip4cir__e08_edir_scores.jsonl",
+      "rows": 214,
+      "sha256": "39ec56ae46b2f9ed6a1fe1c22b9d154a8cbc99a4dab6e86429066798f96cdf56",
+      "bytes": 310140
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__clvcnet__e08_edir_scores.jsonl",
+      "name": "edir__clvcnet__e08_edir_scores.jsonl",
+      "rows": 214,
+      "sha256": "5cc03cd45cd24ef59b389f577c0a7e75b97a6d8a07e93346a7e970cc7cd545c5",
+      "bytes": 310992
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__conesep__e08_edir_scores.jsonl",
+      "name": "edir__conesep__e08_edir_scores.jsonl",
+      "rows": 214,
+      "sha256": "7d808a242c147b77de7665f5ffeac65e5e95f42210f4af063bee48d791af9c02",
+      "bytes": 310662
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__csmcir__e08_edir_scores.jsonl",
+      "name": "edir__csmcir__e08_edir_scores.jsonl",
+      "rows": 214,
+      "sha256": "b4c6108bf6c00ebb675187482cdd42105f6cbb76836d3268fb7ff12932b9de99",
+      "bytes": 310476
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__dcnet__e08_edir_scores.jsonl",
+      "name": "edir__dcnet__e08_edir_scores.jsonl",
+      "rows": 214,
+      "sha256": "b4fe07f7b3eca2ee9b382bec1cce7ea8651777cf9ae73f633e9a8c38cd1f4149",
+      "bytes": 312537
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__encoder__e08_edir_scores.jsonl",
+      "name": "edir__encoder__e08_edir_scores.jsonl",
+      "rows": 214,
+      "sha256": "fe1a3d9ffe0e571665af8e2d132c74be8b2b1fb101b1923d80a1e00eb4c3b8ba",
+      "bytes": 312301
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__habit__e08_edir_scores.jsonl",
+      "name": "edir__habit__e08_edir_scores.jsonl",
+      "rows": 214,
+      "sha256": "e504413c9f85438527660401d64e1ec05f4149dade5e1c0b7dc80906d7cefb92",
+      "bytes": 311922
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__hint__e08_edir_scores.jsonl",
+      "name": "edir__hint__e08_edir_scores.jsonl",
+      "rows": 214,
+      "sha256": "487dd3bf5de3fd76847b31c34302eb485f686d8196e0d3aa21de4543b236c282",
+      "bytes": 309422
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__intent__e08_edir_scores.jsonl",
+      "name": "edir__intent__e08_edir_scores.jsonl",
+      "rows": 214,
+      "sha256": "e72402b74f052cf016603c2c4dc8c6a8f71c46633e673d6063a8be5724a5d708",
+      "bytes": 311265
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__limn__e08_edir_scores.jsonl",
+      "name": "edir__limn__e08_edir_scores.jsonl",
+      "rows": 214,
+      "sha256": "03ce064627d482459807c7ebfd7c32aff64d5c47ce238b4dd47fbd204924f949",
+      "bytes": 309544
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__mtst_ptha__e08_edir_scores.jsonl",
+      "name": "edir__mtst_ptha__e08_edir_scores.jsonl",
+      "rows": 214,
+      "sha256": "9ae8fe2b1ce467010af0c71d67bf40d2c91b3ec496444228074c19f7fac3ee02",
+      "bytes": 311625
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__qure__e08_edir_scores.jsonl",
+      "name": "edir__qure__e08_edir_scores.jsonl",
+      "rows": 214,
+      "sha256": "2949529d97aed24a809bf1f518b11c06e272d50c60a0702130838c74bc976307",
+      "bytes": 310044
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__sprc__e08_edir_scores.jsonl",
+      "name": "edir__sprc__e08_edir_scores.jsonl",
+      "rows": 214,
+      "sha256": "39737d0c53af0d92c585292747e982c3d85ea6223016850858f6f10f78025515",
+      "bytes": 309872
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__tgcir__e08_edir_scores.jsonl",
+      "name": "edir__tgcir__e08_edir_scores.jsonl",
+      "rows": 214,
+      "sha256": "b8d5267e35050c177f461cf32b8aea330dafc1f05646df8f9eb2b33b36551abc",
+      "bytes": 309409
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/edir__tme__e08_edir_scores.jsonl",
+      "name": "edir__tme__e08_edir_scores.jsonl",
+      "rows": 214,
+      "sha256": "8a0bac07459d64d58ffec467150a1a9c0935ccbb9feb06b4e0ea876d5a242529",
+      "bytes": 311845
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__airknow__e08_fiq_scores.jsonl",
+      "name": "fashioniq__airknow__e08_fiq_scores.jsonl",
+      "rows": 88,
+      "sha256": "3f7de696010013b7e46d537c8e44f8af14c038002e83b5c2e181d1beae49edc2",
+      "bytes": 97984
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__clip4cir__e08_fiq_scores.jsonl",
+      "name": "fashioniq__clip4cir__e08_fiq_scores.jsonl",
+      "rows": 88,
+      "sha256": "9c9157b206f609a945ad48a985c0d4924433779b55a240942fb2342a25de841b",
+      "bytes": 97094
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__clvcnet__e08_fiq_scores.jsonl",
+      "name": "fashioniq__clvcnet__e08_fiq_scores.jsonl",
+      "rows": 88,
+      "sha256": "a0a7d63f0d2464dbe9d0c668646732718db8e890d9516da6ece5862d9b35a215",
+      "bytes": 97930
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__conesep__e08_fiq_scores.jsonl",
+      "name": "fashioniq__conesep__e08_fiq_scores.jsonl",
+      "rows": 88,
+      "sha256": "3d08a4feadea9c247292c62766a46a569e44ea89eb52c8b5b88efbc955675c66",
+      "bytes": 97782
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__csmcir__e08_fiq_scores.jsonl",
+      "name": "fashioniq__csmcir__e08_fiq_scores.jsonl",
+      "rows": 88,
+      "sha256": "49ab2541478588cb40d712fcf48cf436a0619243605f5380d4f46201e28ce483",
+      "bytes": 96277
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__dcnet__e08_fiq_scores.jsonl",
+      "name": "fashioniq__dcnet__e08_fiq_scores.jsonl",
+      "rows": 88,
+      "sha256": "bd0d748327a63d7f16a280974e48a5727845ee1aca6a2445017e2617d84fc3bc",
+      "bytes": 96739
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__encoder__e08_fiq_scores.jsonl",
+      "name": "fashioniq__encoder__e08_fiq_scores.jsonl",
+      "rows": 88,
+      "sha256": "35447178f6c72469c25b292a583cc35f9df6f7e9005faad50218cc379a8d0737",
+      "bytes": 97549
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__habit__e08_fiq_scores.jsonl",
+      "name": "fashioniq__habit__e08_fiq_scores.jsonl",
+      "rows": 88,
+      "sha256": "fc412d8cb88afeed3df8882165b34753f0e957d86159a281542e90fab0fbf685",
+      "bytes": 97267
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__hint__e08_fiq_scores.jsonl",
+      "name": "fashioniq__hint__e08_fiq_scores.jsonl",
+      "rows": 88,
+      "sha256": "2d93c7d09dca8bfd08e377ce5f63e5cf8d4417e3709f849ab938d08760cd1886",
+      "bytes": 96988
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__intent__e08_fiq_scores.jsonl",
+      "name": "fashioniq__intent__e08_fiq_scores.jsonl",
+      "rows": 88,
+      "sha256": "e5e07b1091a2aeee1ffdba990d9ecd643cbc329b8c1bd3c007a17521448a8e1d",
+      "bytes": 97505
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__limn__e08_fiq_scores.jsonl",
+      "name": "fashioniq__limn__e08_fiq_scores.jsonl",
+      "rows": 88,
+      "sha256": "f7283b0758e8a47a220424ad5b6a02c3973cd57b3df3af17d2f71b76a3d86b65",
+      "bytes": 97746
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__mtst_ptha__e08_fiq_scores.jsonl",
+      "name": "fashioniq__mtst_ptha__e08_fiq_scores.jsonl",
+      "rows": 88,
+      "sha256": "1b029500cfff2d006ca0cca8c5a7b5befacafdc3d180e379df74587248ee9ac1",
+      "bytes": 97230
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__qure__e08_fiq_scores.jsonl",
+      "name": "fashioniq__qure__e08_fiq_scores.jsonl",
+      "rows": 88,
+      "sha256": "6ff423ce372eb94c7d6a81d4be9e91324a0af0d8b1682383da944a29dad4da42",
+      "bytes": 97563
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__sprc__e08_fiq_scores.jsonl",
+      "name": "fashioniq__sprc__e08_fiq_scores.jsonl",
+      "rows": 88,
+      "sha256": "5ad37911c198e0244dbdf5e34223098313e0d8786d65ba7e8665c713966689cf",
+      "bytes": 97018
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__tgcir__e08_fiq_scores.jsonl",
+      "name": "fashioniq__tgcir__e08_fiq_scores.jsonl",
+      "rows": 88,
+      "sha256": "cc192e2c45f8c7e91dd97f55e083d6330673dedae900b13fb920f16f5d858530",
+      "bytes": 97802
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/fashioniq__tme__e08_fiq_scores.jsonl",
+      "name": "fashioniq__tme__e08_fiq_scores.jsonl",
+      "rows": 88,
+      "sha256": "c07c2813bb6b5224e1b1d5bf43804dda4d6c66826e9961f57dc5ca5d539dbd38",
+      "bytes": 97102
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__airknow__e09_f26_scores.jsonl",
+      "name": "pinpoint__airknow__e09_f26_scores.jsonl",
+      "rows": 88,
+      "sha256": "236b22718869dbfbba07b5448ae13c658d5892692883c33b91dcfc44c8f6c30a",
+      "bytes": 113413
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__clip4cir__e09_f26_scores.jsonl",
+      "name": "pinpoint__clip4cir__e09_f26_scores.jsonl",
+      "rows": 88,
+      "sha256": "ebbef418cd6930f179052de50f0f63f249897d6ae9a6c02016bfa5cbb76e5d92",
+      "bytes": 95470
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__clvcnet__e09_f26_scores.jsonl",
+      "name": "pinpoint__clvcnet__e09_f26_scores.jsonl",
+      "rows": 88,
+      "sha256": "8cfd709e1ac3e5f793b2ce5078563daa133006348ce66fc6def0ff9b320f9568",
+      "bytes": 95908
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__conesep__e09_f26_scores.jsonl",
+      "name": "pinpoint__conesep__e09_f26_scores.jsonl",
+      "rows": 88,
+      "sha256": "c962fd7bd82dcd9cec1d92081e177f89d771684127c125ff0bd80be303e283c9",
+      "bytes": 113246
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__csmcir__e09_f26_scores.jsonl",
+      "name": "pinpoint__csmcir__e09_f26_scores.jsonl",
+      "rows": 88,
+      "sha256": "f69ecaf0019984b242fe4c3d111dbd82e68b0ea2b1012e0da7e53a0bc2731eb0",
+      "bytes": 112013
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__dcnet__e09_f26_scores.jsonl",
+      "name": "pinpoint__dcnet__e09_f26_scores.jsonl",
+      "rows": 88,
+      "sha256": "5bc681a4f2d0dd3a1fde0e45cf345099de19510e6993147a5a914501e7389791",
+      "bytes": 94682
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__encoder__e09_f26_scores.jsonl",
+      "name": "pinpoint__encoder__e09_f26_scores.jsonl",
+      "rows": 88,
+      "sha256": "6e21223b1b2025d80b43629b36a62d54edcbb3f6c279b88cbe711b4916ad233b",
+      "bytes": 96155
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__habit__e09_f26_scores.jsonl",
+      "name": "pinpoint__habit__e09_f26_scores.jsonl",
+      "rows": 88,
+      "sha256": "beaddc8e9ec8c2b21ef6cc93794f41cb817295b73be4265e4c34c8bcf8394c32",
+      "bytes": 112614
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__hint__e09_f26_scores.jsonl",
+      "name": "pinpoint__hint__e09_f26_scores.jsonl",
+      "rows": 88,
+      "sha256": "3247ea7934dffed8529ad11b8fbdd01bf48f9800a3189104abc473b0540d5dba",
+      "bytes": 112641
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__intent__e09_f26_scores.jsonl",
+      "name": "pinpoint__intent__e09_f26_scores.jsonl",
+      "rows": 88,
+      "sha256": "321e205de931e695d3ede4565bc40289d8d098cdaa33033b8eabc53ab8b3d0f8",
+      "bytes": 113007
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__limn__e09_f26_scores.jsonl",
+      "name": "pinpoint__limn__e09_f26_scores.jsonl",
+      "rows": 88,
+      "sha256": "9906994d4ccb78819e7277b510d5ccd7fd3a7578db475d2424a881f985c5bad5",
+      "bytes": 95806
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__mtst_ptha__e09_f26_scores.jsonl",
+      "name": "pinpoint__mtst_ptha__e09_f26_scores.jsonl",
+      "rows": 88,
+      "sha256": "b5a514cbedb193ae3e3782e6a726f01fabdfcaea30f3986a25981b0003d0858d",
+      "bytes": 113274
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__qure__e09_f26_scores.jsonl",
+      "name": "pinpoint__qure__e09_f26_scores.jsonl",
+      "rows": 88,
+      "sha256": "6a9221795ad2133f5a01b644943823a16ae97e9bf96fc46815b1480feda1a750",
+      "bytes": 112300
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__sprc__e09_f26_scores.jsonl",
+      "name": "pinpoint__sprc__e09_f26_scores.jsonl",
+      "rows": 88,
+      "sha256": "89b6be24096d6182ac91adaacd878840861be1d571456144432136f5eae465df",
+      "bytes": 112888
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__tgcir__e09_f26_scores.jsonl",
+      "name": "pinpoint__tgcir__e09_f26_scores.jsonl",
+      "rows": 88,
+      "sha256": "346eeaa9def3d2bc4aa0fc5ae3f6b1cf9a2932089988c4b9c9bd65790fe2bc26",
+      "bytes": 95861
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__tme__e09_f26_scores.jsonl",
+      "name": "pinpoint__tme__e09_f26_scores.jsonl",
+      "rows": 88,
+      "sha256": "4dff70b390edc4bbb448943124007e6e0cace1cb2de3876a6a363089114f4675",
+      "bytes": 112740
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261201_repair_v3/locked_candidate_banks/pinpoint__v07_gme_2b__e09_f26_scores.jsonl",
+      "name": "pinpoint__v07_gme_2b__e09_f26_scores.jsonl",
+      "rows": 88,
+      "sha256": "26ed034c901e3ca9ab4b5b157aeb1bc6901768cf37ef0bf9d3e9333a9d9873e1",
+      "bytes": 115360
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/banks/edir__v07_gme_2b__e08_edir_scores.jsonl",
+      "name": "edir__v07_gme_2b__e08_edir_scores.jsonl",
+      "rows": 214,
+      "sha256": "cd9e9da30e5618ad9276df36f68322b7eb6e4cf092d4e22db35603dbcdfe9b81",
+      "bytes": 419280
+    },
+    {
+      "path": "/home/heheboiz/data/cir/workbench/artifacts/probe_runs/20261206_confirm_v4/banks/fashioniq__v07_gme_2b__e08_fiq_scores.jsonl",
+      "name": "fashioniq__v07_gme_2b__e08_fiq_scores.jsonl",
+      "rows": 88,
+      "sha256": "0cd99125b6ac148c22ac45372f5f6ad68f3188987918b6feb5135b0cc38cbcf2",
+      "bytes": 145872
+    }
+  ],
+  "zero_gpu_future_import_ready": true
+}

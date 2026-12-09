@@ -1,0 +1,85 @@
+{
+  "correlations": {
+    "clip4cir": {
+      "raw_spearman_dist_vs_rank": 0.26324198579991875,
+      "partial_spearman_ctrl_density_and_category": 0.1947715333724813,
+      "causal_claim": "CORRELATIONAL_ONLY"
+    },
+    "encoder": {
+      "raw_spearman_dist_vs_rank": 0.35885313179348904,
+      "partial_spearman_ctrl_density_and_category": 0.2786644892118534,
+      "causal_claim": "CORRELATIONAL_ONLY"
+    },
+    "tgcir": {
+      "raw_spearman_dist_vs_rank": 0.39080457041375144,
+      "partial_spearman_ctrl_density_and_category": 0.31223364279985943,
+      "causal_claim": "CORRELATIONAL_ONLY"
+    },
+    "limn": {
+      "raw_spearman_dist_vs_rank": 0.4136730608613409,
+      "partial_spearman_ctrl_density_and_category": 0.3968018121690005,
+      "causal_claim": "CORRELATIONAL_ONLY"
+    },
+    "clvcnet": {
+      "raw_spearman_dist_vs_rank": 0.44233158509970694,
+      "partial_spearman_ctrl_density_and_category": 0.3148964304011757,
+      "causal_claim": "CORRELATIONAL_ONLY"
+    },
+    "dcnet": {
+      "raw_spearman_dist_vs_rank": 0.4422119092471675,
+      "partial_spearman_ctrl_density_and_category": 0.3325669987718467,
+      "causal_claim": "CORRELATIONAL_ONLY"
+    },
+    "qure": {
+      "raw_spearman_dist_vs_rank": 0.2966301253959017,
+      "partial_spearman_ctrl_density_and_category": 0.25836872886247947,
+      "causal_claim": "CORRELATIONAL_ONLY"
+    },
+    "sprc": {
+      "raw_spearman_dist_vs_rank": 0.1725706935151595,
+      "partial_spearman_ctrl_density_and_category": 0.1600640136363194,
+      "causal_claim": "CORRELATIONAL_ONLY"
+    },
+    "mtst_ptha": {
+      "raw_spearman_dist_vs_rank": 0.18733318750085423,
+      "partial_spearman_ctrl_density_and_category": 0.20334940142627575,
+      "causal_claim": "CORRELATIONAL_ONLY"
+    },
+    "csmcir": {
+      "raw_spearman_dist_vs_rank": 0.3330234562184722,
+      "partial_spearman_ctrl_density_and_category": 0.2893042777563473,
+      "causal_claim": "CORRELATIONAL_ONLY"
+    },
+    "hint": {
+      "raw_spearman_dist_vs_rank": 0.2683251726291761,
+      "partial_spearman_ctrl_density_and_category": 0.2037136373687373,
+      "causal_claim": "CORRELATIONAL_ONLY"
+    },
+    "habit": {
+      "raw_spearman_dist_vs_rank": 0.3575335924207055,
+      "partial_spearman_ctrl_density_and_category": 0.28901085114248176,
+      "causal_claim": "CORRELATIONAL_ONLY"
+    },
+    "intent": {
+      "raw_spearman_dist_vs_rank": 0.3376239202380683,
+      "partial_spearman_ctrl_density_and_category": 0.26069567806622845,
+      "causal_claim": "CORRELATIONAL_ONLY"
+    },
+    "conesep": {
+      "raw_spearman_dist_vs_rank": 0.3480670348057525,
+      "partial_spearman_ctrl_density_and_category": 0.26491311055513667,
+      "causal_claim": "CORRELATIONAL_ONLY"
+    },
+    "airknow": {
+      "raw_spearman_dist_vs_rank": 0.3214502679678499,
+      "partial_spearman_ctrl_density_and_category": 0.26029202374852134,
+      "causal_claim": "CORRELATIONAL_ONLY"
+    },
+    "tme": {
+      "raw_spearman_dist_vs_rank": 0.2520781494324999,
+      "partial_spearman_ctrl_density_and_category": 0.23913148116552035,
+      "causal_claim": "CORRELATIONAL_ONLY"
+    }
+  },
+  "note": "Observational correlation between frozen CLIP distance and retrieval rank controlling for neighbor density & edit category; not causal."
+}

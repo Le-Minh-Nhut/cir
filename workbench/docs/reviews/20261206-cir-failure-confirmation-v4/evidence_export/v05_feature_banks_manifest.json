@@ -1,0 +1,14 @@
+{
+  "protocol": "v4.0",
+  "timestamp_utc": "2026-12-06T21:14:05Z",
+  "models": [
+    "clip4cir",
+    "conesep"
+  ],
+  "n_images": 3685,
+  "n_query_pairs": 4656,
+  "sha256_map": {
+    "clip4cir": "bd61bb4c6d3229043589429d0ef3556a5427ef5e4fc93b265b40651ab6adfeae",
+    "conesep": "fba9c522a5a4c212bc545e0d7e16dc6b03a1f15106ddd4ec6e6122b6472003d0"
+  }
+}

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import gc
+import json
 import os
 import random
 import shutil
@@ -45,6 +46,7 @@ from workbench.probes_v4 import (  # noqa: E402
     RUN_ROOT,
     atomic_write_json,
     atomic_write_jsonl,
+    compute_two_way_paired_stats,
     paired_cluster_bootstrap_ci,
     read_json,
     utc_now_iso,
@@ -52,6 +54,9 @@ from workbench.probes_v4 import (  # noqa: E402
 )
 from workbench.probes_v4.datasets import load_pinpoint_bundle  # noqa: E402
 from workbench.probes_v4.j12_v06_train import (  # noqa: E402
+    INIT_PROVENANCE,
+    LEGACY_HASH_NOTE,
+    _iter_jsonl_any,
     _load_ckpt_state,
     _load_trainable_state_dict,
     _make_opt_and_sched,
@@ -60,6 +65,10 @@ from workbench.probes_v4.j12_v06_train import (  # noqa: E402
     _state_hash,
     _trainable_state_dict,
 )
+
+J13_INIT_PROVENANCE: Dict[str, str] = {
+    mk: v.replace("EDIR", "PinPoint") for mk, v in INIT_PROVENANCE.items()
+}
 
 E16_ARMS = ("single_A", "single_B", "mixed_AB", "pcgrad_AB")
 E16_SEEDS = (42, 43, 44)
@@ -614,8 +623,10 @@ def run_train_model(model_key: str, run_root: Path, micro_bs: int, hb_path: Opti
             "protocol": PROTOCOL_VERSION,
             "timestamp_utc": utc_now_iso(),
             "model": model_key,
+            "init_description": J13_INIT_PROVENANCE.get(model_key, model_key),
             "domains": {"domain_a": dom_a, "domain_b": dom_b, "unique_train_a": len(tr_a), "unique_train_b": len(tr_b)},
             "init_hash": init_hash,
+            "hash_scope": "full_tensor_key_shape_dtype_bytes",
             "init_test_metrics": eval_map[("init", -1)][0],
             "runs": runs_report,
             "grad_cosine_stats": {
@@ -645,27 +656,129 @@ def run_train_model(model_key: str, run_root: Path, micro_bs: int, hb_path: Opti
                 shutil.rmtree(tv_cache_dir, ignore_errors=True)
 
 
+def recompute_j13_contrasts_from_per_query(
+    pq_paths: Dict[str, Path],
+    domain_a: str,
+    domain_b: str,
+    n_boot: int = DEFAULT_BOOT_N,
+    boot_seed: int = DEFAULT_BOOT_SEED,
+) -> Dict[str, Any]:
+    """Recompute PinPoint 2-domain paired query-cluster CIs and seed variance purely on CPU."""
+    contrasts_out: Dict[str, Any] = {}
+    neg_transfer_hits: List[Dict[str, Any]] = []
+
+    for mk in ("clip4cir", "conesep", "sprc"):
+        pq_p = pq_paths.get(mk)
+        if pq_p is None or not pq_p.is_file():
+            continue
+        rows = _iter_jsonl_any(pq_p)
+        by_dom_arm_seed: Dict[Tuple[str, str, int], Dict[str, Tuple[Dict[str, float], str]]] = defaultdict(dict)
+        for r in rows:
+            dom = str(r["domain"])
+            arm = str(r["arm"])
+            sd = int(r["seed"])
+            qid = str(r["query_id"])
+            gid = str(r["group_id"])
+            by_dom_arm_seed[(dom, arm, sd)][qid] = ({
+                "noref_ap10": float(r["noref_ap10"]),
+                "raw_ap10": float(r["raw_ap10"]),
+                "ref_copy1": float(r["ref_copy1"]),
+            }, gid)
+
+        def _extract(dom: str, arm: str, metric: str) -> Dict[int, Dict[str, Tuple[float, str]]]:
+            return {
+                sd: {qid: (vals[0][metric], vals[1]) for qid, vals in by_dom_arm_seed[(dom, arm, sd)].items()}
+                for sd in E16_SEEDS
+            }
+
+        mx_sa_a = compute_two_way_paired_stats(_extract(domain_a, "mixed_AB", "noref_ap10"), _extract(domain_a, "single_A", "noref_ap10"), E16_SEEDS, n_boot=n_boot, boot_seed=boot_seed)
+        mx_sb_b = compute_two_way_paired_stats(_extract(domain_b, "mixed_AB", "noref_ap10"), _extract(domain_b, "single_B", "noref_ap10"), E16_SEEDS, n_boot=n_boot, boot_seed=boot_seed)
+        pc_mx_a = compute_two_way_paired_stats(_extract(domain_a, "pcgrad_AB", "noref_ap10"), _extract(domain_a, "mixed_AB", "noref_ap10"), E16_SEEDS, n_boot=n_boot, boot_seed=boot_seed)
+        pc_mx_b = compute_two_way_paired_stats(_extract(domain_b, "pcgrad_AB", "noref_ap10"), _extract(domain_b, "mixed_AB", "noref_ap10"), E16_SEEDS, n_boot=n_boot, boot_seed=boot_seed)
+        mx_sa_raw_a = compute_two_way_paired_stats(_extract(domain_a, "mixed_AB", "raw_ap10"), _extract(domain_a, "single_A", "raw_ap10"), E16_SEEDS, n_boot=n_boot, boot_seed=boot_seed)
+        mx_sb_raw_b = compute_two_way_paired_stats(_extract(domain_b, "mixed_AB", "raw_ap10"), _extract(domain_b, "single_B", "raw_ap10"), E16_SEEDS, n_boot=n_boot, boot_seed=boot_seed)
+        mx_sa_ref_a = compute_two_way_paired_stats(_extract(domain_a, "mixed_AB", "ref_copy1"), _extract(domain_a, "single_A", "ref_copy1"), E16_SEEDS, n_boot=n_boot, boot_seed=boot_seed)
+        mx_sb_ref_b = compute_two_way_paired_stats(_extract(domain_b, "mixed_AB", "ref_copy1"), _extract(domain_b, "single_B", "ref_copy1"), E16_SEEDS, n_boot=n_boot, boot_seed=boot_seed)
+
+        for label_c, st_obj in [("mixed_minus_singleA_on_A", mx_sa_a), ("mixed_minus_singleB_on_B", mx_sb_b)]:
+            if (
+                float(st_obj["seed_avg_query_cluster"]["delta"]) < -0.01
+                and float(st_obj["seed_avg_query_cluster"]["ci_high"]) < 0.0
+                and float(st_obj["training_seed"]["seed_t95_ci_high"]) < 0.0
+            ):
+                neg_transfer_hits.append({"model": mk, "contrast": label_c, "delta": st_obj["seed_avg_query_cluster"]["delta"]})
+
+        per_seed_legacy = []
+        for sd in E16_SEEDS:
+            sk = str(sd)
+            per_seed_legacy.append({
+                "seed": sd,
+                "mixed_minus_singleA_on_A": mx_sa_a["per_seed"][sk]["delta"],
+                "mixed_minus_singleB_on_B": mx_sb_b["per_seed"][sk]["delta"],
+                "pcgrad_minus_mixed_on_A": pc_mx_a["per_seed"][sk]["delta"],
+                "pcgrad_minus_mixed_on_B": pc_mx_b["per_seed"][sk]["delta"],
+            })
+
+        contrasts_out[mk] = {
+            "init_description": J13_INIT_PROVENANCE[mk],
+            "per_seed": per_seed_legacy,
+            "mean_mixed_minus_singleA_on_A": mx_sa_a["training_seed"]["mean"],
+            "mean_mixed_minus_singleB_on_B": mx_sb_b["training_seed"]["mean"],
+            "mean_pcgrad_minus_mixed_on_A": pc_mx_a["training_seed"]["mean"],
+            "mean_pcgrad_minus_mixed_on_B": pc_mx_b["training_seed"]["mean"],
+            "mixed_minus_singleA_on_A_stats": mx_sa_a,
+            "mixed_minus_singleB_on_B_stats": mx_sb_b,
+            "pcgrad_minus_mixed_on_A_stats": pc_mx_a,
+            "pcgrad_minus_mixed_on_B_stats": pc_mx_b,
+            "raw_ap10_mixed_minus_singleA_on_A_stats": mx_sa_raw_a,
+            "raw_ap10_mixed_minus_singleB_on_B_stats": mx_sb_raw_b,
+            "ref_copy1_mixed_minus_singleA_on_A_stats": mx_sa_ref_a,
+            "ref_copy1_mixed_minus_singleB_on_B_stats": mx_sb_ref_b,
+        }
+
+    return {
+        "contrasts": contrasts_out,
+        "strict_negative_transfer_gate": {
+            "rule": "Requires >= 1 (model, domain) with noref_mAP@10 delta < -0.01 AND query_cluster ci_high < 0 AND seed_t95_ci_high < 0",
+            "hits": neg_transfer_hits,
+            "passes": len(neg_transfer_hits) > 0,
+        },
+    }
+
+
 def run_aggregate(run_root: Path) -> None:
     out_dir = run_root / "j13_e16"
     dom_lock = read_json(run_root / "manifest/j13_domain_lock.json")
+    dom_a = str(dom_lock["domain_a"])
+    dom_b = str(dom_lock["domain_b"])
     models_out: Dict[str, Any] = {}
-    contrasts_out: Dict[str, Any] = {}
+    pq_paths: Dict[str, Path] = {}
     for mk in ("clip4cir", "conesep", "sprc"):
         sp = out_dir / f"j13_{mk}_summary.json"
         if sp.is_file():
             d = read_json(sp)
+            d["init_description"] = J13_INIT_PROVENANCE[mk]
+            if d.get("hash_scope") != "full_tensor_key_shape_dtype_bytes":
+                d["init_hash_scope"] = LEGACY_HASH_NOTE
             models_out[mk] = d
-            contrasts_out[mk] = d["transfer_contrasts"]
+        pq_p = out_dir / f"j13_{mk}_per_query.jsonl"
+        if pq_p.is_file():
+            pq_paths[mk] = pq_p
 
+    recomp = recompute_j13_contrasts_from_per_query(pq_paths, dom_a, dom_b, n_boot=DEFAULT_BOOT_N, boot_seed=DEFAULT_BOOT_SEED)
     atomic_write_json(out_dir / "j13_e16_aggregate_summary.json", {
         "protocol": PROTOCOL_VERSION,
         "timestamp_utc": utc_now_iso(),
-        "domains": {"domain_a": dom_lock["domain_a"], "domain_b": dom_lock["domain_b"]},
+        "provenance": "CPU_recomputed_from_j13_per_query_jsonl",
+        "init_provenance": J13_INIT_PROVENANCE,
+        "legacy_init_hash_scope": LEGACY_HASH_NOTE,
+        "domains": {"domain_a": dom_a, "domain_b": dom_b},
         "models": models_out,
-        "contrasts": contrasts_out,
-        "scope_note": "Diagnostic applies strictly to locked domain pair under InfoNCE; does not generalize to demographic fairness (skin-tone missingness not VLM-imputed).",
+        "contrasts": recomp["contrasts"],
+        "strict_negative_transfer_gate": recomp["strict_negative_transfer_gate"],
+        "scope_note": "Diagnostic applies strictly to locked domain pair under InfoNCE (Domain B has n_groups=10 ref clusters -> wide cluster CIs); does not generalize to demographic fairness (skin-tone missingness not VLM-imputed).",
     })
-    print("[J13-AGG] Aggregated E16 36 training runs.", flush=True)
+    print(f"[J13-AGG] Recomputed E16 paired cluster CIs & seed variance on CPU: neg_transfer={recomp['strict_negative_transfer_gate']['passes']}.", flush=True)
 
 
 def main() -> None:

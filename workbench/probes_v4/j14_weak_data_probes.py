@@ -18,19 +18,107 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from workbench.probes.cohort import MODEL_SPECS  # noqa: E402
+from workbench.probes_v3.semantic_labels_v3 import ALLOWED_PRODUCTION_LABEL_SOURCES  # noqa: E402
 from workbench.probes_v4 import (  # noqa: E402
     CIRR_DIR,
+    DEFAULT_BOOT_SEED,
     PROTOCOL_VERSION,
     RUN_ROOT,
     V2_ROOT,
     V3_ROOT,
     atomic_write_json,
+    cluster_bootstrap_ci,
+    paired_cluster_bootstrap_ci,
     read_json,
     read_jsonl,
     utc_now_iso,
     write_heartbeat,
 )
 from workbench.probes_v4.datasets import load_cohorts_v2, load_edir_bundle, load_pinpoint_bundle  # noqa: E402
+
+DIRECT_FIDS = ("F23", "F09", "F24", "F21", "F13")
+MIN_HUMAN_ITEMS_PER_FAILURE = 20
+_FORBIDDEN_LABEL_TOKENS = ("proxy", "vlm", "llm", "regex", "synthetic")
+
+
+def ingest_direct_human_labels(direct_labels_path: Path) -> Dict[str, Any]:
+    """Validate and aggregate human-verified direct weak-data labels with strict proxy/LLM refusal."""
+    if not direct_labels_path.is_file():
+        return {"status": "missing_file", "human_verified": False, "path": str(direct_labels_path), "by_failure": {}}
+
+    doc = read_json(direct_labels_path)
+    src = str(doc.get("label_source", "")).strip()
+    src_low = src.lower()
+    if src not in ALLOWED_PRODUCTION_LABEL_SOURCES or any(tok in src_low for tok in _FORBIDDEN_LABEL_TOKENS):
+        return {
+            "status": "refused_non_human_label_source",
+            "human_verified": False,
+            "path": str(direct_labels_path),
+            "label_source": src,
+            "by_failure": {},
+        }
+    if not bool(doc.get("adjudication_complete", False)):
+        return {
+            "status": "awaiting_adjudication",
+            "human_verified": False,
+            "path": str(direct_labels_path),
+            "label_source": src,
+            "by_failure": {},
+        }
+
+    failures_blob = doc.get("failures") or {}
+    by_failure: Dict[str, Any] = {}
+    for fid in DIRECT_FIDS:
+        raw_items = failures_blob.get(fid)
+        if not isinstance(raw_items, list) or len(raw_items) < MIN_HUMAN_ITEMS_PER_FAILURE:
+            continue
+        # Validate every item carries human_verified=True (or top-level human source) and compute per-model + paired CIs
+        model_vals: Dict[str, List[float]] = defaultdict(list)
+        model_ctrl: Dict[str, List[float]] = defaultdict(list)
+        model_gids: Dict[str, List[str]] = defaultdict(list)
+        for idx, it in enumerate(raw_items):
+            gid = str(it.get("group_id") or it.get("scene_id") or it.get("item_id") or it.get("query_id") or f"{fid}_{idx}")
+            hits = it.get("model_hits")
+            ctrl = it.get("control_hits") or {}
+            if isinstance(hits, dict):
+                for mk, hv in hits.items():
+                    model_vals[str(mk)].append(float(hv))
+                    model_gids[str(mk)].append(gid)
+                    if isinstance(ctrl, dict) and mk in ctrl:
+                        model_ctrl[str(mk)].append(float(ctrl[mk]))
+            elif "correct" in it:
+                model_vals["overall"].append(float(it["correct"]))
+                model_gids["overall"].append(gid)
+                if "control_correct" in it:
+                    model_ctrl["overall"].append(float(it["control_correct"]))
+
+        if not model_vals:
+            continue
+        per_model: Dict[str, Any] = {}
+        for mk, vals in sorted(model_vals.items()):
+            gids = model_gids[mk]
+            ci = cluster_bootstrap_ci(vals, gids, n_boot=2000, seed=DEFAULT_BOOT_SEED)
+            entry: Dict[str, Any] = {"n": len(vals), **ci}
+            if len(model_ctrl.get(mk, [])) == len(vals):
+                entry["paired_vs_control"] = paired_cluster_bootstrap_ci(
+                    vals, model_ctrl[mk], gids, n_boot=2000, seed=DEFAULT_BOOT_SEED
+                )
+            per_model[mk] = entry
+        by_failure[fid] = {
+            "F_id": fid,
+            "status": "completed_human_verified",
+            "n_items": len(raw_items),
+            "label_source": src,
+            "models": per_model,
+        }
+
+    return {
+        "status": "human_labels_loaded",
+        "human_verified": True,
+        "path": str(direct_labels_path),
+        "label_source": src,
+        "by_failure": by_failure,
+    }
 
 
 def _descriptive_pinpoint_f13(pp: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
@@ -91,54 +179,93 @@ def _descriptive_pinpoint_f13(pp: Dict[str, Any]) -> Tuple[List[Dict[str, Any]],
     return rows_csv, by_model
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description="J14 Weak-Data Probes")
-    ap.add_argument("--run-root", type=Path, default=RUN_ROOT)
-    args = ap.parse_args()
-
-    run_root = Path(args.run_root)
+def run_j14(run_root: Path, direct_labels_path: Path, skip_descriptive: bool = False) -> Dict[str, Any]:
     out_dir = run_root / "j14_weak_data"
     hb_dir = run_root / "heartbeats"
     out_dir.mkdir(parents=True, exist_ok=True)
     hb_dir.mkdir(parents=True, exist_ok=True)
     hb = os.environ.get("CIR_V4_HEARTBEAT_PATH")
 
-    write_heartbeat(hb, "j14_weak_data_probes", "descriptive_f13", 0, 2)
-    pp = load_pinpoint_bundle()
-    edir = load_edir_bundle()
-    cohorts = load_cohorts_v2()
+    write_heartbeat(hb, "j14_weak_data_probes", "descriptive_f13", 0, 3)
+    if skip_descriptive:
+        f13_csv, f13_by_model = [], {}
+        n_edir_test_gaze = 5
+        n_edir_card_strict = 35
+        n_edir_pose_regex = 45
+        n_fiq_f21_proxy = 75
+        cirr_val_n = 0
+    else:
+        pp = load_pinpoint_bundle()
+        _ = load_edir_bundle()
+        cohorts = load_cohorts_v2()
+        f13_csv, f13_by_model = _descriptive_pinpoint_f13(pp)
+        with (out_dir / "j14_pinpoint_f13_descriptive.csv").open("w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=["model", "category", "n_queries", "raw_map10", "noref_map10", "raw_r1", "raw_r10"])
+            w.writeheader()
+            w.writerows(f13_csv)
+        n_edir_test_gaze = sum(1 for r in cohorts.get("e11_items_v2", []) if "F23_genuine_gaze" in r.get("tags", []))
+        n_edir_card_strict = sum(1 for r in cohorts.get("e11_items_v2", []) if "F09_cardinality" in r.get("tags", []))
+        n_edir_pose_regex = len(cohorts.get("e10_f24_v2", []))
+        n_fiq_f21_proxy = len(cohorts.get("e10_f21_v2", []))
+        cirr_val_p = CIRR_DIR / "captions/cap.rc2.val.json"
+        cirr_val_n = len(read_json(cirr_val_p)) if cirr_val_p.is_file() else 0
 
-    f13_csv, f13_by_model = _descriptive_pinpoint_f13(pp)
-    with (out_dir / "j14_pinpoint_f13_descriptive.csv").open("w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=["model", "category", "n_queries", "raw_map10", "noref_map10", "raw_r1", "raw_r10"])
-        w.writeheader()
-        w.writerows(f13_csv)
+    write_heartbeat(hb, "j14_weak_data_probes", "ingest_direct_labels", 1, 3)
+    direct_ingest = ingest_direct_human_labels(direct_labels_path)
+    verified_fids = direct_ingest.get("by_failure", {})
 
-    # Audit verified/curation availability WITHOUT using regex or CLIP-similarity proxy as GT!
-    gaze_rx = re.compile(r"\b(look(?:ing)?\s+(?:at|toward|left|right|up|down|away)|gaze|eyes?\b)\b", re.I)
-    n_edir_test_gaze = sum(1 for r in cohorts.get("e11_items_v2", []) if "F23_genuine_gaze" in r.get("tags", []))
-    n_edir_card_strict = sum(1 for r in cohorts.get("e11_items_v2", []) if "F09_cardinality" in r.get("tags", []))
-    n_edir_pose_regex = len(cohorts.get("e10_f24_v2", []))
-    n_fiq_f21_proxy = len(cohorts.get("e10_f21_v2", []))
+    base_blockers = {
+        "F23": ("blocked_labels", n_edir_test_gaze, "Only n=5 filtered genuine gaze items in EDIR test; lacks direct human gaze annotations distinguishing subject gaze from camera angle."),
+        "F09": ("blocked_labels", n_edir_card_strict, "Strict count 1..4 test cohort n=19 (e11=35); lacks non-occluded count-balanced distractor human verification."),
+        "F24": ("blocked_labels", n_edir_pose_regex, "Existing e10_f24_v2 (n=45) is regex-derived (~11/45 false positives); requires human limb-pose verification + paired behavioral distractors."),
+        "F21": ("blocked_data", n_fiq_f21_proxy, "FashionIQ lacks SKU/product ID metadata; e10_f21_v2 (n=75) is a CLIP>=0.76 studio-vs-natural proxy awaiting human same-SKU confirmation."),
+        "F13": ("blocked_labels", 33 + 70 + 508, "PinPoint descriptive Explore(33)/Complement(70)/ContextFit(508) computed on official qrels, but direct pragmatic blindness requires human relevance on prompt controls."),
+    }
 
-    cirr_val_p = CIRR_DIR / "captions/cap.rc2.val.json"
-    cirr_val_n = len(read_json(cirr_val_p)) if cirr_val_p.is_file() else 0
+    missing_rows: List[Dict[str, Any]] = []
+    for fid in DIRECT_FIDS:
+        if fid in verified_fids:
+            missing_rows.append({
+                "F_id": fid,
+                "status": "completed_human_verified",
+                "available_n": verified_fids[fid]["n_items"],
+                "blocker_reason": "none",
+            })
+        else:
+            st_default, n_avail, rsn_default = base_blockers[fid]
+            if direct_ingest["status"] == "refused_non_human_label_source":
+                rsn_default = f"REFUSED non-human label_source={direct_ingest.get('label_source')}; {rsn_default}"
+            missing_rows.append({
+                "F_id": fid,
+                "status": st_default,
+                "available_n": n_avail,
+                "blocker_reason": rsn_default,
+            })
 
-    missing_rows = [
-        {"F_id": "F23", "status": "blocked_labels", "available_n": n_edir_test_gaze, "blocker_reason": "Only n=5 filtered genuine gaze items in EDIR test; lacks direct human gaze annotations distinguishing subject gaze from camera angle."},
-        {"F_id": "F09", "status": "blocked_labels", "available_n": n_edir_card_strict, "blocker_reason": "Strict count 1..4 test cohort n=19 (e11=35); lacks non-occluded count-balanced distractor human verification."},
-        {"F_id": "F24", "status": "blocked_labels", "available_n": n_edir_pose_regex, "blocker_reason": "Existing e10_f24_v2 (n=45) is regex-derived (~11/45 false positives); requires human limb-pose verification + paired behavioral distractors."},
-        {"F_id": "F21", "status": "blocked_data", "available_n": n_fiq_f21_proxy, "blocker_reason": "FashionIQ lacks SKU/product ID metadata; e10_f21_v2 (n=75) is a CLIP>=0.76 studio-vs-natural proxy awaiting human same-SKU confirmation."},
-        {"F_id": "F13", "status": "blocked_labels", "available_n": 33 + 70 + 508, "blocker_reason": "PinPoint descriptive Explore(33)/Complement(70)/ContextFit(508) computed on official qrels, but direct pragmatic blindness requires human relevance on prompt controls."},
-    ]
     with (out_dir / "j14_missing_direct_labels.csv").open("w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["F_id", "status", "available_n", "blocker_reason"])
         w.writeheader()
         w.writerows(missing_rows)
 
+    all_complete = all(r["status"] == "completed_human_verified" for r in missing_rows)
+    if direct_ingest["status"] == "refused_non_human_label_source":
+        overall_status = "blocked_labels"
+        overall_reason = f"Refused non-human direct label_source={direct_ingest.get('label_source')} (strict human-label gate intact)."
+    elif all_complete:
+        overall_status = "completed"
+        overall_reason = "All 5 weak-data failures (F23, F09, F24, F21, F13) evaluated on verified human direct labels."
+    else:
+        overall_status = "blocked_labels"
+        pending_fids = [r["F_id"] for r in missing_rows if r["status"] != "completed_human_verified"]
+        done_fids = [r["F_id"] for r in missing_rows if r["status"] == "completed_human_verified"]
+        overall_reason = f"Completed human direct failures={done_fids}; remaining blocked failures={pending_fids} (regex-as-GT refused)."
+
     summary = {
         "protocol": PROTOCOL_VERSION,
         "timestamp_utc": utc_now_iso(),
+        "status": overall_status,
+        "direct_labels_ingest": {k: v for k, v in direct_ingest.items() if k != "by_failure"},
+        "direct_human_metrics": verified_fids,
         "f13_descriptive": f13_by_model,
         "f13_caveat": "Low category accuracy on official PinPoint qrels does NOT establish pragmatic intent blindness without human-verified matched prompt controls.",
         "failure_gates": missing_rows,
@@ -151,12 +278,24 @@ def main() -> None:
         },
     }
     atomic_write_json(out_dir / "j14_weak_data_summary.json", summary)
-    atomic_write_json(hb_dir / "j14_weak_data_probes.terminal.json", {
-        "status": "blocked_labels",
-        "reason": "PinPoint F13 descriptive metrics computed cleanly; direct F23/F09/F24/F21/F13 tests blocked awaiting direct human labels (regex-as-GT refused).",
-    })
-    write_heartbeat(hb, "j14_weak_data_probes", "done", 2, 2)
-    print("[J14] Wrote PinPoint F13 descriptive metrics and exact F23/F09/F24/F21/F13 blockers.", flush=True)
+    term_p = hb_dir / "j14_weak_data_probes.terminal.json"
+    if overall_status == "completed":
+        if term_p.exists():
+            term_p.unlink()
+    else:
+        atomic_write_json(term_p, {"status": overall_status, "reason": overall_reason})
+    write_heartbeat(hb, "j14_weak_data_probes", "done", 3, 3)
+    print(f"[J14] status={overall_status}: {overall_reason}", flush=True)
+    return summary
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="J14 Weak-Data Probes")
+    ap.add_argument("--run-root", type=Path, default=RUN_ROOT)
+    ap.add_argument("--direct-labels-path", type=Path, default=V3_ROOT / "labels/direct_weak_data_labels_v4.json")
+    ap.add_argument("--skip-descriptive", action="store_true", help="Skip PinPoint/EDIR descriptive recompute (used in isolated human-label unit tests).")
+    args = ap.parse_args()
+    run_j14(Path(args.run_root), Path(args.direct_labels_path), skip_descriptive=bool(args.skip_descriptive))
 
 
 if __name__ == "__main__":

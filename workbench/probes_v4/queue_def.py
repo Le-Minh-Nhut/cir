@@ -61,10 +61,15 @@ def _model_py(model_key: str) -> str:
     return fallback[model_key]
 
 
-def build_v4_queue(run_root: Path = RUN_ROOT, human_labels_path: Optional[Path] = None) -> List[JobSpec]:
+def build_v4_queue(
+    run_root: Path = RUN_ROOT,
+    human_labels_path: Optional[Path] = None,
+    direct_labels_path: Optional[Path] = None,
+) -> List[JobSpec]:
     """Construct the exact expanded finite DAG for J00..J16."""
     r = Path(run_root)
     hl_args = ["--human-labels-path", str(human_labels_path)] if human_labels_path is not None else []
+    dl_args = ["--direct-labels-path", str(direct_labels_path)] if direct_labels_path is not None else []
     base_hashes = _core_input_hashes()
     shared_code = [
         str(REPO_ROOT / "workbench/probes_v4/__init__.py"),
@@ -921,7 +926,7 @@ def build_v4_queue(run_root: Path = RUN_ROOT, human_labels_path: Optional[Path] 
             label_gate="none",
             seed=20261206,
             resources=ResourceSpec(gpu=False, cpu_threads=4, est_disk_gb=0.05, est_minutes=2.0),
-            command_argv=[CTL_PYTHON, "-m", "workbench.probes_v4.j14_weak_data_probes", "--run-root", str(r)],
+            command_argv=[CTL_PYTHON, "-m", "workbench.probes_v4.j14_weak_data_probes", "--run-root", str(r)] + dl_args,
             timeout_sec=1200,
             heartbeat_sec=180,
             output_paths=[
@@ -1005,7 +1010,7 @@ def build_v4_queue(run_root: Path = RUN_ROOT, human_labels_path: Optional[Path] 
             label_gate="none",
             seed=20261206,
             resources=ResourceSpec(gpu=False, cpu_threads=4, est_disk_gb=0.05, est_minutes=3.0),
-            command_argv=[CTL_PYTHON, "-m", "workbench.probes_v4.j16_finalize", "--run-root", str(r)],
+            command_argv=[CTL_PYTHON, "-m", "workbench.probes_v4.j16_finalize", "--run-root", str(r)] + hl_args + dl_args,
             timeout_sec=1800,
             heartbeat_sec=240,
             output_paths=[

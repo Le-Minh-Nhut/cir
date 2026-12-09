@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import csv
+import gzip
+import json
 import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
@@ -157,9 +159,12 @@ class EvidenceWriter:
             run_root / "manifest/resource_estimate.md",
             run_root / "manifest/missing_inputs.csv",
             run_root / "manifest/missing_image_axis_labels.csv",
+            run_root / "j01_parity/parity_summary_v4.json",
             run_root / "j01_parity/table_a_native_adapter.csv",
             run_root / "j01_parity/table_b_publisher_v3.csv",
             run_root / "j01_parity/gme_runtime_audit.json",
+            run_root / "j02_recompute/e01_density_controlled.json",
+            run_root / "j02_recompute/e03_rarity_nesting.json",
             run_root / "j02_recompute/pp_overlap_sensitivity.json",
             run_root / "j02_recompute/e17_epoch_availability.json",
             run_root / "j03_gme/j03_gme_summary.json",
@@ -167,12 +172,17 @@ class EvidenceWriter:
             run_root / "j05_fusion_decomp/j05_fusion_decomp_summary.json",
             run_root / "j06_qformer/j06_aggregate_summary.json",
             run_root / "j07_probes/j07_probes_table.csv",
+            run_root / "j07_probes/j07_probes_summary.json",
             run_root / "j08_composition/j08_aggregate_summary.json",
+            run_root / "j09_j10_labels/j09_banks_audit.json",
             run_root / "j09_j10_labels/missing_labels_by_suite.csv",
             run_root / "j09_j10_labels/j10_label_status.json",
             run_root / "j09_j10_labels/proxy_diagnostic_annex.json",
+            run_root / "j11_v05/v05_feature_banks_manifest.json",
+            run_root / "manifest/j13_domain_lock.json",
             run_root / "j12_v06/j12_v06_aggregate_summary.json",
             run_root / "j13_e16/j13_e16_aggregate_summary.json",
+            run_root / "j14_weak_data/j14_weak_data_summary.json",
             run_root / "j14_weak_data/j14_pinpoint_f13_descriptive.csv",
             run_root / "j14_weak_data/j14_missing_direct_labels.csv",
             run_root / "j15_extensions/e13_retention_all17.csv",
@@ -188,6 +198,54 @@ class EvidenceWriter:
                 shutil.copy2(src, dst)
                 sha, sz = sha256_file(dst)
                 copied.append({"name": dst.name, "sha256": sha, "bytes": sz})
+
+        # Compact v06 support summary (without huge per-query candidate arrays)
+        v06_sup_p = run_root / "manifest/v06_edir_all_sibling_support.json"
+        if v06_sup_p.is_file():
+            sup_raw = _safe_load_json(v06_sup_p) or {}
+            compact_sup = {k: v for k, v in sup_raw.items() if k not in ("retained_records", "candidate_pool", "rejected_records")}
+            compact_sup["n_retained_records"] = len(sup_raw.get("retained_records", []))
+            dst_sup = export_dir / "v06_edir_all_sibling_support_summary.json"
+            atomic_write_json(dst_sup, compact_sup)
+            sha, sz = sha256_file(dst_sup)
+            copied.append({"name": dst_sup.name, "sha256": sha, "bytes": sz})
+
+        # Compact gzipped per-query JSONLs so external reviewers can independently recompute J12/J13 CIs & seed variance
+        for mk in ("clip4cir", "conesep", "sprc"):
+            j12_pq = run_root / f"j12_v06/j12_{mk}_per_query.jsonl"
+            if j12_pq.is_file():
+                dst_gz = export_dir / f"j12_{mk}_per_query_eval.jsonl.gz"
+                with j12_pq.open("r", encoding="utf-8") as fin, gzip.open(dst_gz, "wt", encoding="utf-8", compresslevel=6) as fout:
+                    for ln in fin:
+                        if not ln.strip():
+                            continue
+                        row = json.loads(ln)
+                        if str(row.get("checkpoint_stage")) in ("init", "best_dev"):
+                            slim = {
+                                "model": row["model"],
+                                "arm": row["arm"],
+                                "seed": row["seed"],
+                                "checkpoint_stage": row["checkpoint_stage"],
+                                "query_id": row["query_id"],
+                                "group_id": row["group_id"],
+                                "best_pos_rank": row["best_pos_rank"],
+                                "r1": row.get("r1", 1.0 if int(row["best_pos_rank"]) == 1 else 0.0),
+                                "r10": row.get("r10", 1.0 if int(row["best_pos_rank"]) <= 10 else 0.0),
+                                "scene_at_1": row["scene_at_1"],
+                                "fws_r1": row["fws_r1"],
+                            }
+                            fout.write(json.dumps(slim) + "\n")
+                sha, sz = sha256_file(dst_gz)
+                copied.append({"name": dst_gz.name, "sha256": sha, "bytes": sz})
+
+            j13_pq = run_root / f"j13_e16/j13_{mk}_per_query.jsonl"
+            if j13_pq.is_file():
+                dst_gz = export_dir / f"j13_{mk}_per_query.jsonl.gz"
+                with j13_pq.open("rb") as fin, gzip.open(dst_gz, "wb", compresslevel=6) as fout:
+                    shutil.copyfileobj(fin, fout)
+                sha, sz = sha256_file(dst_gz)
+                copied.append({"name": dst_gz.name, "sha256": sha, "bytes": sz})
+
         idx = {"run_id": RUN_ID, "generated_utc": utc_now_iso(), "n_files": len(copied), "files": copied}
         atomic_write_json(export_dir / "evidence_index.json", idx)
         return idx
@@ -305,6 +363,26 @@ class ReportBuilder:
             elif fid == "F14" and j12_ok:
                 ev_st = "confirmed_in_scope" if _j12_passes_2pp(run_root) else "qualified"
 
+            v4_denom_overrides = {
+                "F01": "EDIR (1,003 / 28,645), PinPoint (1,337 / 109,598), FIQ val; 16 specialists + GME-2B; cluster-boot 10k + Holm/BH (`j02`, `j07`).",
+                "F02": "EDIR (1,003 / 28,645), PinPoint (1,337 / 109,598), FIQ val; 16 specialists + GME-2B + J12 27-run training (`j02`, `j05`, `j12`).",
+                "F03": "EDIR (1,003 / 28,645), PinPoint (1,337 / 109,598), FIQ val; 16 specialists + GME-2B (`j05`, `j06`, `j07`).",
+                "F08": "EDIR E11 geom (157 queries / 28,645) on 16 specialists + GME-2B (`tok=64` & `2x2` `tok=64 vs max256`); E11 high-res 336x336 6 specialists (`j03`, `j04`, `j07`).",
+                "F09": "EDIR E11 count (n=35/157 on 16+GME-2B); direct count-balanced human verification still blocked_labels (`j03`, `j04`, `j14`).",
+                "F10": "EDIR E11 OCR/fine-detail (157 / 28,645) across 16 specialists + GME-2B (`tok=64` & `max256` `2x2`) (`j03`, `j04`).",
+                "F11": "EDIR E12 paraphrase 266 groups on 16 specialists + GME-2B (`j02`, `j03`).",
+                "F12": "EDIR (28,645) & PinPoint (109,598) category lock / retention across 16 specialists + GME-2B (`j15`).",
+                "F14": "EDIR V06 caliper-0.06 all-sibling support n=741/3,500; eval on EDIR test n=1,003 (958 scenes) / 28,645 across clip4cir, conesep, sprc x 3 seeds (`j12`: 1/3 models clear strict query-CI + seed-CI gate).",
+                "F15": "EDIR (1,003 / 28,645), PinPoint (1,337 / 109,598), E13 retention across 16 specialists + GME-2B (`j01`, `j02`, `j15`).",
+                "F16": "EDIR (28,645), PinPoint (109,598) hubness & CSLS across 16 specialists + GME-2B (`j02`, `j15`).",
+                "F18": "PinPoint full corpus 109,598 locked 2-domain pair Women's Fashion (n_test=299, 54 ref groups) vs Men's Fashion (n_test=52, 10 ref groups); clip4cir, conesep, sprc x 3 seeds (`j13`).",
+                "F20": "EDIR E06 another-color n=105 on 16 specialists + GME-2B (`j03`, `j08`).",
+                "F25": "EDIR E12 homophone n=165 on 16 specialists + GME-2B (`j02`, `j03`).",
+                "F28": "BLIP-2 Q-Former layer 0..11 intervention + sham controls & J07 edit-tag observational probes (no LayerNorm ablation) + GME `2x2` (`j01`, `j06`, `j07`).",
+                "F29": "EDIR & PinPoint Top-50 shortlist / F- | I+&T+ / fusion decomposition across 16 specialists + GME-2B (`j01`, `j02`, `j05`, `j06`).",
+            }
+            v4_0_commit_status = "confirmed_in_scope" if fid == "F14" else ev_st
+
             f_rows.append({
                 "F_id": fid,
                 "title": entry["title"],
@@ -314,12 +392,13 @@ class ReportBuilder:
                 "label_status": lbl_st,
                 "evidence_status": ev_st,
                 "v3_evidence_status": entry["v3_evidence_status"],
+                "v4_0_commit_18735b7_status": v4_0_commit_status,
                 "changed_from_v3": ev_st != entry["v3_evidence_status"],
-                "denominator": entry["denominator"],
+                "denominator": v4_denom_overrides.get(fid, entry["denominator"]),
                 "ci": "see_evidence_export_cluster_bootstrap_10k",
                 "primary_contrast": ",".join(deps),
                 "effect_threshold": entry["effect_threshold"],
-                "provenance": "v4_queue_and_verified_v2_v3_raw_reducers",
+                "provenance": "v4_queue_recomputed_and_verified_v2_v3_raw_reducers",
                 "competing_explanations": "See FINAL_REPORT_V4.md mechanism vs intervention separation table.",
                 "next_unresolved_dependency": "validated_labels_v3.json + direct F23/F09/F24/F21/F13 human labels" if needs_human and not human_ready else "none",
             })
@@ -360,46 +439,55 @@ class ReportBuilder:
                 blk_lines.append(f"| `{j.job_id}` ({','.join(j.F_ids)}) | `{st}` | {rsn} | {needs_gpu} |")
         atomic_write_text(report_dir / "blocked_items.md", "\n".join(blk_lines) + "\n")
 
+        counts_inc_fin = dict(counts)
+        counts_inc_fin["completed"] = counts_inc_fin.get("completed", 0) + 1
+        n_worker_jobs = len(verified_statuses)
+        n_total_dag_jobs = n_worker_jobs + 1
+
         # Build FINAL_REPORT_V4.md
         rep_lines = [
             f"# CIR One-Run Verification Report (`{RUN_ID}`)",
             "",
             f"- **Generated UTC:** `{utc_now_iso()}`",
-            f"- **Protocol:** `{PROTOCOL_VERSION}`",
+            f"- **Protocol:** `{PROTOCOL_VERSION}` (post-`18735b7` review remediation)",
             f"- **Human Labels Present (`validated_labels_v3.json`):** `{prot['human_validated_labels_v3_present']}`",
             f"- **VLM Proxy Boundary Intact (`label_source`):** `{prot['vlm_proxy_label_source']}` (strictly isolated in `proxy_diagnostic_annex.json`, NEVER used as human GT)",
             f"- **Protected v3 Verification Errors:** `{prot['v3_verify_total_errors']}`",
             "",
             "## 1. Queue Execution Summary",
-            f"- Status counts: `{counts}`",
+            f"- Worker jobs (`n_worker_jobs={n_worker_jobs}`): `{counts}`",
+            f"- Full DAG including finalizer `j16_finalize` (`n_total_dag_jobs={n_total_dag_jobs}`): `{counts_inc_fin}`",
             "",
             "## 2. Observed Failure vs Supported Mechanism vs Intervention Effect",
             "",
             "| Domain / Failure | Observed Failure (Behavior) | Supported Mechanism (Probes / Decomposition) | Intervention Effect (Helps vs Harms) |",
             "|---|---|---|---|",
             "| F29 / F02 / F03 Fusion | Multimodal < `score_add_dev` unconditionally & `F- | I+&T+ > 0` (`J02`, `J05`) | Shortlist `R@50 >= 98.9%` on EDIR proves positives enter Top-50 (`J05`); `J07` linear probes test pre/post-fusion accessibility | `vis_zero` collapses `R@10` (`J06`); score-add helps where image copying dominates |",
-            "| F28 Q-Former Anchor | Late-layer multimodal bottleneck hypothesis (`J06`) | Layer `0..11` norm CV / LayerNorm uniformity & `noop` parity logged (`J06`) | `top4_norm_mask` vs 3-seed `sham_rand4_mask` paired CIs + BH-FDR (`J06` aggregate) |",
+            "| F28 Q-Former Anchor | Late-layer multimodal bottleneck (`J06`: `L5 -> L11` within-Q-Former BH-FDR 10/12 `J07`) | Observational `J07` edit-tag probes show `L5->L11` drop without pooling confound, whereas `L5->post_fusion` confounds pooling/PCA; NO LayerNorm ablation tested | `top4_norm_mask` vs 3-seed `sham_rand4_mask` paired CIs + BH-FDR (`J06` aggregate) |",
             "| F08 / F10 / F11 Fine Detail & Resolution | E11 geom/OCR/count & E12 266 paraphrases on GME (`J03`) | GME 64 vs max256 native aspect ratio 2x2 on EDIR `28,645` (`J04`) | Direct high-res query vs gallery resolution delta recorded without proxy claims |",
-            "| F14 Same-Scene Lock (V06) | High `Scene@1` with low `FWS_R@1` (`J02`, `J12`) | Caliper-0.06 all-sibling support (`J00`) isolates matched non-designated distractors | 27-run `J12` contrast `hard_samescene_matched - hard_other_matched` (`J12`) |",
-            "| F18 Negative Transfer (E16) | Multi-domain trade-off check on PinPoint `109,598` (`J13`) | Independent-minibatch gradient cosine stats (`J13`) | 36-run `mixed/pcgrad` vs `single_A/single_B` at matched per-domain exposure (`J13`) |",
-            "| F04 / F17 / F19 / F26 Human-Gated | Candidate banks (49 v3 + 2 v4 GME = 51) verified (`J09`) | Frozen feature/score banks ready for zero-GPU import (`J09`, `J11`) | `J10` & `J11` kept `blocked_labels` until dual-rater human labels arrive |",
+            "| F14 Same-Scene Lock (V06) | High `Scene@1` with low `FWS_R@1` (`J02`, `J12`) | Caliper-0.06 all-sibling support (`J00`); `clip4cir` init = pretrained RN50x4 + fresh Combiner (not fine-tuned) | 27-run `J12` contrast `hard_samescene_matched - hard_other_matched`: only `1/3` models (`conesep`) passes strict query+seed CI gate → `F14`=`qualified` |",
+            "| F18 Negative Transfer (E16) | Multi-domain trade-off check on PinPoint `109,598` (`J13`; Domain B `n_groups=10` wide cluster CIs) | Independent-minibatch gradient cosine stats (`J13`) | 36-run `mixed/pcgrad` vs `single_A/single_B` at matched per-domain exposure (`J13`) |",
+            "| F04 / F17 / F19 / F26 Human-Gated | Candidate banks (49 v3 + 2 v4 GME = 51) verified (`J09`) | Frozen feature/score banks ready for zero-GPU import (`J09`, `J11` LOO+resume CLI ready) | `J10`, `J11`, `J14` kept `blocked_labels` until dual-rater human labels arrive |",
             "",
-            "## 3. Verdicts & Evidence Delta Log (`v3` → `v4`)",
+            "## 3. Verdicts & Evidence Delta Log (`v3` → `v4.0` → `v4.1`)",
         ]
-        changed = [r for r in f_rows if r["changed_from_v3"]]
+        changed = [r for r in f_rows if r["changed_from_v3"] or r["v4_0_commit_18735b7_status"] != r["evidence_status"]]
         if changed:
             for r in changed:
-                rep_lines.append(f"- `{r['F_id']}`: `{r['v3_evidence_status']}` → `{r['evidence_status']}` (from `{r['primary_contrast']}`)")
+                rep_lines.append(f"- `{r['F_id']}`: v3=`{r['v3_evidence_status']}` → v4.0=`{r['v4_0_commit_18735b7_status']}` → v4.1=`{r['evidence_status']}` (from `{r['primary_contrast']}`)")
         else:
             rep_lines.append("- No unverified promotions; human-gated semantic failures explicitly remain `blocked_labels`/`awaiting_human_labels`.")
-        rep_lines.extend(["", "## 4. Deliverables", "- `failure_status_F01_F29_v4.{json,csv,md}`", "- `FINAL_STATUS.json`, `job_status.jsonl`, `artifact_manifest.json`, `blocked_items.md`, `evidence_export/`"])
+        rep_lines.extend(["", "## 4. Deliverables", "- `failure_status_F01_F29_v4.{json,csv,md}`", "- `FINAL_STATUS.json`, `job_status.jsonl`, `artifact_manifest.json`, `blocked_items.md`, `evidence_export/`, `verify_v4.py`"])
         atomic_write_text(report_dir / "FINAL_REPORT_V4.md", "\n".join(rep_lines) + "\n")
 
         final_status = {
             "run_id": RUN_ID,
             "protocol_version": PROTOCOL_VERSION,
             "generated_utc": utc_now_iso(),
+            "n_worker_jobs": n_worker_jobs,
+            "n_total_dag_jobs": n_total_dag_jobs,
             "counts": counts,
+            "counts_including_finalizer": counts_inc_fin,
             "job_statuses": verified_statuses,
             "job_reasons": job_reasons,
             "protected_trees_untouched": prot,
@@ -413,9 +501,17 @@ def _has_negative_transfer(run_root: Path) -> bool:
     d = _safe_load_json(run_root / "j13_e16/j13_e16_aggregate_summary.json")
     if not isinstance(d, dict):
         return False
-    for mk, c in (d.get("contrasts") or {}).items():
-        if float(c.get("mean_mixed_minus_singleA_on_A", 0.0)) < -0.01 or float(c.get("mean_mixed_minus_singleB_on_B", 0.0)) < -0.01:
-            return True
+    gate = d.get("strict_negative_transfer_gate")
+    if isinstance(gate, dict) and "passes" in gate:
+        return bool(gate["passes"])
+    for _mk, c in (d.get("contrasts") or {}).items():
+        for sk in ("mixed_minus_singleA_on_A_stats", "mixed_minus_singleB_on_B_stats"):
+            st = c.get(sk)
+            if isinstance(st, dict):
+                q = st.get("seed_avg_query_cluster", {})
+                t = st.get("training_seed", {})
+                if float(q.get("delta", 0.0)) < -0.01 and float(q.get("ci_high", 0.0)) < 0.0 and float(t.get("seed_t95_ci_high", 0.0)) < 0.0:
+                    return True
     return False
 
 
@@ -423,7 +519,17 @@ def _j12_passes_2pp(run_root: Path) -> bool:
     d = _safe_load_json(run_root / "j12_v06/j12_v06_aggregate_summary.json")
     if not isinstance(d, dict):
         return False
-    hits = sum(1 for c in (d.get("paired_contrasts") or {}).values() if float(c.get("mean_FWS_R@1_delta", 0.0)) >= 0.02)
+    hits = 0
+    for _mk, c in (d.get("paired_contrasts") or {}).items():
+        st = c.get("fws_r1_stats")
+        if isinstance(st, dict):
+            q = st.get("seed_avg_query_cluster", {})
+            t = st.get("training_seed", {})
+            q_ok = float(q.get("delta", 0.0)) >= 0.02 and float(q.get("ci_low", 0.0)) > 0.0
+            n_s = int(t.get("n_seeds", 0))
+            s_ok = n_s > 0 and int(t.get("n_seeds_positive", 0)) == n_s and float(t.get("seed_t95_ci_low", 0.0)) > 0.0
+            if q_ok and s_ok:
+                hits += 1
     return hits >= 2
 
 

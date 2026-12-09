@@ -440,6 +440,124 @@ def paired_cluster_bootstrap_ci(
     return ci
 
 
+_T_CRIT_95 = {
+    1: 12.706204736432095,
+    2: 4.302652729911275,
+    3: 3.182446305284263,
+    4: 2.7764451051977987,
+    5: 2.5705818366147395,
+    6: 2.4469118487916806,
+    7: 2.3646242510102993,
+    8: 2.3060041350333704,
+    9: 2.2621571627409915,
+    10: 2.2281388519649385,
+}
+
+
+def compute_two_way_paired_stats(
+    rows_a_by_seed: Dict[int, Dict[str, Tuple[float, str]]],
+    rows_b_by_seed: Dict[int, Dict[str, Tuple[float, str]]],
+    seeds: Sequence[int],
+    n_boot: int = DEFAULT_BOOT_N,
+    boot_seed: int = DEFAULT_BOOT_SEED,
+) -> Dict[str, Any]:
+    """Compute paired query-cluster bootstrap CIs + training-seed uncertainty decomposition."""
+    seed_list = [int(s) for s in seeds]
+    common_qids: Optional[set] = None
+    for sd in seed_list:
+        qa = set(rows_a_by_seed.get(sd, {}).keys())
+        qb = set(rows_b_by_seed.get(sd, {}).keys())
+        q_both = qa & qb
+        common_qids = q_both if common_qids is None else (common_qids & q_both)
+    qids = sorted(common_qids or ())
+    if not qids or not seed_list:
+        raise ValueError("No common queries or seeds for two-way paired stats")
+
+    per_seed: Dict[str, Any] = {}
+    seed_deltas: List[float] = []
+    for sd in seed_list:
+        vals_a = [float(rows_a_by_seed[sd][q][0]) for q in qids]
+        vals_b = [float(rows_b_by_seed[sd][q][0]) for q in qids]
+        gids = [str(rows_a_by_seed[sd][q][1]) for q in qids]
+        ci = paired_cluster_bootstrap_ci(vals_a, vals_b, gids, n_boot=n_boot, seed=boot_seed)
+        per_seed[str(sd)] = {
+            "seed": sd,
+            "delta": float(ci["mean"]),
+            "mean_a": float(ci["mean_a"]),
+            "mean_b": float(ci["mean_b"]),
+            "ci_low": float(ci["ci_low"]),
+            "ci_high": float(ci["ci_high"]),
+            "se_query": float(ci["std"]),
+            "p_value_two_sided": float(ci["p_value_two_sided"]),
+            "n_items": int(ci["n_items"]),
+            "n_groups": int(ci["n_groups"]),
+        }
+        seed_deltas.append(float(ci["mean"]))
+
+    avg_a = [sum(float(rows_a_by_seed[sd][q][0]) for sd in seed_list) / float(len(seed_list)) for q in qids]
+    avg_b = [sum(float(rows_b_by_seed[sd][q][0]) for sd in seed_list) / float(len(seed_list)) for q in qids]
+    gids_0 = [str(rows_a_by_seed[seed_list[0]][q][1]) for q in qids]
+    qci = paired_cluster_bootstrap_ci(avg_a, avg_b, gids_0, n_boot=n_boot, seed=boot_seed)
+
+    n_seeds = len(seed_deltas)
+    seed_mean = float(np.mean(seed_deltas))
+    seed_sd = float(np.std(seed_deltas, ddof=1)) if n_seeds > 1 else 0.0
+    seed_se = seed_sd / math.sqrt(float(n_seeds)) if n_seeds > 1 else 0.0
+    t_crit = _T_CRIT_95.get(n_seeds - 1, 1.959963984540054)
+    seed_ci_low = seed_mean - t_crit * seed_se
+    seed_ci_high = seed_mean + t_crit * seed_se
+    n_pos = sum(1 for d in seed_deltas if d > 0.0)
+    n_neg = sum(1 for d in seed_deltas if d < 0.0)
+
+    se_q = float(qci["std"])
+    se_total = math.sqrt(se_q * se_q + seed_se * seed_se)
+    var_tot = se_total * se_total
+    seed_var_share = (seed_se * seed_se / var_tot) if var_tot > 0.0 else 0.0
+
+    return {
+        "n_queries": len(qids),
+        "n_groups": int(qci["n_groups"]),
+        "n_boot": int(n_boot),
+        "small_cluster_warning": bool(int(qci["n_groups"]) < 20),
+        "per_seed": per_seed,
+        "seed_avg_query_cluster": {
+            "delta": float(qci["mean"]),
+            "mean_a": float(qci["mean_a"]),
+            "mean_b": float(qci["mean_b"]),
+            "ci_low": float(qci["ci_low"]),
+            "ci_high": float(qci["ci_high"]),
+            "se_query_cluster": se_q,
+            "p_value_two_sided": float(qci["p_value_two_sided"]),
+            "excludes_zero": bool(float(qci["ci_low"]) > 0.0 or float(qci["ci_high"]) < 0.0),
+        },
+        "training_seed": {
+            "n_seeds": n_seeds,
+            "seeds": seed_list,
+            "mean": seed_mean,
+            "sd": seed_sd,
+            "se_training_seed": seed_se,
+            "t_crit_95": t_crit,
+            "seed_t95_ci_low": seed_ci_low,
+            "seed_t95_ci_high": seed_ci_high,
+            "min": float(min(seed_deltas)),
+            "max": float(max(seed_deltas)),
+            "n_seeds_positive": n_pos,
+            "n_seeds_negative": n_neg,
+            "sign_consistent": bool(n_pos == n_seeds or n_neg == n_seeds),
+            "excludes_zero": bool(seed_ci_low > 0.0 or seed_ci_high < 0.0),
+        },
+        "uncertainty_decomposition": {
+            "se_query_cluster": se_q,
+            "se_training_seed": seed_se,
+            "se_total_combined": se_total,
+            "training_seed_variance_share": seed_var_share,
+            "dominant_source": "training_seed" if seed_se > se_q else "query_sampling",
+            "combined_normal_ci95_low": seed_mean - 1.959963984540054 * se_total,
+            "combined_normal_ci95_high": seed_mean + 1.959963984540054 * se_total,
+        },
+    }
+
+
 __all__ = [
     "RUN_ID",
     "PROTOCOL_VERSION",
@@ -489,4 +607,5 @@ __all__ = [
     "bh_fdr",
     "cluster_bootstrap_ci",
     "paired_cluster_bootstrap_ci",
+    "compute_two_way_paired_stats",
 ]

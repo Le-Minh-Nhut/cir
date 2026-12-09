@@ -478,3 +478,301 @@ def test_t8_j07_logreg_imbalanced_separable() -> None:
     auroc = _auroc(y_te, probs)
     assert bal_acc > 0.90, f"expected bal_acc > 0.90, got {bal_acc}"
     assert auroc > 0.95, f"expected auroc > 0.95, got {auroc}"
+
+
+# ---------------------------------------------------------------------------
+# T9: Full-tensor _state_hash tail sensitivity, shape/dtype & bfloat16
+# ---------------------------------------------------------------------------
+
+def test_t9_state_hash_full_tensor_tail_sensitivity() -> None:
+    from workbench.probes_v4.j12_v06_train import _state_hash
+
+    rng = torch.Generator().manual_seed(7)
+    big = torch.randn((256, 256), generator=rng, dtype=torch.float32)  # 262,144 bytes >> 4096
+    big_tail_mut = big.clone()
+    big_tail_mut[250, 200] += 1e-3  # Byte offset > 256,000 (well beyond byte 4096)
+
+    assert _state_hash({"w": big}) != _state_hash({"w": big_tail_mut})
+    assert _state_hash({"clip": {"w": big}, "comb": {"b": torch.zeros(4)}}) != _state_hash(
+        {"clip": {"w": big_tail_mut}, "comb": {"b": torch.zeros(4)}}
+    )
+    # Shape, dtype, empty tensor, and bfloat16 support
+    flat = big.reshape(-1)
+    assert _state_hash({"w": big}) != _state_hash({"w": flat})
+    assert _state_hash({"w": big}) != _state_hash({"w": big.half()})
+    bf = torch.ones((64, 64), dtype=torch.bfloat16)
+    bf_mut = bf.clone()
+    bf_mut[63, 63] = 2.0
+    assert _state_hash({"bf": bf}) != _state_hash({"bf": bf_mut})
+    assert isinstance(_state_hash({"empty": torch.empty(0, dtype=torch.float32)}), str)
+
+
+# ---------------------------------------------------------------------------
+# T10: J14 strict human-label gate, proxy refusal, and direct-label ingest CLI
+# ---------------------------------------------------------------------------
+
+def test_t10_j14_human_label_gate_and_ingest(tmp_path: Path) -> None:
+    rr = tmp_path / "j14_run"
+    missing_p = tmp_path / "does_not_exist.json"
+    r0 = subprocess.run(
+        [CTL_PYTHON, "-m", "workbench.probes_v4.j14_weak_data_probes", "--run-root", str(rr), "--direct-labels-path", str(missing_p), "--skip-descriptive"],
+        cwd=str(REPO_ROOT), check=True,
+    )
+    assert r0.returncode == 0
+    assert read_json(rr / "j14_weak_data/j14_weak_data_summary.json")["status"] == "blocked_labels"
+    assert read_json(rr / "heartbeats/j14_weak_data_probes.terminal.json")["status"] == "blocked_labels"
+
+    # Non-human VLM proxy MUST be refused
+    proxy_p = tmp_path / "proxy_direct.json"
+    atomic_write_json(proxy_p, {"label_source": "proxy_vlm_judge_tiered", "adjudication_complete": True, "failures": {"F23": []}})
+    subprocess.run(
+        [CTL_PYTHON, "-m", "workbench.probes_v4.j14_weak_data_probes", "--run-root", str(rr), "--direct-labels-path", str(proxy_p), "--skip-descriptive"],
+        cwd=str(REPO_ROOT), check=True,
+    )
+    s_proxy = read_json(rr / "j14_weak_data/j14_weak_data_summary.json")
+    assert s_proxy["status"] == "blocked_labels"
+    assert s_proxy["direct_labels_ingest"]["status"] == "refused_non_human_label_source"
+
+    def _mk_items(n: int) -> List[Dict[str, object]]:
+        return [
+            {"item_id": f"i_{k}", "group_id": f"g_{k // 2}", "model_hits": {"clip4cir": 1 if k % 3 == 0 else 0}, "control_hits": {"clip4cir": 1 if k % 2 == 0 else 0}}
+            for k in range(n)
+        ]
+
+    # Partial human direct labels (2/5) -> computes those 2 while keeping overall blocked_labels
+    part_p = tmp_path / "human_partial.json"
+    atomic_write_json(part_p, {
+        "label_source": "human_blind_dual_adjudicated",
+        "adjudication_complete": True,
+        "failures": {"F23": _mk_items(20), "F09": _mk_items(20)},
+    })
+    subprocess.run(
+        [CTL_PYTHON, "-m", "workbench.probes_v4.j14_weak_data_probes", "--run-root", str(rr), "--direct-labels-path", str(part_p), "--skip-descriptive"],
+        cwd=str(REPO_ROOT), check=True,
+    )
+    s_part = read_json(rr / "j14_weak_data/j14_weak_data_summary.json")
+    assert s_part["status"] == "blocked_labels"
+    assert "F23" in s_part["direct_human_metrics"] and "F09" in s_part["direct_human_metrics"]
+    assert s_part["direct_human_metrics"]["F23"]["models"]["clip4cir"]["ci_high"] >= s_part["direct_human_metrics"]["F23"]["models"]["clip4cir"]["ci_low"]
+
+    # Complete human direct labels (5/5) -> completed + clears terminal block
+    full_p = tmp_path / "human_full.json"
+    atomic_write_json(full_p, {
+        "label_source": "human_blind_dual_adjudicated",
+        "adjudication_complete": True,
+        "failures": {fid: _mk_items(20) for fid in ("F23", "F09", "F24", "F21", "F13")},
+    })
+    subprocess.run(
+        [CTL_PYTHON, "-m", "workbench.probes_v4.j14_weak_data_probes", "--run-root", str(rr), "--direct-labels-path", str(full_p), "--skip-descriptive"],
+        cwd=str(REPO_ROOT), check=True,
+    )
+    s_full = read_json(rr / "j14_weak_data/j14_weak_data_summary.json")
+    assert s_full["status"] == "completed"
+    assert not (rr / "heartbeats/j14_weak_data_probes.terminal.json").is_file()
+
+
+# ---------------------------------------------------------------------------
+# T11: J11 real official entry point (--mode train_official) LOO, proxy gate & resume
+# ---------------------------------------------------------------------------
+
+def test_t11_j11_official_entrypoint_loo_and_resume(tmp_path: Path) -> None:
+    from workbench.probes_v4.j11_v05_train import run_train_official
+
+    rng = np.random.default_rng(314)
+    dim = 16
+    colors = ("black", "red", "blue")
+    sleeves = ("long_sleeve", "short_sleeve")
+
+    # Separate disjoint image pools for train / dev / test_seen / test_unseen -> zero_leakage_certified=True
+    def _vec(ci: int, si: int) -> np.ndarray:
+        v = np.zeros(dim, dtype=np.float32)
+        v[ci * 3 : ci * 3 + 3] = 1.0
+        v[9 + si * 3 : 9 + si * 3 + 3] = 1.0
+        v += 0.05 * rng.normal(size=dim).astype(np.float32)
+        return (v / np.linalg.norm(v)).astype(np.float16)
+
+    img_ids: List[str] = []
+    img_embs_list: List[np.ndarray] = []
+    items_truth: Dict[str, Dict[str, object]] = {}
+
+    # 12 train images (blue/black x short_sleeve + blue/red x short_sleeve; NO black+long_sleeve or red+long_sleeve in train!)
+    tr_single = []
+    for k in range(4):
+        ref_i = f"tr_ref_{k}"
+        pos_c = f"tr_red_{k}"
+        neg_c = f"tr_blk_{k}"
+        for iid, ci, si, col, slv in [
+            (ref_i, 2, 1, "blue", "short_sleeve"),
+            (pos_c, 1, 1, "red", "short_sleeve"),
+            (neg_c, 0, 0 if False else 1, "black", "short_sleeve"),
+        ]:
+            img_ids.append(iid)
+            img_embs_list.append(_vec(ci, si))
+            items_truth[f"slot_{iid}"] = {
+                "episode_id": f"ep_tr_{k}",
+                "combination_id": "blue+short_sleeve",
+                "candidates_by_id": {
+                    iid: {"verified_truth": {"color": col, "sleeve_length": slv, "pattern": "solid"}}
+                },
+            }
+        tr_single.append({"episode_id": f"ep_tr_{k}", "attr_type": "color", "attr_val": "red", "ref_id": ref_i, "pos_id": pos_c, "neg_id": neg_c, "text": "is red"})
+
+    # Add long_sleeve single training examples on neutral blue color (disjoint images)
+    for k in range(2):
+        ref_i = f"tr_sref_{k}"
+        pos_s = f"tr_blong_{k}"
+        neg_s = f"tr_bshrt_{k}"
+        for iid, ci, si, slv in [(ref_i, 2, 1, "short_sleeve"), (pos_s, 2, 0, "long_sleeve"), (neg_s, 2, 1, "short_sleeve")]:
+            img_ids.append(iid)
+            img_embs_list.append(_vec(ci, si))
+            items_truth[f"slot_{iid}"] = {
+                "episode_id": f"ep_ts_{k}",
+                "combination_id": "blue+short_sleeve",
+                "candidates_by_id": {
+                    iid: {"verified_truth": {"color": "blue", "sleeve_length": slv, "pattern": "solid"}}
+                },
+            }
+        tr_single.append({"episode_id": f"ep_ts_{k}", "attr_type": "sleeve_length", "attr_val": "long_sleeve", "ref_id": ref_i, "pos_id": pos_s, "neg_id": neg_s, "text": "has long_sleeve"})
+
+    def _mk_eval_ep(prefix: str, col: str, slv: str, ci: int, si: int) -> Dict[str, object]:
+        r_id = f"{prefix}_ref"
+        p11 = f"{prefix}_11"
+        p10 = f"{prefix}_10"
+        p01 = f"{prefix}_01"
+        p00 = f"{prefix}_00"
+        specs = [(r_id, 2, 1, "blue", "short_sleeve"), (p11, ci, si, col, slv), (p10, ci, 1, col, "short_sleeve"), (p01, 2, si, "blue", slv), (p00, 2, 1, "blue", "short_sleeve")]
+        cands = {}
+        for iid, cc, ss, c_s, s_s in specs:
+            img_ids.append(iid)
+            img_embs_list.append(_vec(cc, ss))
+            cands[iid] = {"verified_truth": {"color": c_s, "sleeve_length": s_s, "pattern": "solid"}}
+        items_truth[f"ep_{prefix}"] = {
+            "episode_id": f"ep_{prefix}",
+            "combination_id": f"{col}+{slv}",
+            "candidates_by_id": cands,
+        }
+        return {
+            "episode_id": f"ep_{prefix}", "combination_key": f"color={col}__style={slv}",
+            "combination_id": f"{col}+{slv}", "color": col, "style": slv, "group_id": f"g_{prefix}",
+            "ref_id": r_id, "pool_ids": [p11, p10, p01, p00],
+            "states": {"11": p11, "10": p10, "01": p01, "00": p00},
+            "text_AB": f"is {col} and {slv}", "text_A": f"is {col}", "text_B": f"has {slv}",
+        }
+
+    dev_seen = [_mk_eval_ep("ds", "blue", "short_sleeve", 2, 1)]
+    dev_unseen = [_mk_eval_ep("du", "red", "long_sleeve", 1, 0)]
+    test_seen = [_mk_eval_ep("ts", "blue", "short_sleeve", 2, 1)]
+    test_unseen = [
+        _mk_eval_ep("tu_blk", "black", "long_sleeve", 0, 0),
+        _mk_eval_ep("tu_red", "red", "long_sleeve", 1, 0),
+    ]
+    v05_split = {
+        "unseen_test_keys": ["color=black__style=long_sleeve", "color=red__style=long_sleeve"],
+        "unseen_dev_keys": ["color=red__style=long_sleeve"],
+        "train_combo": [],
+        "train_single": tr_single,
+        "dev_seen": dev_seen,
+        "dev_unseen": dev_unseen,
+        "test_seen": test_seen,
+        "test_unseen": test_unseen,
+    }
+
+    q_texts = [
+        "is red", "is black", "is blue", "has long_sleeve", "has short_sleeve",
+        "is black and long_sleeve", "is black and short_sleeve", "is red and long_sleeve", "is blue and short_sleeve",
+    ]
+    q_tx_embs = (rng.normal(size=(len(q_texts), dim)) / np.sqrt(dim)).astype(np.float16)
+    fb_dir = tmp_path / "fb"
+    fb_dir.mkdir(parents=True, exist_ok=True)
+    np.savez(fb_dir / "clip4cir_v05_features.npz", img_ids=np.asarray(img_ids, dtype=object), img_emb=np.stack(img_embs_list), q_texts=np.asarray(q_texts, dtype=object), q_text_emb=q_tx_embs)
+
+    # 1. Proxy label source MUST be blocked via real CLI entry point
+    proxy_lbl = tmp_path / "proxy_lbl.json"
+    atomic_write_json(proxy_lbl, {"label_source": "proxy_vlm_judge_tiered", "label_status": "proxy", "items": {}})
+    rr_cli = tmp_path / "cli_proxy"
+    r_cli = subprocess.run(
+        [CTL_PYTHON, "-m", "workbench.probes_v4.j11_v05_train", "--mode", "train_official", "--run-root", str(rr_cli), "--human-labels-path", str(proxy_lbl)],
+        cwd=str(REPO_ROOT), check=True,
+    )
+    assert r_cli.returncode == 0
+    st_cli = read_json(rr_cli / "j11_v05/v05_official_train_status.json")
+    assert st_cli["status"] == "blocked_labels" and st_cli["refused_non_human_label_source"] is True
+
+    # 2. Valid verified human labels -> full uninterrupted 4-epoch 2-fold LOO
+    human_lbl = tmp_path / "human_lbl.json"
+    atomic_write_json(human_lbl, {"label_source": "human_blind_dual_adjudicated", "label_status": "verified_human", "items": items_truth})
+
+    full_rr = tmp_path / "loo_full"
+    res_full = run_train_official(
+        full_rr, human_lbl, v05_split_override=v05_split, feature_bank_dir=fb_dir,
+        models=("clip4cir",), seeds=(42,), epochs=4, batch_size=2,
+        loo_folds=("black+long_sleeve", "red+long_sleeve"),
+    )
+    assert res_full["status"] == "completed" and len(res_full["runs"]) == 2
+    assert all(r["test_seen_exact_11"] is not None for r in res_full["runs"])
+
+    # 3. Interrupt after 2 epochs -> in_progress_resumable, then resume -> identical final hashes!
+    part_rr = tmp_path / "loo_resume"
+    res_half = run_train_official(
+        part_rr, human_lbl, v05_split_override=v05_split, feature_bank_dir=fb_dir,
+        models=("clip4cir",), seeds=(42,), epochs=4, batch_size=2, stop_after_epoch=2,
+        loo_folds=("black+long_sleeve", "red+long_sleeve"),
+    )
+    assert res_half["status"] == "in_progress_resumable"
+    assert all(r["completed_epochs"] == 2 and not r["completed"] for r in res_half["runs"])
+
+    res_res = run_train_official(
+        part_rr, human_lbl, v05_split_override=v05_split, feature_bank_dir=fb_dir,
+        models=("clip4cir",), seeds=(42,), epochs=4, batch_size=2, stop_after_epoch=None,
+        loo_folds=("black+long_sleeve", "red+long_sleeve"),
+    )
+    assert res_res["status"] == "completed"
+    assert all(r["resumed_from_checkpoint"] and r["completed_epochs"] == 4 for r in res_res["runs"])
+    assert [r["final_hash"] for r in res_res["runs"]] == [r["final_hash"] for r in res_full["runs"]]
+
+
+# ---------------------------------------------------------------------------
+# T12: Strict F14 gate rejects mean>=2pp when training-seed CI crosses zero
+# ---------------------------------------------------------------------------
+
+def test_t12_j12_strict_f14_gate_query_and_seed_variance(tmp_path: Path) -> None:
+    from workbench.probes_v4.evidence import _j12_passes_2pp
+
+    rr = tmp_path / "f14_gate"
+    (rr / "j12_v06").mkdir(parents=True, exist_ok=True)
+    # 2 models with delta>=0.02 & query ci_low>0, BUT sprc fails seed_t95_ci_low > 0 -> MUST NOT pass!
+    atomic_write_json(rr / "j12_v06/j12_v06_aggregate_summary.json", {
+        "paired_contrasts": {
+            "conesep": {
+                "fws_r1_stats": {
+                    "seed_avg_query_cluster": {"delta": 0.040, "ci_low": 0.023, "ci_high": 0.057},
+                    "training_seed": {"n_seeds": 3, "n_seeds_positive": 3, "seed_t95_ci_low": 0.021},
+                }
+            },
+            "sprc": {
+                "fws_r1_stats": {
+                    "seed_avg_query_cluster": {"delta": 0.0226, "ci_low": 0.009, "ci_high": 0.036},
+                    "training_seed": {"n_seeds": 3, "n_seeds_positive": 3, "seed_t95_ci_low": -0.0258},
+                }
+            },
+        }
+    })
+    assert not _j12_passes_2pp(rr)
+
+    # Now promote sprc seed_t95_ci_low > 0 -> 2/2 pass -> True
+    d = read_json(rr / "j12_v06/j12_v06_aggregate_summary.json")
+    d["paired_contrasts"]["sprc"]["fws_r1_stats"]["training_seed"]["seed_t95_ci_low"] = 0.005
+    atomic_write_json(rr / "j12_v06/j12_v06_aggregate_summary.json", d)
+    assert _j12_passes_2pp(rr)
+
+
+# ---------------------------------------------------------------------------
+# T13: Standalone zero-GPU reducer verify_v4 passes in export_only mode
+# ---------------------------------------------------------------------------
+
+def test_t13_verify_v4_independent_reducer() -> None:
+    from workbench.probes_v4.verify_v4 import verify_v4_deliverables
+
+    docs_dir = REPO_ROOT / "workbench/docs/reviews/20261206-cir-failure-confirmation-v4"
+    rep = verify_v4_deliverables(docs_dir=docs_dir, export_only=True)
+    assert rep["total_errors"] == 0, f"verify_v4 errors: {rep['errors']}"

@@ -1,0 +1,54 @@
+{
+  "protocol_version": "v4.1-remediated",
+  "verified_utc": "2026-12-09T10:27:53Z",
+  "mode": "export_only",
+  "total_errors": 0,
+  "total_warnings": 0,
+  "errors": [],
+  "warnings": [],
+  "checks": {
+    "evidence_index": {
+      "n_files": 44,
+      "errors": []
+    },
+    "final_status": {
+      "n_worker_jobs": 31,
+      "n_total_dag_jobs": 32,
+      "counts": {
+        "completed": 28,
+        "blocked_labels": 2,
+        "blocked_dependency": 1
+      },
+      "counts_including_finalizer": {
+        "completed": 29,
+        "blocked_labels": 2,
+        "blocked_dependency": 1
+      },
+      "human_labels_present": false
+    },
+    "j12_recomputation": {
+      "strict_f14_passes": false,
+      "passing_models": [
+        "conesep"
+      ],
+      "mismatches": []
+    },
+    "j13_recomputation": {
+      "neg_transfer_passes": false,
+      "mismatches": []
+    },
+    "f01_f29": {
+      "n_failures": 29,
+      "F14": "qualified",
+      "F18": "qualified_domain_pair_tested"
+    },
+    "j01_native_parity": {
+      "n_rows": 12,
+      "max_non_tie_swaps": 0
+    },
+    "j07_probes": {
+      "l5_minus_l11_bh_rejected": 10,
+      "l5_minus_post_bh_rejected": 8
+    }
+  }
+}

@@ -48,6 +48,7 @@ from workbench.probes_v4 import (  # noqa: E402
     RUN_ROOT,
     atomic_write_json,
     atomic_write_jsonl,
+    compute_two_way_paired_stats,
     paired_cluster_bootstrap_ci,
     read_json,
     sha256_json,
@@ -61,6 +62,13 @@ V06_SEEDS = (42, 43, 44)
 TOTAL_OPT_STEPS = 200
 EFFECTIVE_BATCH = 32
 DEFAULT_MICRO_BS = 16
+
+INIT_PROVENANCE: Dict[str, str] = {
+    "clip4cir": "pretrained_openai_clip_rn50x4_plus_fresh_random_combiner (NOT fine-tuned CIR checkpoint; dynamic_scalar~0.5 zero-shot-like additive init)",
+    "conesep": "blip2_pretrain_conesep_prompt_load (BLIP-2 pretrain weights + ConeSep prompt_load; NOT fine-tuned on EDIR)",
+    "sprc": "blip2_cir_align_prompt_pretrain (BLIP-2 pretrain weights; NOT fine-tuned on EDIR)",
+}
+LEGACY_HASH_NOTE = "legacy_first_4096_bytes_only_from_commit_18735b7_checkpoints_deleted_not_retroactively_rehashed"
 
 
 def _rng_snap() -> Dict[str, Any]:
@@ -90,18 +98,24 @@ def _load_trainable_state_dict(wrapper: _TrainableCIR, sd: Dict[str, Any]) -> No
         wrapper.model.load_state_dict(sd, strict=False)
 
 
+def _hash_tensor_dict(h: Any, prefix: str, td: Dict[str, Any]) -> None:
+    for k, v in sorted(td.items()):
+        t = v.detach().cpu().contiguous() if isinstance(v, torch.Tensor) else torch.as_tensor(v).cpu().contiguous()
+        h.update(f"{prefix}{k}".encode("utf-8") + b"\0")
+        h.update(repr(tuple(t.shape)).encode("utf-8") + b"\0" + str(t.dtype).encode("utf-8") + b"\0")
+        raw = t.view(torch.uint8).numpy().tobytes() if t.numel() > 0 else b""
+        h.update(len(raw).to_bytes(8, "little") + raw)
+
+
 def _state_hash(sd: Dict[str, Any]) -> str:
+    """Hash full parameter state (key, shape, dtype, all tensor bytes; safe for bf16/fp16/empty)."""
     import hashlib
     h = hashlib.sha256()
     if "clip" in sd and "comb" in sd:
         for grp in ("clip", "comb"):
-            for k, v in sorted(sd[grp].items()):
-                h.update(f"{grp}.{k}".encode("utf-8"))
-                h.update(v.cpu().contiguous().numpy().tobytes()[:4096])
+            _hash_tensor_dict(h, f"{grp}.", sd[grp])
     else:
-        for k, v in sorted(sd.items()):
-            h.update(k.encode("utf-8"))
-            h.update(v.cpu().contiguous().numpy().tobytes()[:4096])
+        _hash_tensor_dict(h, "", sd)
     return h.hexdigest()
 
 
@@ -512,7 +526,9 @@ def run_train_model(model_key: str, run_root: Path, micro_bs: int, hb_path: Opti
             "protocol": PROTOCOL_VERSION,
             "timestamp_utc": utc_now_iso(),
             "model": model_key,
+            "init_description": INIT_PROVENANCE.get(model_key, model_key),
             "init_hash": init_hash,
+            "hash_scope": "full_tensor_key_shape_dtype_bytes",
             "support_n": len(records),
             "init_val_metrics": init_val_sum,
             "init_test_metrics": init_test_sum,
@@ -539,25 +555,185 @@ def run_train_model(model_key: str, run_root: Path, micro_bs: int, hb_path: Opti
                 shutil.rmtree(tv_cache_dir, ignore_errors=True)
 
 
+def _iter_jsonl_any(path: Path) -> List[Dict[str, Any]]:
+    import gzip
+    if path.suffix == ".gz":
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            return [json.loads(ln) for ln in f if ln.strip()]
+    return [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+
+
+def recompute_j12_contrasts_from_per_query(
+    pq_paths: Dict[str, Path],
+    n_boot: int = DEFAULT_BOOT_N,
+    boot_seed: int = DEFAULT_BOOT_SEED,
+) -> Dict[str, Any]:
+    """Recompute paired query-cluster CIs, seed variance, and stage trajectories purely on CPU."""
+    contrasts_out: Dict[str, Any] = {}
+    trajectories_out: Dict[str, Any] = {}
+    strict_pass_models: List[str] = []
+
+    for mk in ("clip4cir", "conesep", "sprc"):
+        pq_p = pq_paths.get(mk)
+        if pq_p is None or not pq_p.is_file():
+            continue
+        rows = _iter_jsonl_any(pq_p)
+        by_stage_arm_seed: Dict[Tuple[str, str, int], Dict[str, Tuple[Dict[str, float], str]]] = defaultdict(dict)
+        for r in rows:
+            st = str(r["checkpoint_stage"])
+            arm = str(r["arm"])
+            sd = int(r["seed"])
+            qid = str(r["query_id"])
+            gid = str(r["group_id"])
+            metrics = {
+                "FWS_R@1": float(r["fws_r1"]),
+                "Scene@1": float(r["scene_at_1"]),
+                "R@1": 1.0 if float(r.get("r1", 1.0 if int(r["best_pos_rank"]) == 1 else 0.0)) > 0.5 else 0.0,
+                "R@10": 1.0 if float(r.get("r10", 1.0 if int(r["best_pos_rank"]) <= 10 else 0.0)) > 0.5 else 0.0,
+            }
+            by_stage_arm_seed[(st, arm, sd)][qid] = (metrics, gid)
+
+        def _extract_metric_map(arm_name: str, metric_key: str) -> Dict[int, Dict[str, Tuple[float, str]]]:
+            return {
+                sd: {qid: (vals[0][metric_key], vals[1]) for qid, vals in by_stage_arm_seed[("best_dev", arm_name, sd)].items()}
+                for sd in V06_SEEDS
+            }
+
+        fws_stats = compute_two_way_paired_stats(
+            _extract_metric_map("hard_samescene_matched_25pct", "FWS_R@1"),
+            _extract_metric_map("hard_other_matched_25pct", "FWS_R@1"),
+            V06_SEEDS, n_boot=n_boot, boot_seed=boot_seed,
+        )
+        scene_stats = compute_two_way_paired_stats(
+            _extract_metric_map("hard_samescene_matched_25pct", "Scene@1"),
+            _extract_metric_map("hard_other_matched_25pct", "Scene@1"),
+            V06_SEEDS, n_boot=n_boot, boot_seed=boot_seed,
+        )
+        r1_stats = compute_two_way_paired_stats(
+            _extract_metric_map("hard_samescene_matched_25pct", "R@1"),
+            _extract_metric_map("hard_other_matched_25pct", "R@1"),
+            V06_SEEDS, n_boot=n_boot, boot_seed=boot_seed,
+        )
+        r10_stats = compute_two_way_paired_stats(
+            _extract_metric_map("hard_samescene_matched_25pct", "R@10"),
+            _extract_metric_map("hard_other_matched_25pct", "R@10"),
+            V06_SEEDS, n_boot=n_boot, boot_seed=boot_seed,
+        )
+        vs_rand_fws = compute_two_way_paired_stats(
+            _extract_metric_map("hard_samescene_matched_25pct", "FWS_R@1"),
+            _extract_metric_map("rand_other_25pct", "FWS_R@1"),
+            V06_SEEDS, n_boot=n_boot, boot_seed=boot_seed,
+        )
+
+        # Strict F14 promotion check: mean >= +2pp AND query-cluster CI > 0 AND all seeds > 0 AND seed t_95% CI > 0
+        q_ok = float(fws_stats["seed_avg_query_cluster"]["delta"]) >= 0.02 and float(fws_stats["seed_avg_query_cluster"]["ci_low"]) > 0.0
+        t_seed = fws_stats["training_seed"]
+        s_ok = (int(t_seed["n_seeds_positive"]) == int(t_seed["n_seeds"])) and (float(t_seed["seed_t95_ci_low"]) > 0.0)
+        strict_pass = bool(q_ok and s_ok)
+        if strict_pass:
+            strict_pass_models.append(mk)
+
+        per_seed_legacy = []
+        for sd in V06_SEEDS:
+            sk = str(sd)
+            per_seed_legacy.append({
+                "seed": sd,
+                "Scene@1_delta": scene_stats["per_seed"][sk]["delta"],
+                "FWS_R@1_delta": fws_stats["per_seed"][sk]["delta"],
+                "R@1_delta": r1_stats["per_seed"][sk]["delta"],
+                "R@10_delta": r10_stats["per_seed"][sk]["delta"],
+            })
+
+        contrasts_out[mk] = {
+            "init_description": INIT_PROVENANCE[mk],
+            "per_seed": per_seed_legacy,
+            "mean_Scene@1_delta": scene_stats["training_seed"]["mean"],
+            "mean_FWS_R@1_delta": fws_stats["training_seed"]["mean"],
+            "mean_R@1_delta": r1_stats["training_seed"]["mean"],
+            "mean_R@10_delta": r10_stats["training_seed"]["mean"],
+            "fws_r1_stats": fws_stats,
+            "scene_at_1_stats": scene_stats,
+            "r_at_1_stats": r1_stats,
+            "r_at_10_stats": r10_stats,
+            "vs_rand_other_fws_r1_stats": vs_rand_fws,
+            "f14_strict_gate_pass": strict_pass,
+            "f14_strict_gate_detail": {"query_cluster_pass": q_ok, "training_seed_pass": s_ok},
+        }
+
+        # Stage trajectories across init, ep1, mid, best_dev
+        traj: Dict[str, Any] = {}
+        init_rows = by_stage_arm_seed.get(("init", "init", -1), {})
+        if init_rows:
+            traj["init"] = {
+                m_k: float(np.mean([v[0][m_k] for v in init_rows.values()]))
+                for m_k in ("FWS_R@1", "Scene@1", "R@1", "R@10")
+            }
+        for arm in V06_ARMS:
+            traj[arm] = {}
+            for st_name in ("ep1", "mid", "best_dev"):
+                seed_vals: Dict[str, List[float]] = defaultdict(list)
+                for sd in V06_SEEDS:
+                    cell = by_stage_arm_seed.get((st_name, arm, sd), {})
+                    if not cell:
+                        continue
+                    for m_k in ("FWS_R@1", "Scene@1", "R@1", "R@10"):
+                        seed_vals[m_k].append(float(np.mean([v[0][m_k] for v in cell.values()])))
+                if seed_vals:
+                    traj[arm][st_name] = {
+                        m_k: {
+                            "mean": float(np.mean(vs)),
+                            "sd": float(np.std(vs, ddof=1)) if len(vs) > 1 else 0.0,
+                            "per_seed": vs,
+                        }
+                        for m_k, vs in seed_vals.items()
+                    }
+        trajectories_out[mk] = traj
+
+    return {
+        "paired_contrasts": contrasts_out,
+        "stage_trajectories": trajectories_out,
+        "f14_strict_gate_summary": {
+            "rule": "Requires >= 2 models with FWS_R@1_delta >= +0.02 AND seed_avg_query_cluster ci_low > 0 AND 3/3 seeds > 0 AND training_seed t95_ci_low > 0",
+            "passing_models": strict_pass_models,
+            "n_passing_models": len(strict_pass_models),
+            "passes": len(strict_pass_models) >= 2,
+        },
+    }
+
+
 def run_aggregate(run_root: Path) -> None:
     out_dir = run_root / "j12_v06"
     models_out: Dict[str, Any] = {}
-    contrasts_out: Dict[str, Any] = {}
+    pq_paths: Dict[str, Path] = {}
     for mk in ("clip4cir", "conesep", "sprc"):
         sp = out_dir / f"j12_{mk}_summary.json"
         if sp.is_file():
             d = read_json(sp)
+            d["init_description"] = INIT_PROVENANCE[mk]
+            if d.get("hash_scope") != "full_tensor_key_shape_dtype_bytes":
+                d["init_hash_scope"] = LEGACY_HASH_NOTE
             models_out[mk] = d
-            contrasts_out[mk] = d["paired_contrast_hard_same_minus_hard_other"]
+        pq_p = out_dir / f"j12_{mk}_per_query.jsonl"
+        if pq_p.is_file():
+            pq_paths[mk] = pq_p
 
+    recomp = recompute_j12_contrasts_from_per_query(pq_paths, n_boot=DEFAULT_BOOT_N, boot_seed=DEFAULT_BOOT_SEED)
     atomic_write_json(out_dir / "j12_v06_aggregate_summary.json", {
         "protocol": PROTOCOL_VERSION,
         "timestamp_utc": utc_now_iso(),
+        "provenance": "CPU_recomputed_from_j12_per_query_jsonl",
+        "init_provenance": INIT_PROVENANCE,
+        "legacy_init_hash_scope": LEGACY_HASH_NOTE,
         "models": models_out,
-        "paired_contrasts": contrasts_out,
-        "negative_validity_scope": "V06 compares matched non-designated training candidates on locked EDIR support; paired across seeds with shared pretrained init_hash.",
+        "paired_contrasts": recomp["paired_contrasts"],
+        "stage_trajectories": recomp["stage_trajectories"],
+        "f14_strict_gate_summary": recomp["f14_strict_gate_summary"],
+        "negative_validity_scope": "V06 compares matched non-designated training candidates on locked EDIR support; paired across seeds with shared init checkpoint per model.",
     })
-    print("[J12-AGG] Aggregated V06 27 training runs.", flush=True)
+    print(
+        f"[J12-AGG] Recomputed V06 paired cluster CIs & seed variance on CPU: strict_F14_pass={recomp['f14_strict_gate_summary']['passes']} ({recomp['f14_strict_gate_summary']['passing_models']})",
+        flush=True,
+    )
 
 
 def main() -> None:

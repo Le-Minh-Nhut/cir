@@ -1,0 +1,1022 @@
+{
+  "protocol": "v4.0",
+  "timestamp_utc": "2026-12-07T11:02:22Z",
+  "probes": {
+    "clip4cir": {
+      "post_fusion_comb": {
+        "edit_tag_negation": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.8214080459770114,
+          "test_auroc": 0.9077586206896552,
+          "shuffled_ctrl_bal_acc": 0.5016091954022989,
+          "lexical_ctrl_bal_acc": 0.9292241379310344,
+          "selectivity_minus_shuf": 0.3197988505747126,
+          "model_minus_lexical": -0.10781609195402297
+        },
+        "edit_tag_color": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.8899835796387521,
+          "test_auroc": 0.9705345739828498,
+          "shuffled_ctrl_bal_acc": 0.45858602444809343,
+          "lexical_ctrl_bal_acc": 0.9056376573617952,
+          "selectivity_minus_shuf": 0.43139755519065864,
+          "model_minus_lexical": -0.01565407772304317
+        },
+        "edit_tag_spatial": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.745953847760259,
+          "test_auroc": 0.8777452925411576,
+          "shuffled_ctrl_bal_acc": 0.5013504576937802,
+          "lexical_ctrl_bal_acc": 0.8086996623855766,
+          "selectivity_minus_shuf": 0.2446033900664788,
+          "model_minus_lexical": -0.06274581462531759
+        },
+        "edit_tag_cardinality": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.8287804606654056,
+          "test_auroc": 0.9097399948073143,
+          "shuffled_ctrl_bal_acc": 0.5000111271837098,
+          "lexical_ctrl_bal_acc": 0.9082563703126738,
+          "selectivity_minus_shuf": 0.3287693334816958,
+          "model_minus_lexical": -0.07947590964726825
+        },
+        "edit_tag_action": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.9269067796610169,
+          "test_auroc": 0.9914356506750933,
+          "shuffled_ctrl_bal_acc": 0.5022245762711866,
+          "lexical_ctrl_bal_acc": 0.9581567796610169,
+          "selectivity_minus_shuf": 0.4246822033898303,
+          "model_minus_lexical": -0.03125
+        },
+        "edit_tag_material": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.8528679823187497,
+          "test_auroc": 0.9493404336779089,
+          "shuffled_ctrl_bal_acc": 0.48972190317079106,
+          "lexical_ctrl_bal_acc": 0.8526330444467648,
+          "selectivity_minus_shuf": 0.36314607914795866,
+          "model_minus_lexical": 0.00023493787198491933
+        }
+      },
+      "pre_txt_rn50x4": {
+        "edit_tag_negation": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.8474712643678162,
+          "test_auroc": 0.9197413793103448,
+          "shuffled_ctrl_bal_acc": 0.5197227011494252,
+          "lexical_ctrl_bal_acc": 0.9292241379310344,
+          "selectivity_minus_shuf": 0.32774856321839096,
+          "model_minus_lexical": -0.08175287356321825
+        },
+        "edit_tag_color": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.9109286626528006,
+          "test_auroc": 0.9866630176975004,
+          "shuffled_ctrl_bal_acc": 0.4848713738368911,
+          "lexical_ctrl_bal_acc": 0.9056376573617952,
+          "selectivity_minus_shuf": 0.4260572888159095,
+          "model_minus_lexical": 0.005291005291005346
+        },
+        "edit_tag_spatial": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7835178030698549,
+          "test_auroc": 0.8998990637290731,
+          "shuffled_ctrl_bal_acc": 0.4906529532560649,
+          "lexical_ctrl_bal_acc": 0.8086996623855766,
+          "selectivity_minus_shuf": 0.29286484981378996,
+          "model_minus_lexical": -0.0251818593157217
+        },
+        "edit_tag_cardinality": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.8603816624012462,
+          "test_auroc": 0.9400244798041616,
+          "shuffled_ctrl_bal_acc": 0.4748785282445013,
+          "lexical_ctrl_bal_acc": 0.9082563703126738,
+          "selectivity_minus_shuf": 0.385503134156745,
+          "model_minus_lexical": -0.04787470791142756
+        },
+        "edit_tag_action": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.9539194915254237,
+          "test_auroc": 0.9954395288710141,
+          "shuffled_ctrl_bal_acc": 0.49258474576271183,
+          "lexical_ctrl_bal_acc": 0.9581567796610169,
+          "selectivity_minus_shuf": 0.46133474576271183,
+          "model_minus_lexical": -0.004237288135593209
+        },
+        "edit_tag_material": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.8742734328773798,
+          "test_auroc": 0.9538477602589538,
+          "shuffled_ctrl_bal_acc": 0.5055845602311092,
+          "lexical_ctrl_bal_acc": 0.8526330444467648,
+          "selectivity_minus_shuf": 0.3686888726462706,
+          "model_minus_lexical": 0.021640388430615
+        }
+      },
+      "pre_vis_rn50x4": {
+        "edit_tag_negation": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.57378591954023,
+          "test_auroc": 0.589058908045977,
+          "shuffled_ctrl_bal_acc": 0.48490948275862067,
+          "lexical_ctrl_bal_acc": 0.9292241379310344,
+          "selectivity_minus_shuf": 0.08887643678160928,
+          "model_minus_lexical": -0.3554382183908045
+        },
+        "edit_tag_color": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.5172322568874292,
+          "test_auroc": 0.5111202335340267,
+          "shuffled_ctrl_bal_acc": 0.5296314541142128,
+          "lexical_ctrl_bal_acc": 0.9056376573617952,
+          "selectivity_minus_shuf": -0.01239919722678351,
+          "model_minus_lexical": -0.388405400474366
+        },
+        "edit_tag_spatial": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.5590129128815564,
+          "test_auroc": 0.5509032055967422,
+          "shuffled_ctrl_bal_acc": 0.5119191813720372,
+          "lexical_ctrl_bal_acc": 0.8086996623855766,
+          "selectivity_minus_shuf": 0.04709373150951923,
+          "model_minus_lexical": -0.24968674950402014
+        },
+        "edit_tag_cardinality": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.5994306591001817,
+          "test_auroc": 0.7203553280664664,
+          "shuffled_ctrl_bal_acc": 0.5120600126108081,
+          "lexical_ctrl_bal_acc": 0.9082563703126738,
+          "selectivity_minus_shuf": 0.08737064648937354,
+          "model_minus_lexical": -0.30882571121249214
+        },
+        "edit_tag_action": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7966101694915254,
+          "test_auroc": 0.9144642344153979,
+          "shuffled_ctrl_bal_acc": 0.5163135593220339,
+          "lexical_ctrl_bal_acc": 0.9581567796610169,
+          "selectivity_minus_shuf": 0.2802966101694915,
+          "model_minus_lexical": -0.16154661016949146
+        },
+        "edit_tag_material": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6158591764992516,
+          "test_auroc": 0.694754794472869,
+          "shuffled_ctrl_bal_acc": 0.5133218474818141,
+          "lexical_ctrl_bal_acc": 0.8526330444467648,
+          "selectivity_minus_shuf": 0.1025373290174375,
+          "model_minus_lexical": -0.2367738679475132
+        }
+      }
+    },
+    "conesep": {
+      "post_fusion_out": {
+        "edit_tag_negation": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.655,
+          "test_auroc": 0.7211494252873564,
+          "shuffled_ctrl_bal_acc": 0.48272557471264366,
+          "lexical_ctrl_bal_acc": 0.9292241379310344,
+          "selectivity_minus_shuf": 0.17227442528735637,
+          "model_minus_lexical": -0.2742241379310344
+        },
+        "edit_tag_color": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6818372559751871,
+          "test_auroc": 0.7589308520343003,
+          "shuffled_ctrl_bal_acc": 0.5054369640576537,
+          "lexical_ctrl_bal_acc": 0.9056376573617952,
+          "selectivity_minus_shuf": 0.17640029191753337,
+          "model_minus_lexical": -0.22380040138660817
+        },
+        "edit_tag_spatial": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.5712818906407713,
+          "test_auroc": 0.6829556924576242,
+          "shuffled_ctrl_bal_acc": 0.4995214228533639,
+          "lexical_ctrl_bal_acc": 0.8086996623855766,
+          "selectivity_minus_shuf": 0.07176046778740741,
+          "model_minus_lexical": -0.23741777174480527
+        },
+        "edit_tag_cardinality": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7309076072845964,
+          "test_auroc": 0.8366343978339082,
+          "shuffled_ctrl_bal_acc": 0.51374949000408,
+          "lexical_ctrl_bal_acc": 0.9082563703126738,
+          "selectivity_minus_shuf": 0.21715811728051637,
+          "model_minus_lexical": -0.17734876302807745
+        },
+        "edit_tag_action": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.8744703389830508,
+          "test_auroc": 0.9629237288135594,
+          "shuffled_ctrl_bal_acc": 0.49163135593220336,
+          "lexical_ctrl_bal_acc": 0.9581567796610169,
+          "selectivity_minus_shuf": 0.38283898305084746,
+          "model_minus_lexical": -0.08368644067796605
+        },
+        "edit_tag_material": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7252532108175838,
+          "test_auroc": 0.8232919146566426,
+          "shuffled_ctrl_bal_acc": 0.5106783613518499,
+          "lexical_ctrl_bal_acc": 0.8526330444467648,
+          "selectivity_minus_shuf": 0.2145748494657339,
+          "model_minus_lexical": -0.12737983362918104
+        }
+      },
+      "pre_vis_vit_mean": {
+        "edit_tag_negation": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.5611278735632184,
+          "test_auroc": 0.621875,
+          "shuffled_ctrl_bal_acc": 0.5278045977011494,
+          "lexical_ctrl_bal_acc": 0.9292241379310344,
+          "selectivity_minus_shuf": 0.03332327586206896,
+          "model_minus_lexical": -0.36809626436781606
+        },
+        "edit_tag_color": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.5073344280240832,
+          "test_auroc": 0.48687283342455756,
+          "shuffled_ctrl_bal_acc": 0.5021072796934865,
+          "lexical_ctrl_bal_acc": 0.9056376573617952,
+          "selectivity_minus_shuf": 0.005227148330596787,
+          "model_minus_lexical": -0.398303229337712
+        },
+        "edit_tag_spatial": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.5124865128258675,
+          "test_auroc": 0.5108245449166405,
+          "shuffled_ctrl_bal_acc": 0.5003376144234449,
+          "lexical_ctrl_bal_acc": 0.8086996623855766,
+          "selectivity_minus_shuf": 0.012148898402422614,
+          "model_minus_lexical": -0.296213149559709
+        },
+        "edit_tag_cardinality": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6169745187493045,
+          "test_auroc": 0.7668484106672602,
+          "shuffled_ctrl_bal_acc": 0.4862097103223174,
+          "lexical_ctrl_bal_acc": 0.9082563703126738,
+          "selectivity_minus_shuf": 0.13076480842698712,
+          "model_minus_lexical": -0.2912818515633693
+        },
+        "edit_tag_action": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.833686440677966,
+          "test_auroc": 0.9284149669635162,
+          "shuffled_ctrl_bal_acc": 0.5069915254237289,
+          "lexical_ctrl_bal_acc": 0.9581567796610169,
+          "selectivity_minus_shuf": 0.3266949152542371,
+          "model_minus_lexical": -0.12447033898305082
+        },
+        "edit_tag_material": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.5857262190665135,
+          "test_auroc": 0.6573735686192614,
+          "shuffled_ctrl_bal_acc": 0.5129929344610351,
+          "lexical_ctrl_bal_acc": 0.8526330444467648,
+          "selectivity_minus_shuf": 0.07273328460547834,
+          "model_minus_lexical": -0.26690682538025134
+        }
+      },
+      "qformer_l0": {
+        "edit_tag_negation": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7095474137931035,
+          "test_auroc": 0.7596695402298851,
+          "shuffled_ctrl_bal_acc": 0.48975718390804596,
+          "lexical_ctrl_bal_acc": 0.9292241379310344,
+          "selectivity_minus_shuf": 0.21979022988505753,
+          "model_minus_lexical": -0.21967672413793093
+        },
+        "edit_tag_color": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7058018609742747,
+          "test_auroc": 0.7869002006933041,
+          "shuffled_ctrl_bal_acc": 0.48347746761539867,
+          "lexical_ctrl_bal_acc": 0.9056376573617952,
+          "selectivity_minus_shuf": 0.222324393358876,
+          "model_minus_lexical": -0.19983579638752058
+        },
+        "edit_tag_spatial": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.62364693188542,
+          "test_auroc": 0.68864640980126,
+          "shuffled_ctrl_bal_acc": 0.4909957885211096,
+          "lexical_ctrl_bal_acc": 0.8086996623855766,
+          "selectivity_minus_shuf": 0.1326511433643104,
+          "model_minus_lexical": -0.18505273050015658
+        },
+        "edit_tag_cardinality": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7471811134601832,
+          "test_auroc": 0.8263602982085234,
+          "shuffled_ctrl_bal_acc": 0.5092040354586254,
+          "lexical_ctrl_bal_acc": 0.9082563703126738,
+          "selectivity_minus_shuf": 0.23797707800155787,
+          "model_minus_lexical": -0.16107525685249058
+        },
+        "edit_tag_action": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.8697033898305084,
+          "test_auroc": 0.9555982476299913,
+          "shuffled_ctrl_bal_acc": 0.48093220338983045,
+          "lexical_ctrl_bal_acc": 0.9581567796610169,
+          "selectivity_minus_shuf": 0.388771186440678,
+          "model_minus_lexical": -0.08845338983050843
+        },
+        "edit_tag_material": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6773693919459818,
+          "test_auroc": 0.7655842121750026,
+          "shuffled_ctrl_bal_acc": 0.4888378406599144,
+          "lexical_ctrl_bal_acc": 0.8526330444467648,
+          "selectivity_minus_shuf": 0.18853155128606736,
+          "model_minus_lexical": -0.17526365250078302
+        }
+      },
+      "qformer_l11": {
+        "edit_tag_negation": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6308261494252874,
+          "test_auroc": 0.7066954022988505,
+          "shuffled_ctrl_bal_acc": 0.49662500000000004,
+          "lexical_ctrl_bal_acc": 0.9292241379310344,
+          "selectivity_minus_shuf": 0.13420114942528732,
+          "model_minus_lexical": -0.29839798850574706
+        },
+        "edit_tag_color": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6996077358146324,
+          "test_auroc": 0.7514139755519066,
+          "shuffled_ctrl_bal_acc": 0.5041798941798942,
+          "lexical_ctrl_bal_acc": 0.9056376573617952,
+          "selectivity_minus_shuf": 0.19542784163473825,
+          "model_minus_lexical": -0.20602992154716282
+        },
+        "edit_tag_spatial": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.5725783996380217,
+          "test_auroc": 0.6488287912011417,
+          "shuffled_ctrl_bal_acc": 0.5059743830705509,
+          "lexical_ctrl_bal_acc": 0.8086996623855766,
+          "selectivity_minus_shuf": 0.06660401656747084,
+          "model_minus_lexical": -0.23612126274755485
+        },
+        "edit_tag_cardinality": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6979340528912132,
+          "test_auroc": 0.8130447683691258,
+          "shuffled_ctrl_bal_acc": 0.5206631801491042,
+          "lexical_ctrl_bal_acc": 0.9082563703126738,
+          "selectivity_minus_shuf": 0.17727087274210906,
+          "model_minus_lexical": -0.21032231742146057
+        },
+        "edit_tag_action": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.8728813559322034,
+          "test_auroc": 0.95310255673657,
+          "shuffled_ctrl_bal_acc": 0.5298728813559322,
+          "lexical_ctrl_bal_acc": 0.9581567796610169,
+          "selectivity_minus_shuf": 0.34300847457627115,
+          "model_minus_lexical": -0.08527542372881347
+        },
+        "edit_tag_material": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6776043298179667,
+          "test_auroc": 0.7937245483972016,
+          "shuffled_ctrl_bal_acc": 0.5161637255925655,
+          "lexical_ctrl_bal_acc": 0.8526330444467648,
+          "selectivity_minus_shuf": 0.16144060422540119,
+          "model_minus_lexical": -0.1750287146287981
+        }
+      },
+      "qformer_l3": {
+        "edit_tag_negation": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6902227011494253,
+          "test_auroc": 0.7913505747126437,
+          "shuffled_ctrl_bal_acc": 0.4982011494252873,
+          "lexical_ctrl_bal_acc": 0.9292241379310344,
+          "selectivity_minus_shuf": 0.19202155172413798,
+          "model_minus_lexical": -0.23900143678160912
+        },
+        "edit_tag_color": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7501824484583106,
+          "test_auroc": 0.8543513957307061,
+          "shuffled_ctrl_bal_acc": 0.4935851122058018,
+          "lexical_ctrl_bal_acc": 0.9056376573617952,
+          "selectivity_minus_shuf": 0.2565973362525088,
+          "model_minus_lexical": -0.15545520890348463
+        },
+        "edit_tag_spatial": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6524833803209078,
+          "test_auroc": 0.7646792662977272,
+          "shuffled_ctrl_bal_acc": 0.5001601058090565,
+          "lexical_ctrl_bal_acc": 0.8086996623855766,
+          "selectivity_minus_shuf": 0.15232327451185135,
+          "model_minus_lexical": -0.15621628206466875
+        },
+        "edit_tag_cardinality": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7233040317495643,
+          "test_auroc": 0.8481510329735544,
+          "shuffled_ctrl_bal_acc": 0.46350654649308265,
+          "lexical_ctrl_bal_acc": 0.9082563703126738,
+          "selectivity_minus_shuf": 0.2597974852564816,
+          "model_minus_lexical": -0.18495233856310955
+        },
+        "edit_tag_action": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.9136652542372882,
+          "test_auroc": 0.9852592645791439,
+          "shuffled_ctrl_bal_acc": 0.49269067796610166,
+          "lexical_ctrl_bal_acc": 0.9581567796610169,
+          "selectivity_minus_shuf": 0.4209745762711865,
+          "model_minus_lexical": -0.044491525423728695
+        },
+        "edit_tag_material": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7572743726288678,
+          "test_auroc": 0.851936932233476,
+          "shuffled_ctrl_bal_acc": 0.4727506874108106,
+          "lexical_ctrl_bal_acc": 0.8526330444467648,
+          "selectivity_minus_shuf": 0.28452368521805715,
+          "model_minus_lexical": -0.09535867181789703
+        }
+      },
+      "qformer_l5": {
+        "edit_tag_negation": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7672629310344827,
+          "test_auroc": 0.840948275862069,
+          "shuffled_ctrl_bal_acc": 0.5075474137931034,
+          "lexical_ctrl_bal_acc": 0.9292241379310344,
+          "selectivity_minus_shuf": 0.2597155172413793,
+          "model_minus_lexical": -0.1619612068965517
+        },
+        "edit_tag_color": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.8482484948002189,
+          "test_auroc": 0.9475643130815544,
+          "shuffled_ctrl_bal_acc": 0.5491133004926109,
+          "lexical_ctrl_bal_acc": 0.9056376573617952,
+          "selectivity_minus_shuf": 0.29913519430760804,
+          "model_minus_lexical": -0.057389162561576335
+        },
+        "edit_tag_spatial": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7739027531238036,
+          "test_auroc": 0.8641537015766941,
+          "shuffled_ctrl_bal_acc": 0.500784866520483,
+          "lexical_ctrl_bal_acc": 0.8086996623855766,
+          "selectivity_minus_shuf": 0.2731178866033206,
+          "model_minus_lexical": -0.034796909261772924
+        },
+        "edit_tag_cardinality": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7915785764622973,
+          "test_auroc": 0.9156744927858759,
+          "shuffled_ctrl_bal_acc": 0.4904973851118283,
+          "lexical_ctrl_bal_acc": 0.9082563703126738,
+          "selectivity_minus_shuf": 0.30108119135046907,
+          "model_minus_lexical": -0.11667779385037647
+        },
+        "edit_tag_action": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.9671610169491525,
+          "test_auroc": 0.9889040505601838,
+          "shuffled_ctrl_bal_acc": 0.504343220338983,
+          "lexical_ctrl_bal_acc": 0.9581567796610169,
+          "selectivity_minus_shuf": 0.4628177966101694,
+          "model_minus_lexical": 0.009004237288135597
+        },
+        "edit_tag_material": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.8112926803800773,
+          "test_auroc": 0.904963280080749,
+          "shuffled_ctrl_bal_acc": 0.5018220737182834,
+          "lexical_ctrl_bal_acc": 0.8526330444467648,
+          "selectivity_minus_shuf": 0.30947060666179393,
+          "model_minus_lexical": -0.04134036406668751
+        }
+      },
+      "qformer_l8": {
+        "edit_tag_negation": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6956106321839081,
+          "test_auroc": 0.77625,
+          "shuffled_ctrl_bal_acc": 0.5066853448275863,
+          "lexical_ctrl_bal_acc": 0.9292241379310344,
+          "selectivity_minus_shuf": 0.18892528735632175,
+          "model_minus_lexical": -0.23361350574712636
+        },
+        "edit_tag_color": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.852791461412151,
+          "test_auroc": 0.934263820470717,
+          "shuffled_ctrl_bal_acc": 0.5126382047071703,
+          "lexical_ctrl_bal_acc": 0.9056376573617952,
+          "selectivity_minus_shuf": 0.34015325670498076,
+          "model_minus_lexical": -0.05284619594964424
+        },
+        "edit_tag_spatial": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6294855730743796,
+          "test_auroc": 0.7144373673036093,
+          "shuffled_ctrl_bal_acc": 0.49362535240680794,
+          "lexical_ctrl_bal_acc": 0.8086996623855766,
+          "selectivity_minus_shuf": 0.13586022066757164,
+          "model_minus_lexical": -0.17921408931119698
+        },
+        "edit_tag_cardinality": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7523645265383332,
+          "test_auroc": 0.8728348355031341,
+          "shuffled_ctrl_bal_acc": 0.4816420014094433,
+          "lexical_ctrl_bal_acc": 0.9082563703126738,
+          "selectivity_minus_shuf": 0.2707225251288899,
+          "model_minus_lexical": -0.15589184377434062
+        },
+        "edit_tag_action": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.926906779661017,
+          "test_auroc": 0.9838049411088767,
+          "shuffled_ctrl_bal_acc": 0.5135593220338983,
+          "lexical_ctrl_bal_acc": 0.9581567796610169,
+          "selectivity_minus_shuf": 0.41334745762711866,
+          "model_minus_lexical": -0.03124999999999989
+        },
+        "edit_tag_material": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.8220824196860534,
+          "test_auroc": 0.907573700880582,
+          "shuffled_ctrl_bal_acc": 0.4991333402944555,
+          "lexical_ctrl_bal_acc": 0.8526330444467648,
+          "selectivity_minus_shuf": 0.32294907939159795,
+          "model_minus_lexical": -0.030550624760711353
+        }
+      }
+    },
+    "sprc": {
+      "post_fusion_out": {
+        "edit_tag_negation": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.675007183908046,
+          "test_auroc": 0.7844109195402299,
+          "shuffled_ctrl_bal_acc": 0.5074942528735632,
+          "lexical_ctrl_bal_acc": 0.9292241379310344,
+          "selectivity_minus_shuf": 0.16751293103448284,
+          "model_minus_lexical": -0.2542169540229884
+        },
+        "edit_tag_color": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7730249954387886,
+          "test_auroc": 0.8640758985586572,
+          "shuffled_ctrl_bal_acc": 0.5016274402481299,
+          "lexical_ctrl_bal_acc": 0.9056376573617952,
+          "selectivity_minus_shuf": 0.27139755519065867,
+          "model_minus_lexical": -0.1326126619230067
+        },
+        "edit_tag_spatial": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6616807629389858,
+          "test_auroc": 0.7273502488601162,
+          "shuffled_ctrl_bal_acc": 0.47832828651978687,
+          "lexical_ctrl_bal_acc": 0.8086996623855766,
+          "selectivity_minus_shuf": 0.18335247641919894,
+          "model_minus_lexical": -0.14701889944659075
+        },
+        "edit_tag_cardinality": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7579652090056007,
+          "test_auroc": 0.8656578020103112,
+          "shuffled_ctrl_bal_acc": 0.5147824635584733,
+          "lexical_ctrl_bal_acc": 0.9082563703126738,
+          "selectivity_minus_shuf": 0.24318274544712737,
+          "model_minus_lexical": -0.1502911613070731
+        },
+        "edit_tag_action": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.9332627118644068,
+          "test_auroc": 0.9778260557311117,
+          "shuffled_ctrl_bal_acc": 0.5101694915254237,
+          "lexical_ctrl_bal_acc": 0.9581567796610169,
+          "selectivity_minus_shuf": 0.4230932203389831,
+          "model_minus_lexical": -0.024894067796610075
+        },
+        "edit_tag_material": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.8268594897497477,
+          "test_auroc": 0.8952003062893739,
+          "shuffled_ctrl_bal_acc": 0.49327033517803065,
+          "lexical_ctrl_bal_acc": 0.8526330444467648,
+          "selectivity_minus_shuf": 0.333589154571717,
+          "model_minus_lexical": -0.025773554697017143
+        }
+      },
+      "pre_vis_vit_mean": {
+        "edit_tag_negation": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.5611278735632184,
+          "test_auroc": 0.6217456896551724,
+          "shuffled_ctrl_bal_acc": 0.4927873563218391,
+          "lexical_ctrl_bal_acc": 0.9292241379310344,
+          "selectivity_minus_shuf": 0.06834051724137924,
+          "model_minus_lexical": -0.36809626436781606
+        },
+        "edit_tag_color": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.4964422550629447,
+          "test_auroc": 0.4889527458492976,
+          "shuffled_ctrl_bal_acc": 0.49130815544608647,
+          "lexical_ctrl_bal_acc": 0.9056376573617952,
+          "selectivity_minus_shuf": 0.005134099616858234,
+          "model_minus_lexical": -0.40919540229885054
+        },
+        "edit_tag_spatial": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.5135480839511328,
+          "test_auroc": 0.5106331140579862,
+          "shuffled_ctrl_bal_acc": 0.4974591904214959,
+          "lexical_ctrl_bal_acc": 0.8086996623855766,
+          "selectivity_minus_shuf": 0.01608889352963694,
+          "model_minus_lexical": -0.29515157843444373
+        },
+        "edit_tag_cardinality": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6169745187493045,
+          "test_auroc": 0.7668855012796262,
+          "shuffled_ctrl_bal_acc": 0.514724973109306,
+          "lexical_ctrl_bal_acc": 0.9082563703126738,
+          "selectivity_minus_shuf": 0.10224954563999855,
+          "model_minus_lexical": -0.2912818515633693
+        },
+        "edit_tag_action": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.833686440677966,
+          "test_auroc": 0.9283970123527722,
+          "shuffled_ctrl_bal_acc": 0.5140889830508475,
+          "lexical_ctrl_bal_acc": 0.9581567796610169,
+          "selectivity_minus_shuf": 0.31959745762711855,
+          "model_minus_lexical": -0.12447033898305082
+        },
+        "edit_tag_material": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.5857262190665135,
+          "test_auroc": 0.657338763008597,
+          "shuffled_ctrl_bal_acc": 0.5031098813128676,
+          "lexical_ctrl_bal_acc": 0.8526330444467648,
+          "selectivity_minus_shuf": 0.08261633775364585,
+          "model_minus_lexical": -0.26690682538025134
+        }
+      },
+      "qformer_l0": {
+        "edit_tag_negation": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6951364942528735,
+          "test_auroc": 0.7620402298850575,
+          "shuffled_ctrl_bal_acc": 0.4978376436781608,
+          "lexical_ctrl_bal_acc": 0.9292241379310344,
+          "selectivity_minus_shuf": 0.1972988505747127,
+          "model_minus_lexical": -0.23408764367816093
+        },
+        "edit_tag_color": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6992975734355045,
+          "test_auroc": 0.7950009122422915,
+          "shuffled_ctrl_bal_acc": 0.4747819740923189,
+          "lexical_ctrl_bal_acc": 0.9056376573617952,
+          "selectivity_minus_shuf": 0.22451559934318555,
+          "model_minus_lexical": -0.20634008392629077
+        },
+        "edit_tag_spatial": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6244126553200376,
+          "test_auroc": 0.7141415196129616,
+          "shuffled_ctrl_bal_acc": 0.4842852667850058,
+          "lexical_ctrl_bal_acc": 0.8086996623855766,
+          "selectivity_minus_shuf": 0.14012738853503187,
+          "model_minus_lexical": -0.1842870070655389
+        },
+        "edit_tag_cardinality": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7368235599569749,
+          "test_auroc": 0.8281962835206409,
+          "shuffled_ctrl_bal_acc": 0.5107915136678907,
+          "lexical_ctrl_bal_acc": 0.9082563703126738,
+          "selectivity_minus_shuf": 0.22603204628908424,
+          "model_minus_lexical": -0.1714328103556989
+        },
+        "edit_tag_action": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.8622881355932204,
+          "test_auroc": 0.9525639184142488,
+          "shuffled_ctrl_bal_acc": 0.5033898305084745,
+          "lexical_ctrl_bal_acc": 0.9581567796610169,
+          "selectivity_minus_shuf": 0.35889830508474585,
+          "model_minus_lexical": -0.0958686440677965
+        },
+        "edit_tag_material": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6662838049493578,
+          "test_auroc": 0.7743030176464446,
+          "shuffled_ctrl_bal_acc": 0.4825275834464516,
+          "lexical_ctrl_bal_acc": 0.8526330444467648,
+          "selectivity_minus_shuf": 0.18375622150290621,
+          "model_minus_lexical": -0.186349239497407
+        }
+      },
+      "qformer_l11": {
+        "edit_tag_negation": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7148706896551724,
+          "test_auroc": 0.8033908045977012,
+          "shuffled_ctrl_bal_acc": 0.5133534482758622,
+          "lexical_ctrl_bal_acc": 0.9292241379310344,
+          "selectivity_minus_shuf": 0.20151724137931026,
+          "model_minus_lexical": -0.214353448275862
+        },
+        "edit_tag_color": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7380131362889983,
+          "test_auroc": 0.8060755336617406,
+          "shuffled_ctrl_bal_acc": 0.479549352307973,
+          "lexical_ctrl_bal_acc": 0.9056376573617952,
+          "selectivity_minus_shuf": 0.2584637839810253,
+          "model_minus_lexical": -0.1676245210727969
+        },
+        "edit_tag_spatial": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6088458459503672,
+          "test_auroc": 0.6878632835613101,
+          "shuffled_ctrl_bal_acc": 0.51921791792837,
+          "lexical_ctrl_bal_acc": 0.8086996623855766,
+          "selectivity_minus_shuf": 0.08962792802199715,
+          "model_minus_lexical": -0.19985381643520939
+        },
+        "edit_tag_cardinality": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7348206668892103,
+          "test_auroc": 0.8707021252920886,
+          "shuffled_ctrl_bal_acc": 0.5001798894699752,
+          "lexical_ctrl_bal_acc": 0.9082563703126738,
+          "selectivity_minus_shuf": 0.23464077741923517,
+          "model_minus_lexical": -0.17343570342346348
+        },
+        "edit_tag_action": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.9014830508474576,
+          "test_auroc": 0.9721344441252514,
+          "shuffled_ctrl_bal_acc": 0.5069915254237288,
+          "lexical_ctrl_bal_acc": 0.9581567796610169,
+          "selectivity_minus_shuf": 0.3944915254237288,
+          "model_minus_lexical": -0.056673728813559254
+        },
+        "edit_tag_material": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7244874873829661,
+          "test_auroc": 0.8409731648741777,
+          "shuffled_ctrl_bal_acc": 0.5281107514531342,
+          "lexical_ctrl_bal_acc": 0.8526330444467648,
+          "selectivity_minus_shuf": 0.19637673592983185,
+          "model_minus_lexical": -0.1281455570637987
+        }
+      },
+      "qformer_l3": {
+        "edit_tag_negation": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6958117816091953,
+          "test_auroc": 0.7889367816091954,
+          "shuffled_ctrl_bal_acc": 0.47902155172413785,
+          "lexical_ctrl_bal_acc": 0.9292241379310344,
+          "selectivity_minus_shuf": 0.21679022988505747,
+          "model_minus_lexical": -0.2334123563218391
+        },
+        "edit_tag_color": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7174420726144863,
+          "test_auroc": 0.8303776683087027,
+          "shuffled_ctrl_bal_acc": 0.5081882868089765,
+          "lexical_ctrl_bal_acc": 0.9056376573617952,
+          "selectivity_minus_shuf": 0.2092537858055098,
+          "model_minus_lexical": -0.1881955847473089
+        },
+        "edit_tag_spatial": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6675803139466082,
+          "test_auroc": 0.7751731579130556,
+          "shuffled_ctrl_bal_acc": 0.49833107096864016,
+          "lexical_ctrl_bal_acc": 0.8086996623855766,
+          "selectivity_minus_shuf": 0.16924924297796806,
+          "model_minus_lexical": -0.14111934843896834
+        },
+        "edit_tag_cardinality": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7105170431363822,
+          "test_auroc": 0.8347798672156077,
+          "shuffled_ctrl_bal_acc": 0.48314417121026665,
+          "lexical_ctrl_bal_acc": 0.9082563703126738,
+          "selectivity_minus_shuf": 0.22737287192611555,
+          "model_minus_lexical": -0.1977393271762916
+        },
+        "edit_tag_action": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.9205508474576272,
+          "test_auroc": 0.9860492674518816,
+          "shuffled_ctrl_bal_acc": 0.5132415254237289,
+          "lexical_ctrl_bal_acc": 0.9581567796610169,
+          "selectivity_minus_shuf": 0.40730932203389825,
+          "model_minus_lexical": -0.0376059322033897
+        },
+        "edit_tag_material": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7797413943127632,
+          "test_auroc": 0.8605861264835891,
+          "shuffled_ctrl_bal_acc": 0.48104138387108,
+          "lexical_ctrl_bal_acc": 0.8526330444467648,
+          "selectivity_minus_shuf": 0.29870001044168326,
+          "model_minus_lexical": -0.07289165013400156
+        }
+      },
+      "qformer_l5": {
+        "edit_tag_negation": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7600574712643677,
+          "test_auroc": 0.837816091954023,
+          "shuffled_ctrl_bal_acc": 0.498632183908046,
+          "lexical_ctrl_bal_acc": 0.9292241379310344,
+          "selectivity_minus_shuf": 0.26142528735632176,
+          "model_minus_lexical": -0.1691666666666667
+        },
+        "edit_tag_color": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.8536945812807881,
+          "test_auroc": 0.9405582922824303,
+          "shuffled_ctrl_bal_acc": 0.5013099799306695,
+          "lexical_ctrl_bal_acc": 0.9056376573617952,
+          "selectivity_minus_shuf": 0.3523846013501186,
+          "model_minus_lexical": -0.05194307608100712
+        },
+        "edit_tag_spatial": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7612248094392816,
+          "test_auroc": 0.8617869200515123,
+          "shuffled_ctrl_bal_acc": 0.48586544150917116,
+          "lexical_ctrl_bal_acc": 0.8086996623855766,
+          "selectivity_minus_shuf": 0.27535936793011045,
+          "model_minus_lexical": -0.04747485294629494
+        },
+        "edit_tag_cardinality": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.8070082712065576,
+          "test_auroc": 0.9136159637995623,
+          "shuffled_ctrl_bal_acc": 0.4934590705092541,
+          "lexical_ctrl_bal_acc": 0.9082563703126738,
+          "selectivity_minus_shuf": 0.3135492006973035,
+          "model_minus_lexical": -0.10124809910611621
+        },
+        "edit_tag_action": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.9666313559322034,
+          "test_auroc": 0.9881858661304223,
+          "shuffled_ctrl_bal_acc": 0.46758474576271186,
+          "lexical_ctrl_bal_acc": 0.9581567796610169,
+          "selectivity_minus_shuf": 0.49904661016949153,
+          "model_minus_lexical": 0.008474576271186529
+        },
+        "edit_tag_material": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7787407330061606,
+          "test_auroc": 0.8939821099161185,
+          "shuffled_ctrl_bal_acc": 0.49837805854303713,
+          "lexical_ctrl_bal_acc": 0.8526330444467648,
+          "selectivity_minus_shuf": 0.2803626744631235,
+          "model_minus_lexical": -0.07389231144060415
+        }
+      },
+      "qformer_l8": {
+        "edit_tag_negation": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7321767241379311,
+          "test_auroc": 0.7922701149425287,
+          "shuffled_ctrl_bal_acc": 0.48947413793103445,
+          "lexical_ctrl_bal_acc": 0.9292241379310344,
+          "selectivity_minus_shuf": 0.24270258620689666,
+          "model_minus_lexical": -0.1970474137931033
+        },
+        "edit_tag_color": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.789272030651341,
+          "test_auroc": 0.9185185185185185,
+          "shuffled_ctrl_bal_acc": 0.5097445721583652,
+          "lexical_ctrl_bal_acc": 0.9056376573617952,
+          "selectivity_minus_shuf": 0.2795274584929758,
+          "model_minus_lexical": -0.11636562671045425
+        },
+        "edit_tag_spatial": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.6495945146357593,
+          "test_auroc": 0.7253837318575754,
+          "shuffled_ctrl_bal_acc": 0.4984494100448992,
+          "lexical_ctrl_bal_acc": 0.8086996623855766,
+          "selectivity_minus_shuf": 0.15114510459086017,
+          "model_minus_lexical": -0.1591051477498172
+        },
+        "edit_tag_cardinality": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.7701216572085605,
+          "test_auroc": 0.8760988093913431,
+          "shuffled_ctrl_bal_acc": 0.48455917807203,
+          "lexical_ctrl_bal_acc": 0.9082563703126738,
+          "selectivity_minus_shuf": 0.28556247913653054,
+          "model_minus_lexical": -0.1381347131041133
+        },
+        "edit_tag_action": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.9247881355932204,
+          "test_auroc": 0.9865160873312266,
+          "shuffled_ctrl_bal_acc": 0.47298728813559315,
+          "lexical_ctrl_bal_acc": 0.9581567796610169,
+          "selectivity_minus_shuf": 0.4518008474576272,
+          "model_minus_lexical": -0.033368644067796494
+        },
+        "edit_tag_material": {
+          "label_nature": "dataset_edit_category_tag",
+          "test_bal_acc": 0.8004420312554383,
+          "test_auroc": 0.8793115450210574,
+          "shuffled_ctrl_bal_acc": 0.46628728551042425,
+          "lexical_ctrl_bal_acc": 0.8526330444467648,
+          "selectivity_minus_shuf": 0.3341547457450141,
+          "model_minus_lexical": -0.05219101319132646
+        }
+      }
+    }
+  },
+  "lexical_baselines": {
+    "edit_tag_negation": {
+      "best_C": 0.01,
+      "val_bal_acc": 0.9657146300313328,
+      "test_bal_acc": 0.9292241379310344,
+      "test_auroc": 0.9720977011494253
+    },
+    "edit_tag_color": {
+      "best_C": 0.01,
+      "val_bal_acc": 0.9107353374594753,
+      "test_bal_acc": 0.9056376573617952,
+      "test_auroc": 0.9751961320926839
+    },
+    "edit_tag_spatial": {
+      "best_C": 0.1,
+      "val_bal_acc": 0.8565667380442541,
+      "test_bal_acc": 0.8086996623855766,
+      "test_auroc": 0.9100187950297588
+    },
+    "edit_tag_cardinality": {
+      "best_C": 0.01,
+      "val_bal_acc": 0.824910778015703,
+      "test_bal_acc": 0.9082563703126738,
+      "test_auroc": 0.9687511590816364
+    },
+    "edit_tag_action": {
+      "best_C": 0.01,
+      "val_bal_acc": 0.9296573875802998,
+      "test_bal_acc": 0.9581567796610169,
+      "test_auroc": 0.9908611031312841
+    },
+    "edit_tag_material": {
+      "best_C": 0.01,
+      "val_bal_acc": 0.9517757147067492,
+      "test_bal_acc": 0.8526330444467648,
+      "test_auroc": 0.9559012912881556
+    }
+  },
+  "blocked_visual_truth_probes": [
+    {
+      "task": "visual_gaze_direction",
+      "status": "blocked_labels",
+      "reason": "No direct visual image-truth gaze labels beyond 5 filtered EDIR test items; edit_category is NOT visual gaze truth."
+    },
+    {
+      "task": "visual_limb_pose_truth",
+      "status": "blocked_labels",
+      "reason": "No human-verified visual limb-pose labels on EDIR images; regex proxy (45 test items, 11/45 FPs) is excluded as GT."
+    },
+    {
+      "task": "visual_object_count_truth",
+      "status": "blocked_labels",
+      "reason": "No dense visual object-count ground truth per image across splits."
+    }
+  ],
+  "fdr_family": {
+    "note": "Edit-tag probes separated strictly from missing direct visual truth probes; probing accessibility does not prove causal bottleneck."
+  }
+}

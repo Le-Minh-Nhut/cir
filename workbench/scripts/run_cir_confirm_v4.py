@@ -103,6 +103,7 @@ def main() -> int:
     ap.add_argument("--force-jobs", type=str, default="", help="Comma-separated job IDs to force re-run.")
     ap.add_argument("--max-hours", type=float, default=None, help="Optional maximum wall-clock hours.")
     ap.add_argument("--human-labels-path", type=Path, default=V3_ROOT / "labels/validated_labels_v3.json")
+    ap.add_argument("--direct-labels-path", type=Path, default=V3_ROOT / "labels/direct_weak_data_labels_v4.json")
     args = ap.parse_args()
 
     run_root = Path(args.run_root)
@@ -124,7 +125,7 @@ def main() -> int:
     if not (run_root / "manifest/queue.lock.json").is_file() or not (run_root / "stamps/j00_preflight.json").is_file():
         print("[V4] Running preflight J00 before starting supervisor...", flush=True)
 
-    jobs = build_v4_queue(run_root=run_root, human_labels_path=args.human_labels_path)
+    jobs = build_v4_queue(run_root=run_root, human_labels_path=args.human_labels_path, direct_labels_path=args.direct_labels_path)
     label_hash = _detect_human_label_hash(args.human_labels_path)
     sel_ids = [x.strip() for x in args.jobs.split(",") if x.strip()] or None
     force_ids = [x.strip() for x in args.force_jobs.split(",") if x.strip()] or None

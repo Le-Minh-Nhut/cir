@@ -1,4 +1,4 @@
-"""J01: Native-vs-adapter batch/chunk precision parity & GME same-config slice + forward audit."""
+"""J01: Independent native-vs-adapter numerical parity & adapter batch/chunk invariance + GME forward audit."""
 
 from __future__ import annotations
 
@@ -41,13 +41,16 @@ from workbench.probes_v4.datasets import fiq_image_path, load_edir_bundle, load_
 
 def _specialist_worker_snippet() -> str:
     return r"""
-import json, sys, random
+import json, pickle, sys
 from pathlib import Path
+import PIL.Image
 import numpy as np
 import torch
+import torch.nn.functional as F
+from torchvision import transforms
 
 sys.path.insert(0, "/home/heheboiz/data/cir")
-from workbench.probes.model_adapter import ModelHandle
+from workbench.probes.cohort import resolve_checkpoint_for
 from workbench.probes_v4 import stable_query_seed
 
 cfg = json.loads(sys.stdin.read())
@@ -60,6 +63,159 @@ q_ids = cfg["q_ids"]
 g_imgs = cfg["g_imgs"]
 
 dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+ckpt_info = resolve_checkpoint_for(mk, ds)
+ckpts = [Path(p) for p in ckpt_info["ckpts"]]
+
+
+def _open_rgb(p):
+    with PIL.Image.open(p) as im:
+        return im.convert("RGB")
+
+
+def _run_native_reference():
+    # Part A: Independent upstream native reference path (ZERO ModelHandle import or calls!)
+    with torch.no_grad():
+        if mk == "clip4cir":
+            import clip
+            from combiner import Combiner
+            from data_utils import targetpad_transform
+            clip_m, _ = clip.load("RN50x4", device=dev, jit=False)
+            clip_m.eval().float()
+            clip_m.load_state_dict(torch.load(ckpts[0], map_location=dev, weights_only=False)["CLIP"], strict=True)
+            comb = Combiner(clip_m.visual.output_dim, 2560, 5120).to(dev)
+            comb.load_state_dict(torch.load(ckpts[1], map_location=dev, weights_only=False)["Combiner"], strict=True)
+            comb.eval()
+            pp = targetpad_transform(1.25, clip_m.visual.input_resolution)
+            # Pure FP32 matching CLIP4Cir/src/validate.py (no amp.autocast)
+            gal_chunks = []
+            for s in range(0, len(g_imgs), 32):
+                bt = torch.stack([pp(_open_rgb(p)) for p in g_imgs[s:s + 32]]).to(dev)
+                gal_chunks.append(F.normalize(clip_m.encode_image(bt).float(), dim=-1))
+            gal_f = torch.cat(gal_chunks, dim=0)
+            q_chunks = []
+            for s in range(0, len(q_imgs), 16):
+                bt = torch.stack([pp(_open_rgb(p)) for p in q_imgs[s:s + 16]]).to(dev)
+                tt = clip.tokenize(list(q_txts[s:s + 16]), context_length=77, truncate=True).to(dev)
+                rf = clip_m.encode_image(bt).float()
+                tf = clip_m.encode_text(tt).float()
+                q_chunks.append(F.normalize(comb.combine_features(rf, tf).float(), dim=-1))
+            q_f = torch.cat(q_chunks, dim=0)
+            sims = (q_f @ gal_f.T).cpu().numpy()
+            del clip_m, comb, gal_f, q_f
+            return sims, "upstream_clip4cir_rn50x4_combiner_fp32_validate"
+
+        elif mk == "conesep":
+            from workbench.benchmarks.trainers.train_ilearn import _patch_bert_root_path
+            _patch_bert_root_path()
+            from data_utils import targetpad_transform
+            from lavis.models import load_model_and_preprocess
+            from lavis.processors.blip_processors import BlipCaptionProcessor
+            raw = torch.load(ckpts[0], map_location=dev, weights_only=False)
+            if isinstance(raw, torch.nn.Module):
+                model = raw.to(dev).eval()
+                txt_proc = BlipCaptionProcessor()
+            else:
+                model, _, txt_procs = load_model_and_preprocess(name="ConeSep", model_type="pretrain", is_eval=True, device=dev)
+                model.prompt_load()
+                sd = raw["state_dict_non_vit"] if "state_dict_non_vit" in raw else raw
+                model.load_state_dict(sd, strict=False)
+                model.eval()
+                txt_proc = txt_procs["eval"]
+            pp = targetpad_transform(1.25, 224)
+            gal_chunks = []
+            for s in range(0, len(g_imgs), 32):
+                bt = torch.stack([pp(_open_rgb(p)) for p in g_imgs[s:s + 32]]).to(dev)
+                tf = model.extract_retrieval_target(bt).float()
+                if tf.dim() == 3 and tf.shape[1] != 256 and tf.shape[2] == 256:
+                    tf = tf.permute(0, 2, 1)
+                gal_chunks.append(tf.cpu())
+            t_up = torch.cat(gal_chunks, dim=0).numpy()
+            q_chunks = []
+            for s in range(0, len(q_imgs), 16):
+                bt = torch.stack([pp(_open_rgb(p)) for p in q_imgs[s:s + 16]]).to(dev)
+                caps = [txt_proc(c) for c in q_txts[s:s + 16]]
+                qf = model.extract_retrieval_compose(bt, caps).reshape(len(caps), 1, 1, 256).float().cpu()
+                q_chunks.append(qf)
+            q_up = torch.cat(q_chunks, dim=0).numpy()
+            # Upstream cirr_sub.py: np.matmul(all_queries, candidate_features).squeeze().max(-1)
+            sims = np.matmul(q_up, t_up).squeeze(axis=2).max(axis=-1)
+            del model
+            return sims, "upstream_conesep_extract_retrieval_compose_target_matmul_max"
+
+        elif mk == "sprc":
+            from data_utils import targetpad_transform
+            from lavis.models import load_model_and_preprocess
+            backbone = ckpt_info.get("backbone", "pretrain")
+            model, _, txt_procs = load_model_and_preprocess(name="blip2_cir_align_prompt", model_type=backbone, is_eval=True, device=dev)
+            state = torch.load(ckpts[0], map_location=dev, weights_only=False)
+            if isinstance(state, dict) and "state_dict_non_vit" in state:
+                model.load_state_dict(state["state_dict_non_vit"], strict=False)
+            else:
+                cls_key = model.__class__.__name__
+                sd = state[cls_key] if isinstance(state, dict) and cls_key in state else state
+                model.load_state_dict(sd, strict=True)
+            model.eval()
+            pp = targetpad_transform(1.25, 224)
+            gal_proj_chunks = []
+            for s in range(0, len(g_imgs), 32):
+                bt = torch.stack([pp(_open_rgb(p)) for p in g_imgs[s:s + 32]]).to(dev)
+                gp, _ = model.extract_target_features(bt, mode="mean")
+                gal_proj_chunks.append(gp.float())
+            gal_proj = torch.cat(gal_proj_chunks, dim=0)
+            sim_rows = []
+            # Batch size 12 guarantees B>=2 on both N_q=32 (12+12+8) and N_q=24 (12+12)
+            for s in range(0, len(q_imgs), 12):
+                bt = torch.stack([pp(_open_rgb(p)) for p in q_imgs[s:s + 12]]).to(dev)
+                _, ref_vit = model.extract_target_features(bt, mode="mean")
+                caps = [txt_procs["eval"](c) for c in q_txts[s:s + 12]]
+                sim_b = model.inference(ref_vit, gal_proj, caps)
+                sim_rows.append(sim_b.float().cpu().numpy())
+            sims = np.concatenate(sim_rows, axis=0)
+            del model, gal_proj
+            return sims, "upstream_sprc_extract_target_features_and_model_inference"
+
+        elif mk == "dcnet":
+            from workbench.benchmarks.trainers.train_dcnet import build_dcnet_model, encode_captions_to_glove_batch
+            model, mods = build_dcnet_model(dev)
+            raw = torch.load(ckpts[0], map_location=dev, weights_only=False)
+            sd = raw["state_dict"] if isinstance(raw, dict) and "state_dict" in raw else raw
+            sd = {kk.replace("module.", "", 1) if kk.startswith("module.") else kk: vv for kk, vv in sd.items()}
+            model.load_state_dict(sd, strict=True)
+            model.eval()
+            if ds == "fashioniq":
+                with open("/home/heheboiz/data/cir/data/FashionIQ/captions/glove_vecs.pkl", "rb") as f:
+                    vocab = pickle.load(f)
+            else:
+                with Path(ckpt_info["glove_vocab"]).open("rb") as f:
+                    vocab = pickle.load(f)
+            pp = transforms.Compose([
+                transforms.Resize((256, 256)),
+                transforms.CenterCrop(224),
+                transforms.ToTensor(),
+                transforms.Normalize((0.485, 0.456, 0.406), (0.229, 0.224, 0.225)),
+            ])
+            gal_t = torch.stack([pp(_open_rgb(p)) for p in g_imgs]).to(dev)
+            ref_t = torch.stack([pp(_open_rgb(p)) for p in q_imgs]).to(dev)
+            tt, tl = encode_captions_to_glove_batch(list(q_txts), vocab)
+            gal_e = model.get_image_emb({"im_feat": gal_t}, istgt=True)
+            src_e = model.get_image_emb({"im_feat": ref_t}, istgt=False)
+            txt_e = model.get_text_emb(tt.to(dev), tl.tolist())
+            trg_e = model.get_composition(src_e, txt_e)
+            comp = model.get_score_matrix(gal_e, trg_e, mods)
+            corr = model.get_score_matrix(model.get_correction(src_e, gal_e), txt_e, mods)
+            sims = (F.log_softmax(comp, dim=-1) + F.log_softmax(corr, dim=-1)).cpu().numpy()
+            del model
+            return sims, "upstream_dcnet_cenet_unchunked_7expert_logsoftmax"
+        else:
+            raise ValueError(mk)
+
+
+s_native, native_method = _run_native_reference()
+if torch.cuda.is_available():
+    torch.cuda.empty_cache()
+
+# Part B: Workbench ModelHandle adapter + internal batch/shuffle/chunk invariance
+from workbench.probes.model_adapter import ModelHandle
 mh = ModelHandle(mk, ds, dev, fiq_category=fiq_cat)
 gal_feats = mh.encode_gallery(g_imgs, bs=32, num_workers=2)
 qf_32 = mh.encode_queries(q_imgs, q_txts, mode="multimodal", bs=32, num_workers=0)
@@ -86,13 +242,14 @@ s_32_c2 = mh.score_matrix(qf_32, gal_feats, q_chunk=32, c_chunk=128)
 s_1 = mh.score_matrix(qf_1, gal_feats, q_chunk=16, c_chunk=64)
 s_shuf = mh.score_matrix(qf_shuf, gal_feats, q_chunk=16, c_chunk=64)
 
-def _cmp(a, b):
+def _cmp(a, b, with_rank_corr=False):
     diff = np.abs(a.astype(np.float64) - b.astype(np.float64))
     max_d = float(np.max(diff))
     p95 = float(np.percentile(diff, 95))
     p99 = float(np.percentile(diff, 99))
     tie_swaps = {str(t): 0 for t in [0.0, 1e-5, 1e-4]}
     non_tie_swaps = {str(t): 0 for t in [0.0, 1e-5, 1e-4]}
+    t10_overlaps = []
     for qi in range(a.shape[0]):
         top_a = int(np.argmax(a[qi]))
         top_b = int(np.argmax(b[qi]))
@@ -103,7 +260,15 @@ def _cmp(a, b):
                     tie_swaps[str(tol)] += 1
                 else:
                     non_tie_swaps[str(tol)] += 1
-    return {"max_abs_diff": max_d, "p95": p95, "p99": p99, "tie_only_swaps": tie_swaps, "non_tie_swaps": non_tie_swaps}
+        if with_rank_corr:
+            k_t = min(10, a.shape[1])
+            oa = set(np.argsort(-a[qi])[:k_t].tolist())
+            ob = set(np.argsort(-b[qi])[:k_t].tolist())
+            t10_overlaps.append(len(oa & ob) / float(k_t))
+    res = {"max_abs_diff": max_d, "p95": p95, "p99": p99, "tie_only_swaps": tie_swaps, "non_tie_swaps": non_tie_swaps}
+    if with_rank_corr:
+        res["top10_overlap_mean"] = float(np.mean(t10_overlaps)) if t10_overlaps else 1.0
+    return res
 
 fp64_check = None
 if not isinstance(qf_32, dict) and qf_32.dim() == 2 and gal_feats.dim() == 2:
@@ -113,8 +278,10 @@ if not isinstance(qf_32, dict) and qf_32.dim() == 2 and gal_feats.dim() == 2:
 out = {
     "model": mk,
     "dataset": ds,
+    "native_reference_method": native_method,
     "n_queries": len(q_imgs),
     "n_gallery": len(g_imgs),
+    "native_vs_adapter": _cmp(s_native, s_32_c1, with_rank_corr=True),
     "bs1_vs_bs32": _cmp(s_1, s_32_c1),
     "shuf_vs_bs32": _cmp(s_shuf, s_32_c1),
     "chunk_64_vs_128": _cmp(s_32_c1, s_32_c2),
@@ -350,22 +517,36 @@ def main() -> None:
     table_b = build_table_b_publisher_ledger()
     gme_audit = run_gme_audit(pp, hb)
 
+    csv_cols = [
+        "model", "dataset", "native_reference_method",
+        "max_abs_diff", "non_tie_swaps", "tie_only_swaps",
+        "native_vs_adapter_p99", "native_vs_adapter_top10_overlap",
+        "adapter_bs1_vs_bs32_max", "adapter_shuf_vs_bs32_max", "adapter_chunk_diff_max",
+        "adapter_internal_non_tie_swaps", "fp32_vs_fp64_dot_max",
+    ]
     with (out_dir / "table_a_native_adapter.csv").open("w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=["model", "dataset", "max_abs_diff", "non_tie_swaps", "tie_only_swaps", "bs1_vs_bs32_max", "shuf_vs_bs32_max", "chunk_diff_max", "fp32_vs_fp64_dot_max"])
+        w = csv.DictWriter(f, fieldnames=csv_cols)
         w.writeheader()
         for row in table_a:
-            mmax = max(row["bs1_vs_bs32"]["max_abs_diff"], row["shuf_vs_bs32"]["max_abs_diff"], row["chunk_64_vs_128"]["max_abs_diff"])
-            non_tie = row["bs1_vs_bs32"]["non_tie_swaps"]["1e-05"] + row["shuf_vs_bs32"]["non_tie_swaps"]["1e-05"] + row["chunk_64_vs_128"]["non_tie_swaps"]["1e-05"]
-            tie_only = row["bs1_vs_bs32"]["tie_only_swaps"]["1e-05"] + row["shuf_vs_bs32"]["tie_only_swaps"]["1e-05"] + row["chunk_64_vs_128"]["tie_only_swaps"]["1e-05"]
+            nva = row["native_vs_adapter"]
+            int_non_tie = (
+                row["bs1_vs_bs32"]["non_tie_swaps"]["1e-05"]
+                + row["shuf_vs_bs32"]["non_tie_swaps"]["1e-05"]
+                + row["chunk_64_vs_128"]["non_tie_swaps"]["1e-05"]
+            )
             w.writerow({
                 "model": row["model"],
                 "dataset": row["dataset"],
-                "max_abs_diff": round(mmax, 8),
-                "non_tie_swaps": non_tie,
-                "tie_only_swaps": tie_only,
-                "bs1_vs_bs32_max": round(row["bs1_vs_bs32"]["max_abs_diff"], 8),
-                "shuf_vs_bs32_max": round(row["shuf_vs_bs32"]["max_abs_diff"], 8),
-                "chunk_diff_max": round(row["chunk_64_vs_128"]["max_abs_diff"], 8),
+                "native_reference_method": row["native_reference_method"],
+                "max_abs_diff": round(nva["max_abs_diff"], 8),
+                "non_tie_swaps": nva["non_tie_swaps"]["1e-05"],
+                "tie_only_swaps": nva["tie_only_swaps"]["1e-05"],
+                "native_vs_adapter_p99": round(nva["p99"], 8),
+                "native_vs_adapter_top10_overlap": round(nva.get("top10_overlap_mean", 1.0), 6),
+                "adapter_bs1_vs_bs32_max": round(row["bs1_vs_bs32"]["max_abs_diff"], 8),
+                "adapter_shuf_vs_bs32_max": round(row["shuf_vs_bs32"]["max_abs_diff"], 8),
+                "adapter_chunk_diff_max": round(row["chunk_64_vs_128"]["max_abs_diff"], 8),
+                "adapter_internal_non_tie_swaps": int_non_tie,
                 "fp32_vs_fp64_dot_max": round(row["fp32_vs_fp64_dot_max_abs"], 8) if row["fp32_vs_fp64_dot_max_abs"] is not None else "NA",
             })
 

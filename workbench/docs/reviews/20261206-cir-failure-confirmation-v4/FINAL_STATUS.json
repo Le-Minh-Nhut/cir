@@ -1,9 +1,16 @@
 {
   "run_id": "20261206_confirm_v4",
   "protocol_version": "v4.0",
-  "generated_utc": "2026-12-07T11:02:23Z",
+  "generated_utc": "2026-12-09T10:22:51Z",
+  "n_worker_jobs": 31,
+  "n_total_dag_jobs": 32,
   "counts": {
     "completed": 28,
+    "blocked_labels": 2,
+    "blocked_dependency": 1
+  },
+  "counts_including_finalizer": {
+    "completed": 29,
     "blocked_labels": 2,
     "blocked_dependency": 1
   },
@@ -42,7 +49,7 @@
   },
   "job_reasons": {
     "j00_preflight": "verified_digest_match",
-    "j01_parity": "verified_digest_match",
+    "j01_parity": "completed_remediated",
     "j02_recompute": "verified_digest_match",
     "j03_gme_behavior": "verified_digest_match",
     "j04_gme_resolution": "verified_digest_match",
@@ -56,23 +63,23 @@
     "j07_capture_clip4cir": "ok",
     "j07_capture_conesep": "ok",
     "j07_capture_sprc": "ok",
-    "j07_probes_fit": "ok",
+    "j07_probes_fit": "completed_remediated",
     "j08_comp_gme": "verified_digest_match",
     "j08_comp_specialists": "verified_digest_match",
     "j08_aggregate": "verified_digest_match",
     "j12_v06_clip4cir": "verified_digest_match",
     "j12_v06_conesep": "verified_digest_match",
     "j12_v06_sprc": "verified_digest_match",
-    "j12_v06_aggregate": "verified_digest_match",
+    "j12_v06_aggregate": "completed_remediated",
     "j13_e16_clip4cir": "verified_digest_match",
     "j13_e16_conesep": "verified_digest_match",
     "j13_e16_sprc": "verified_digest_match",
-    "j13_e16_aggregate": "verified_digest_match",
+    "j13_e16_aggregate": "completed_remediated",
     "j15_cheap_extensions": "verified_digest_match",
     "j10_label_import": "validated_labels_v3.json absent on disk (0/4,688 human blind ratings)",
     "j11_v05_train": "dependency_not_satisfied(j10_label_import:blocked_labels)",
     "j14_weak_data_probes": "PinPoint F13 descriptive metrics computed cleanly; direct F23/F09/F24/F21/F13 tests blocked awaiting direct human labels (regex-as-GT refused).",
-    "j16_finalize": "attempt=0"
+    "j16_finalize": "ok"
   },
   "protected_trees_untouched": {
     "v1_dir_exists": true,

@@ -197,6 +197,7 @@ def train_v05_head_loop(
     stop_after_epoch: Optional[int] = None,
     resume_checkpoint: Optional[Path] = None,
     device_str: str = "cpu",
+    test_seen_episodes: Optional[Sequence[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Train ResidualCombinerHead with v05_repaired_v3.multi_positive_masked_infonce + full optimizer/RNG/sampler resume."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -231,6 +232,7 @@ def train_v05_head_loop(
     dev_curve: List[Dict[str, Any]] = []
     resume_path = out_dir / f"{model_name}_seed{seed}_resume.pt"
 
+    resumed_used = False
     if resume_checkpoint is not None and resume_checkpoint.is_file():
         ckpt = torch.load(resume_checkpoint, map_location=device, weights_only=False)
         if ckpt.get("config") != config:
@@ -247,6 +249,7 @@ def train_v05_head_loop(
         best_dev_score = float(ckpt["best_dev_score"])
         best_state_dict = ckpt["best_state_dict"]
         dev_curve = list(ckpt["dev_curve"])
+        resumed_used = True
 
     def _eval_split(episodes: Sequence[Dict[str, Any]], use_head: bool = True, fixed_mode: str = "mean") -> List[Dict[str, Any]]:
         head.eval()
@@ -364,9 +367,16 @@ def train_v05_head_loop(
         fixed_baselines[fm] = float(np.mean([r["exact_11"] for r in brecs])) if brecs else 0.0
 
     stats = compute_v05_combo_stats(test_recs, score_key="exact_11", n_boot=500, seed=seed) if test_recs else {}
+    seen_recs = _eval_split(test_seen_episodes, use_head=True) if test_seen_episodes else []
+    seen_acc = float(np.mean([r["exact_11"] for r in seen_recs])) if seen_recs else None
+    unseen_acc = float(np.mean([r["exact_11"] for r in test_recs])) if test_recs else 0.0
     return {
         "model_name": model_name,
         "seed": seed,
+        "epochs_target": int(epochs),
+        "completed_epochs": len(dev_curve),
+        "completed": len(dev_curve) >= int(epochs),
+        "resumed_from_checkpoint": resumed_used,
         "init_hash": init_hash,
         "final_hash": compute_state_dict_hash(head),
         "best_dev_score": best_dev_score,
@@ -374,7 +384,9 @@ def train_v05_head_loop(
         "total_exposures": total_exposures,
         "skipped_uninformative": skipped_uninformative,
         "dev_curve": dev_curve,
-        "test_exact_11": float(np.mean([r["exact_11"] for r in test_recs])) if test_recs else 0.0,
+        "test_exact_11": unseen_acc,
+        "test_seen_exact_11": seen_acc,
+        "seen_minus_unseen": (None if seen_acc is None else float(seen_acc - unseen_acc)),
         "fixed_baselines": fixed_baselines,
         "combo_stats": stats,
         "bundle_path": str(bundle_path),
@@ -382,97 +394,217 @@ def train_v05_head_loop(
     }
 
 
-def run_train_official(run_root: Path, human_labels_path: Path) -> None:
+def _extract_combo_id(ep: Dict[str, Any]) -> str:
+    return str(ep.get("combination_id") or normalize_combination_id(ep.get("combination_key", "")))
+
+
+def run_train_official(
+    run_root: Path,
+    human_labels_path: Path,
+    *,
+    v05_split_override: Optional[Dict[str, Any]] = None,
+    feature_bank_dir: Optional[Path] = None,
+    models: Sequence[str] = ("clip4cir", "conesep"),
+    seeds: Sequence[int] = (42, 43, 44),
+    epochs: int = 25,
+    batch_size: int = 64,
+    lr: float = 3e-4,
+    tau: float = 0.07,
+    stop_after_epoch: Optional[int] = None,
+    loo_folds: Optional[Sequence[str]] = None,
+) -> Dict[str, Any]:
     out_dir = run_root / "j11_v05"
     out_dir.mkdir(parents=True, exist_ok=True)
     hb_dir = run_root / "heartbeats"
     hb_dir.mkdir(parents=True, exist_ok=True)
+    hb = os.environ.get("CIR_V4_HEARTBEAT_PATH")
 
-    cohorts = load_cohorts_v2()
-    v05_split = cohorts["v05_split"]
+    v05_split = v05_split_override if v05_split_override is not None else load_cohorts_v2()["v05_split"]
 
     verified_labels = None
+    refused_non_human = False
+    detected_src = None
     if human_labels_path.is_file():
         cand = read_json(human_labels_path)
-        if str(cand.get("label_source", "")) in ALLOWED_PRODUCTION_LABEL_SOURCES:
+        detected_src = str(cand.get("label_source", ""))
+        if detected_src in ALLOWED_PRODUCTION_LABEL_SOURCES:
             verified_labels = cand
+        else:
+            refused_non_human = True
 
     gate_res = run_v05_official_unseen_train(v05_split, verified_labels=verified_labels, out_dir=out_dir)
-    if gate_res.get("status") != "ready_for_official_train":
+    if refused_non_human or gate_res.get("status") != "ready_for_official_train":
+        reason_str = (
+            f"refused_non_human_label_source={detected_src}"
+            if refused_non_human
+            else str(gate_res.get("reason", gate_res.get("status")))
+        )
         status_doc = {
             "protocol": PROTOCOL_VERSION,
             "timestamp_utc": utc_now_iso(),
             "status": "blocked_labels",
             "zero_leakage_certified": False,
+            "refused_non_human_label_source": refused_non_human,
             "gate_result": gate_res,
             "feature_banks_ready": (out_dir / "v05_feature_banks_manifest.json").is_file(),
         }
         atomic_write_json(out_dir / "v05_official_train_status.json", status_doc)
-        atomic_write_json(hb_dir / "j11_v05_train.terminal.json", {"status": "blocked_labels", "reason": str(gate_res.get("reason", gate_res.get("status")))})
-        print(f"[J11-TRAIN] blocked_labels: {gate_res.get('status')}", flush=True)
-        return
+        atomic_write_json(hb_dir / "j11_v05_train.terminal.json", {"status": "blocked_labels", "reason": reason_str})
+        print(f"[J11-TRAIN] blocked_labels: {reason_str}", flush=True)
+        return status_doc
 
-    # Full verified training loop across clip4cir & conesep x seeds 42/43/44
+    # Verified human-labeled LOO combination training + automatic resume across models x seeds x folds
     truth_by_img = build_verified_truth_by_img(v05_split, verified_labels)
-    test_eps = list(v05_split.get("test_unseen", []))
-    dev_eps = list(v05_split.get("dev_unseen", []))
-    train_samples = []
-    for s in v05_split.get("train_single", []):
+    raw_train_single = list(v05_split.get("train_single", []))
+    raw_train_combo = list(v05_split.get("train_combo", []))
+    all_dev = list(v05_split.get("dev_seen", [])) + list(v05_split.get("dev_unseen", []))
+    all_test = list(v05_split.get("test_seen", [])) + list(v05_split.get("test_unseen", []))
+
+    base_single_samples: List[Dict[str, Any]] = []
+    for s in raw_train_single:
         raw_ax = str(s.get("axis") or s.get("attr_type") or "color")
         val = str(s.get("value") or s.get("attr_val") or "")
         if raw_ax == "style":
             ax = "sleeve_length" if val in SLEEVE_VALUES else ("pattern" if val in PATTERN_VALUES else "sleeve_length")
         else:
             ax = raw_ax
-        train_samples.append({"ref_id": s["ref_id"], "pos_id": s["pos_id"], "text": s["text"], "axis": ax, "value": val})
+        base_single_samples.append({"ref_id": s["ref_id"], "pos_id": s["pos_id"], "text": s["text"], "axis": ax, "value": val})
 
-    run_logs = []
-    for mk in ("clip4cir", "conesep"):
-        z = np.load(out_dir / f"feature_banks/{mk}_v05_features.npz", allow_pickle=True)
+    default_folds = [normalize_combination_id(k) for k in v05_split.get("unseen_test_keys", [])]
+    folds_use = [normalize_combination_id(k) for k in loo_folds] if loo_folds else (default_folds or ["canonical_unseen"])
+
+    fb_dir = feature_bank_dir if feature_bank_dir is not None else (out_dir / "feature_banks")
+    run_logs: List[Dict[str, Any]] = []
+    n_total_jobs = max(1, len(models) * len(seeds) * len(folds_use))
+    job_i = 0
+
+    for mk in models:
+        z = np.load(fb_dir / f"{mk}_v05_features.npz", allow_pickle=True)
         img_ids = [str(x) for x in z["img_ids"].tolist()]
         img_embs = z["img_emb"].astype(np.float32)
         img_map = {iid: img_embs[i] for i, iid in enumerate(img_ids)}
         q_texts = [str(x) for x in z["q_texts"].tolist()]
         q_tx_embs = z["q_text_emb"].astype(np.float32)
         txt_map = {t: q_tx_embs[i] for i, t in enumerate(q_texts)}
-        for sd in (42, 43, 44):
-            res = train_v05_head_loop(
-                img_emb_by_id=img_map,
-                text_emb_by_text=txt_map,
-                train_samples=train_samples,
-                dev_episodes=dev_eps,
-                test_episodes=test_eps,
-                truth_by_img=truth_by_img,
-                out_dir=out_dir / f"runs/{mk}_seed{sd}",
-                model_name=mk,
-                seed=sd,
-                epochs=25,
-                batch_size=64,
-            )
-            run_logs.append(res)
 
-    atomic_write_json(out_dir / "v05_official_train_status.json", {
+        for fold_key in folds_use:
+            fold_unseen = [e for e in all_test if _extract_combo_id(e) == fold_key] or list(v05_split.get("test_unseen", []))
+            fold_seen = [e for e in all_test if _extract_combo_id(e) != fold_key] or list(v05_split.get("test_seen", []))
+            fold_dev = [e for e in all_dev if _extract_combo_id(e) != fold_key] or list(v05_split.get("dev_unseen", []))
+            # Exclude held-out combination from any extra combo supervision (keep train_single atomic supervision)
+            held_imgs = {str(x) for e in fold_unseen for x in [e.get("ref_id")] + list(e.get("pool_ids", [])) if x}
+            fold_train = [s for s in base_single_samples if str(s["ref_id"]) not in held_imgs and str(s["pos_id"]) not in held_imgs]
+            for ep in raw_train_combo:
+                if _extract_combo_id(ep) == fold_key:
+                    continue
+                if any(str(ep.get(k)) in held_imgs for k in ("ref_id", "pos_id") if ep.get(k)):
+                    continue
+                # Include atomic color-supervised positive anchor if verified truth exists
+                if ep.get("text_A") and ep.get("color"):
+                    fold_train.append({"ref_id": ep["ref_id"], "pos_id": ep["pos_id"], "text": ep["text_A"], "axis": "color", "value": ep["color"]})
+
+            for sd in seeds:
+                job_i += 1
+                write_heartbeat(hb, "j11_v05_train", f"{mk}_{fold_key}_s{sd}", job_i, n_total_jobs)
+                fold_dir = out_dir / "official_runs" / mk / f"seed_{sd}" / f"fold_{fold_key}"
+                fold_done_p = fold_dir / "fold_result.json"
+                resume_pt = fold_dir / f"{mk}_seed{sd}_resume.pt"
+
+                if fold_done_p.is_file():
+                    prev = read_json(fold_done_p)
+                    if prev.get("completed") and int(prev.get("epochs_target", -1)) == int(epochs):
+                        run_logs.append(prev)
+                        continue
+
+                res = train_v05_head_loop(
+                    img_emb_by_id=img_map,
+                    text_emb_by_text=txt_map,
+                    train_samples=fold_train,
+                    dev_episodes=fold_dev,
+                    test_episodes=fold_unseen,
+                    test_seen_episodes=fold_seen,
+                    truth_by_img=truth_by_img,
+                    out_dir=fold_dir,
+                    model_name=mk,
+                    seed=int(sd),
+                    epochs=int(epochs),
+                    batch_size=int(batch_size),
+                    lr=float(lr),
+                    tau=float(tau),
+                    stop_after_epoch=stop_after_epoch,
+                    resume_checkpoint=(resume_pt if resume_pt.is_file() else None),
+                )
+                res["fold_key"] = fold_key
+                atomic_write_json(fold_done_p, res)
+                run_logs.append(res)
+
+    all_completed = bool(run_logs) and all(bool(r.get("completed")) for r in run_logs)
+    per_model_agg: Dict[str, Any] = {}
+    for mk in models:
+        sub = [r for r in run_logs if r["model_name"] == mk and r.get("completed")]
+        if sub:
+            seen_vals = [float(r["test_seen_exact_11"]) for r in sub if r.get("test_seen_exact_11") is not None]
+            unseen_vals = [float(r["test_exact_11"]) for r in sub]
+            smu_vals = [float(r["seen_minus_unseen"]) for r in sub if r.get("seen_minus_unseen") is not None]
+            per_model_agg[mk] = {
+                "n_completed_runs": len(sub),
+                "mean_test_unseen_exact_11": float(np.mean(unseen_vals)),
+                "mean_test_seen_exact_11": (float(np.mean(seen_vals)) if seen_vals else None),
+                "mean_seen_minus_unseen": (float(np.mean(smu_vals)) if smu_vals else None),
+            }
+
+    overall_status = "completed" if all_completed else "in_progress_resumable"
+    status_doc = {
         "protocol": PROTOCOL_VERSION,
         "timestamp_utc": utc_now_iso(),
-        "status": "completed",
+        "status": overall_status,
         "zero_leakage_certified": True,
+        "loo_folds": folds_use,
+        "per_model_summary": per_model_agg,
         "runs": run_logs,
-    })
-    print(f"[J11-TRAIN] Completed {len(run_logs)} clean V05 training runs.", flush=True)
+    }
+    atomic_write_json(out_dir / "v05_official_train_status.json", status_doc)
+    term_p = hb_dir / "j11_v05_train.terminal.json"
+    if all_completed and term_p.exists():
+        term_p.unlink()
+    print(f"[J11-TRAIN] status={overall_status}: {len(run_logs)} LOO runs across folds={folds_use}.", flush=True)
+    return status_doc
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="J11 V05 Feature Banks & Clean Training")
+    ap = argparse.ArgumentParser(description="J11 V05 Feature Banks & Clean LOO Training")
     ap.add_argument("--mode", choices=["extract_features", "train_official"], required=True)
     ap.add_argument("--run-root", type=Path, default=RUN_ROOT)
     ap.add_argument("--human-labels-path", type=Path, default=V3_ROOT / "labels/validated_labels_v3.json")
+    ap.add_argument("--models", type=str, default="clip4cir,conesep")
+    ap.add_argument("--seeds", type=str, default="42,43,44")
+    ap.add_argument("--epochs", type=int, default=25)
+    ap.add_argument("--batch-size", type=int, default=64)
+    ap.add_argument("--lr", type=float, default=3e-4)
+    ap.add_argument("--tau", type=float, default=0.07)
+    ap.add_argument("--stop-after-epoch", type=int, default=None)
+    ap.add_argument("--loo-folds", type=str, default="")
     args = ap.parse_args()
 
     hb = os.environ.get("CIR_V4_HEARTBEAT_PATH")
     if args.mode == "extract_features":
         extract_features(Path(args.run_root), hb)
     else:
-        run_train_official(Path(args.run_root), args.human_labels_path)
+        models = [m.strip() for m in args.models.split(",") if m.strip()]
+        seeds = [int(s.strip()) for s in args.seeds.split(",") if s.strip()]
+        folds = [f.strip() for f in args.loo_folds.split(",") if f.strip()] or None
+        run_train_official(
+            Path(args.run_root),
+            Path(args.human_labels_path),
+            models=models,
+            seeds=seeds,
+            epochs=args.epochs,
+            batch_size=args.batch_size,
+            lr=args.lr,
+            tau=args.tau,
+            stop_after_epoch=args.stop_after_epoch,
+            loo_folds=folds,
+        )
 
 
 if __name__ == "__main__":
