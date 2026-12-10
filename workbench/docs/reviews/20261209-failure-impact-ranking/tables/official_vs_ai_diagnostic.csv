@@ -1,0 +1,3 @@
+sample_design,n_queries_assessed,official_targets_judged_in_pool,official_targets_rated_irrelevant_count,official_targets_rated_irrelevant_rate,official_targets_rated_ambiguous_count,non_target_pool_candidates_judged,non_target_pool_candidates_rated_relevant_count,non_target_pool_candidates_rated_relevant_rate,queries_flagged_multiple_valid,queries_flagged_annotation_ambiguity,scope_note
+representative_prob,180,237,55,0.2321,38,522,120,0.2299,124,152,Strictly bounded to the judged candidate pool; NOT full-gallery annotation.
+diagnostic_purposive,120,149,36,0.2416,26,363,99,0.2727,82,102,Strictly bounded to the judged candidate pool; NOT full-gallery annotation.

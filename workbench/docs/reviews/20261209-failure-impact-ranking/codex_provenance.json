@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0.0",
+  "generated_utc": "2026-12-10T09:00:38Z",
+  "codex_cli_version": "codex-cli 0.175.0",
+  "judge_requested": "codex 6.1-sol-high",
+  "model_slug_requested": "gpt-6.1-sol",
+  "reasoning_effort_requested": "high",
+  "actual_model_id_observed": null,
+  "model_verification_note": "requested_config_verified_only_served_model_not_reported_by_cli",
+  "label_source": "ai_codex_6_1_sol_high",
+  "human_verified": false,
+  "prompt_version": "codex_judge_v1.0",
+  "schema_sha256": "7dc7bcc1e3fc8349f94bdc70d2da7b593c28a17dfbd0f8cec10b340030cbbd80",
+  "command_template_redacted": "codex exec -m gpt-6.1-sol -c model_reasoning_effort=\"high\" -s read-only --ephemeral --skip-git-repo-check -C <empty_sandbox> --output-schema <schema.json> --json -o <out.json> -i <ref.jpg> [-i <c_k.jpg> ...] -",
+  "max_workers": 2,
+  "summary": {
+    "n_queries_total": 300,
+    "n_queries_assessed": 300,
+    "n_pass_c_adjudicated": 216,
+    "n_order_sensitive_queries": 224,
+    "pass_ab_relevance_pairs": 1271,
+    "pass_ab_relevance_agree": 1144,
+    "pass_ab_relevance_agreement_rate": 0.9001,
+    "pass_ab_relevance_cohens_kappa": 0.8362,
+    "actual_models_observed": null,
+    "raw_calls_total": 841,
+    "raw_calls_ok": 816,
+    "raw_calls_err": 25
+  }
+}

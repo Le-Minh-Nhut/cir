@@ -1,0 +1,232 @@
+{
+  "schema_version": "1.0.0",
+  "seed": 20261209,
+  "total_unique_queries": 300,
+  "representative_prob_count": 180,
+  "diagnostic_purposive_count": 120,
+  "overlap_rep_and_diag": 0,
+  "representative_strata": {
+    "edir": {
+      "majority_hit|attr_appear": {
+        "N_h": 71,
+        "n_h": 4,
+        "inclusion_prob": 0.056338028169014086,
+        "weight": 17.75
+      },
+      "majority_hit|complex_other": {
+        "N_h": 32,
+        "n_h": 2,
+        "inclusion_prob": 0.0625,
+        "weight": 16.0
+      },
+      "majority_hit|geom_spatial": {
+        "N_h": 40,
+        "n_h": 2,
+        "inclusion_prob": 0.05,
+        "weight": 20.0
+      },
+      "majority_hit|object_edit": {
+        "N_h": 39,
+        "n_h": 2,
+        "inclusion_prob": 0.05128205128205128,
+        "weight": 19.5
+      },
+      "majority_miss|attr_appear": {
+        "N_h": 169,
+        "n_h": 10,
+        "inclusion_prob": 0.05917159763313609,
+        "weight": 16.9
+      },
+      "majority_miss|complex_other": {
+        "N_h": 107,
+        "n_h": 6,
+        "inclusion_prob": 0.056074766355140186,
+        "weight": 17.833333333333332
+      },
+      "majority_miss|geom_spatial": {
+        "N_h": 112,
+        "n_h": 7,
+        "inclusion_prob": 0.0625,
+        "weight": 16.0
+      },
+      "majority_miss|object_edit": {
+        "N_h": 76,
+        "n_h": 5,
+        "inclusion_prob": 0.06578947368421052,
+        "weight": 15.2
+      },
+      "mixed|attr_appear": {
+        "N_h": 124,
+        "n_h": 8,
+        "inclusion_prob": 0.06451612903225806,
+        "weight": 15.5
+      },
+      "mixed|complex_other": {
+        "N_h": 78,
+        "n_h": 5,
+        "inclusion_prob": 0.0641025641025641,
+        "weight": 15.6
+      },
+      "mixed|geom_spatial": {
+        "N_h": 89,
+        "n_h": 5,
+        "inclusion_prob": 0.056179775280898875,
+        "weight": 17.8
+      },
+      "mixed|object_edit": {
+        "N_h": 66,
+        "n_h": 4,
+        "inclusion_prob": 0.06060606060606061,
+        "weight": 16.5
+      }
+    },
+    "pinpoint": {
+      "_merged_small": {
+        "N_h": 4,
+        "n_h": 2,
+        "inclusion_prob": 0.5,
+        "weight": 2.0
+      },
+      "majority_hit|Context Fit": {
+        "N_h": 49,
+        "n_h": 2,
+        "inclusion_prob": 0.04081632653061224,
+        "weight": 24.5
+      },
+      "majority_hit|Swap": {
+        "N_h": 78,
+        "n_h": 3,
+        "inclusion_prob": 0.038461538461538464,
+        "weight": 26.0
+      },
+      "majority_miss|Complement": {
+        "N_h": 56,
+        "n_h": 2,
+        "inclusion_prob": 0.03571428571428571,
+        "weight": 28.0
+      },
+      "majority_miss|Context Fit": {
+        "N_h": 311,
+        "n_h": 13,
+        "inclusion_prob": 0.04180064308681672,
+        "weight": 23.923076923076923
+      },
+      "majority_miss|Explore": {
+        "N_h": 25,
+        "n_h": 2,
+        "inclusion_prob": 0.08,
+        "weight": 12.5
+      },
+      "majority_miss|Negation": {
+        "N_h": 46,
+        "n_h": 2,
+        "inclusion_prob": 0.043478260869565216,
+        "weight": 23.0
+      },
+      "majority_miss|Swap": {
+        "N_h": 404,
+        "n_h": 18,
+        "inclusion_prob": 0.04455445544554455,
+        "weight": 22.444444444444443
+      },
+      "mixed|Context Fit": {
+        "N_h": 148,
+        "n_h": 6,
+        "inclusion_prob": 0.04054054054054054,
+        "weight": 24.666666666666668
+      },
+      "mixed|Swap": {
+        "N_h": 191,
+        "n_h": 8,
+        "inclusion_prob": 0.041884816753926704,
+        "weight": 23.875
+      },
+      "mixed|_merged_other": {
+        "N_h": 25,
+        "n_h": 2,
+        "inclusion_prob": 0.08,
+        "weight": 12.5
+      }
+    },
+    "fashioniq": {
+      "dress|majority_hit": {
+        "N_h": 816,
+        "n_h": 8,
+        "inclusion_prob": 0.00980392156862745,
+        "weight": 102.0
+      },
+      "dress|majority_miss": {
+        "N_h": 879,
+        "n_h": 9,
+        "inclusion_prob": 0.010238907849829351,
+        "weight": 97.66666666666667
+      },
+      "dress|mixed": {
+        "N_h": 322,
+        "n_h": 3,
+        "inclusion_prob": 0.009316770186335404,
+        "weight": 107.33333333333333
+      },
+      "shirt|majority_hit": {
+        "N_h": 977,
+        "n_h": 10,
+        "inclusion_prob": 0.01023541453428864,
+        "weight": 97.7
+      },
+      "shirt|majority_miss": {
+        "N_h": 767,
+        "n_h": 7,
+        "inclusion_prob": 0.009126466753585397,
+        "weight": 109.57142857142857
+      },
+      "shirt|mixed": {
+        "N_h": 294,
+        "n_h": 3,
+        "inclusion_prob": 0.01020408163265306,
+        "weight": 98.0
+      },
+      "toptee|majority_hit": {
+        "N_h": 1002,
+        "n_h": 10,
+        "inclusion_prob": 0.00998003992015968,
+        "weight": 100.2
+      },
+      "toptee|majority_miss": {
+        "N_h": 688,
+        "n_h": 7,
+        "inclusion_prob": 0.010174418604651164,
+        "weight": 98.28571428571429
+      },
+      "toptee|mixed": {
+        "N_h": 271,
+        "n_h": 3,
+        "inclusion_prob": 0.01107011070110701,
+        "weight": 90.33333333333333
+      }
+    }
+  },
+  "diagnostic_reason_counts": {
+    "f23_gaze_candidate": 5,
+    "f01_negation_pp": 8,
+    "f01_negation_edir": 6,
+    "f04_multiconstraint_edir": 8,
+    "f04_f06_4state_fiq": 6,
+    "f07_relative_fiq": 6,
+    "f08_f09_f10_e11_edir": 8,
+    "f12_f13_pragmatic_pp": 8,
+    "f21_presentation_fiq": 6,
+    "f22_cooccur_fiq": 6,
+    "f24_pose_edir": 6,
+    "f25_homophone": 6,
+    "f26_gender_pp": 6,
+    "cross_family_disagreement_edir": 8,
+    "cross_family_disagreement_pinpoint": 8,
+    "cross_family_disagreement_fashioniq": 8,
+    "hard_or_rare_target": 11
+  },
+  "pool_size_stats": {
+    "min_candidates": 3,
+    "max_candidates": 5,
+    "mean_candidates": 4.24
+  }
+}

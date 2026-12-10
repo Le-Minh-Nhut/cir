@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0.0",
+  "verified_utc": "2026-12-10T09:02:52Z",
+  "total_errors": 0,
+  "total_warnings": 0,
+  "errors": [],
+  "warnings": [],
+  "checks": {
+    "n_master_rows": 29,
+    "n_evidence_cards": 29,
+    "codex_reconciled_assessed_queries": 300,
+    "human_validated_labels_v3_absent": true
+  },
+  "recompute_command": "workbench/envs/ctl312h/bin/python -m workbench.failure_impact_ranking.recompute"
+}

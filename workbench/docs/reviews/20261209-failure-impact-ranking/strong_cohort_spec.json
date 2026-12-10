@@ -1,0 +1,209 @@
+{
+  "schema_version": "1.0.0",
+  "selection_criterion": "Pre-locked BEFORE any failure ranking: top-performing models per architectural family with overall retrieval above cohort median, representing CLIP, BLIP-2 ViT-L, BLIP-2 EVA-G, and MLLM.",
+  "terminology_note": "Called 'Strong Cohort (within evaluated cohort)', NEVER industry SOTA.",
+  "strong_cohort_models": [
+    "clip4cir",
+    "conesep",
+    "mtst_ptha",
+    "qure",
+    "sprc",
+    "tme",
+    "v07_gme_2b"
+  ],
+  "architectural_families": [
+    "blip2_evag",
+    "blip2_vitl",
+    "classic",
+    "clip",
+    "mllm"
+  ],
+  "models": [
+    {
+      "model_id": "clvcnet",
+      "family": "classic",
+      "in_strong_cohort": false,
+      "edir_val_metric": 0.5524383059366375,
+      "edir_test_r1_raw": 0.13359920239282153,
+      "pp_val_metric": 0.04859390323794383,
+      "pp_test_map10_noref": null,
+      "fiq_protocol": "fashioniq_val_split",
+      "fiq_noise_pct": 0
+    },
+    {
+      "model_id": "dcnet",
+      "family": "classic",
+      "in_strong_cohort": false,
+      "edir_val_metric": 0.5840638775594282,
+      "edir_test_r1_raw": 0.14556331006979062,
+      "pp_val_metric": 0.04801092185906163,
+      "pp_test_map10_noref": null,
+      "fiq_protocol": "fashioniq_full_gallery_ref_excluded",
+      "fiq_noise_pct": 0
+    },
+    {
+      "model_id": "clip4cir",
+      "family": "clip",
+      "in_strong_cohort": true,
+      "edir_val_metric": 0.6985668232192147,
+      "edir_test_r1_raw": 0.27018943170488535,
+      "pp_val_metric": 0.25221001606337184,
+      "pp_test_map10_noref": null,
+      "fiq_protocol": "fashioniq_original_split",
+      "fiq_noise_pct": 0
+    },
+    {
+      "model_id": "encoder",
+      "family": "clip",
+      "in_strong_cohort": false,
+      "edir_val_metric": 0.665006540188687,
+      "edir_test_r1_raw": 0.16151545363908276,
+      "pp_val_metric": 0.22873998659901423,
+      "pp_test_map10_noref": null,
+      "fiq_protocol": "fashioniq_val_split",
+      "fiq_noise_pct": 0
+    },
+    {
+      "model_id": "tgcir",
+      "family": "clip",
+      "in_strong_cohort": false,
+      "edir_val_metric": 0.6599264615004325,
+      "edir_test_r1_raw": 0.17647058823529413,
+      "pp_val_metric": 0.23969073881120662,
+      "pp_test_map10_noref": null,
+      "fiq_protocol": "fashioniq_val_split",
+      "fiq_noise_pct": 0
+    },
+    {
+      "model_id": "limn",
+      "family": "clip",
+      "in_strong_cohort": false,
+      "edir_val_metric": 0.7004870638157623,
+      "edir_test_r1_raw": 0.23030907278165502,
+      "pp_val_metric": 0.29656513490412256,
+      "pp_test_map10_noref": null,
+      "fiq_protocol": "fashioniq_val_split",
+      "fiq_noise_pct": 0
+    },
+    {
+      "model_id": "qure",
+      "family": "blip2_vitl",
+      "in_strong_cohort": true,
+      "edir_val_metric": 0.7162266201128826,
+      "edir_test_r1_raw": 0.29112662013958124,
+      "pp_val_metric": 0.30254991556432753,
+      "pp_test_map10_noref": null,
+      "fiq_protocol": "fashioniq_original_split",
+      "fiq_noise_pct": 0
+    },
+    {
+      "model_id": "sprc",
+      "family": "blip2_evag",
+      "in_strong_cohort": true,
+      "edir_val_metric": 0.7498122399373791,
+      "edir_test_r1_raw": 0.36191425722831505,
+      "pp_val_metric": 0.3975371402856675,
+      "pp_test_map10_noref": null,
+      "fiq_protocol": "fashioniq_original_split",
+      "fiq_noise_pct": 0
+    },
+    {
+      "model_id": "mtst_ptha",
+      "family": "blip2_evag",
+      "in_strong_cohort": true,
+      "edir_val_metric": 0.7536693548387096,
+      "edir_test_r1_raw": 0.38384845463609174,
+      "pp_val_metric": 0.3641990464297867,
+      "pp_test_map10_noref": null,
+      "fiq_protocol": "fashioniq_original_split",
+      "fiq_noise_pct": 0
+    },
+    {
+      "model_id": "csmcir",
+      "family": "blip2_evag",
+      "in_strong_cohort": false,
+      "edir_val_metric": 0.6996187636468504,
+      "edir_test_r1_raw": 0.25822532402791626,
+      "pp_val_metric": 0.3598683677365562,
+      "pp_test_map10_noref": null,
+      "fiq_protocol": "fashioniq_original_split",
+      "fiq_noise_pct": 0
+    },
+    {
+      "model_id": "hint",
+      "family": "blip2_evag",
+      "in_strong_cohort": false,
+      "edir_val_metric": 0.7213652515140279,
+      "edir_test_r1_raw": 0.28215353938185445,
+      "pp_val_metric": 0.3728505833686772,
+      "pp_test_map10_noref": null,
+      "fiq_protocol": "fashioniq_val_split",
+      "fiq_noise_pct": 0
+    },
+    {
+      "model_id": "habit",
+      "family": "blip2_evag",
+      "in_strong_cohort": false,
+      "edir_val_metric": 0.7028452910641453,
+      "edir_test_r1_raw": 0.2731804586241276,
+      "pp_val_metric": 0.3646861981442334,
+      "pp_test_map10_noref": null,
+      "fiq_protocol": "fashioniq_full_gallery_ref_excluded",
+      "fiq_noise_pct": 20
+    },
+    {
+      "model_id": "intent",
+      "family": "blip2_evag",
+      "in_strong_cohort": false,
+      "edir_val_metric": 0.7171842170312693,
+      "edir_test_r1_raw": 0.26520438683948155,
+      "pp_val_metric": 0.3666808378426918,
+      "pp_test_map10_noref": null,
+      "fiq_protocol": "fashioniq_full_gallery_ref_excluded",
+      "fiq_noise_pct": 20
+    },
+    {
+      "model_id": "conesep",
+      "family": "blip2_evag",
+      "in_strong_cohort": true,
+      "edir_val_metric": 0.7035539488320356,
+      "edir_test_r1_raw": 0.25124626121635096,
+      "pp_val_metric": 0.38368387287004474,
+      "pp_test_map10_noref": null,
+      "fiq_protocol": "fashioniq_full_gallery_ref_excluded",
+      "fiq_noise_pct": 20
+    },
+    {
+      "model_id": "airknow",
+      "family": "blip2_evag",
+      "in_strong_cohort": false,
+      "edir_val_metric": 0.7086209986404647,
+      "edir_test_r1_raw": 0.27517447657028915,
+      "pp_val_metric": 0.3817182490052695,
+      "pp_test_map10_noref": null,
+      "fiq_protocol": "fashioniq_full_gallery_ref_excluded",
+      "fiq_noise_pct": 50
+    },
+    {
+      "model_id": "tme",
+      "family": "blip2_evag",
+      "in_strong_cohort": true,
+      "edir_val_metric": 0.7444626230791412,
+      "edir_test_r1_raw": 0.34795613160518446,
+      "pp_val_metric": 0.3753728233370477,
+      "pp_test_map10_noref": null,
+      "fiq_protocol": "fashioniq_original_split",
+      "fiq_noise_pct": 0
+    },
+    {
+      "model_id": "v07_gme_2b",
+      "family": "mllm",
+      "in_strong_cohort": true,
+      "edir_val_metric": 0.3501006036217304,
+      "edir_test_r1_raw": null,
+      "pp_val_metric": null,
+      "pp_test_map10_noref": null,
+      "fiq_val_r10": null
+    }
+  ]
+}
