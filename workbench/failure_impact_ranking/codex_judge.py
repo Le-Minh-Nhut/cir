@@ -151,6 +151,26 @@ def sha256_json(obj: Any) -> str:
     ).hexdigest()
 
 
+def _file_sha256_cached(path: Path, cache: Dict[str, str]) -> str:
+    key = str(path)
+    if key not in cache:
+        cache[key] = sha256_file(path)
+    return cache[key]
+
+
+def _staged_sha256_cached(src_path: Path, staged_cache: Dict[str, str], scratch_dir: Path) -> str:
+    key = str(src_path)
+    if key not in staged_cache:
+        dst = scratch_dir / f"v_{len(staged_cache)}.jpg"
+        meta = stage_blind_image(src_path, dst)
+        staged_cache[key] = str(meta["sha256"])
+        try:
+            dst.unlink(missing_ok=True)
+        except Exception:
+            pass
+    return staged_cache[key]
+
+
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -562,11 +582,12 @@ def run_batch_judging(
     passes: Sequence[str] = ("A", "B"),
     limit_queries: Optional[int] = None,
     filter_qkeys: Optional[Set[str]] = None,
+    filter_qkey_batches: Optional[Set[Tuple[str, int]]] = None,
     seed: int = 20261209,
     timeout_sec: int = 180,
     progress_log: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Execute cached, resumable, concurrency-bounded Codex visual judging over query pools."""
+    """Execute cached, resumable, content-verified Codex visual judging over query pools."""
     out_calls_jsonl.parent.mkdir(parents=True, exist_ok=True)
     schema_file = out_calls_jsonl.parent / "judge_output_schema.json"
     schema_file.write_text(json.dumps(JUDGE_OUTPUT_SCHEMA, indent=2), encoding="utf-8")
@@ -575,11 +596,15 @@ def run_batch_judging(
     pools = [json.loads(l) for l in pools_jsonl.read_text(encoding="utf-8").splitlines() if l.strip()]
     if filter_qkeys is not None:
         pools = [q for q in pools if q["canonical_query_key"] in filter_qkeys]
+    if filter_qkey_batches is not None:
+        allowed_q = {qk for qk, _ in filter_qkey_batches}
+        pools = [q for q in pools if q["canonical_query_key"] in allowed_q]
     if limit_queries is not None:
         pools = pools[:limit_queries]
 
-    # Load existing valid cached records
-    cached_by_key: Dict[str, Dict[str, Any]] = {}
+    # Load existing valid cached records indexed by v2 key, cache_key, and legacy v1 key
+    cached_by_v2: Dict[str, Dict[str, Any]] = {}
+    cached_by_v1: Dict[str, Dict[str, Any]] = {}
     if out_calls_jsonl.is_file():
         for line in out_calls_jsonl.read_text(encoding="utf-8").splitlines():
             if not line.strip():
@@ -588,72 +613,157 @@ def run_batch_judging(
                 rec = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if rec.get("ok") and rec.get("cache_key"):
-                cached_by_key[rec["cache_key"]] = rec
+            if rec.get("ok"):
+                if rec.get("cache_key_v2"):
+                    cached_by_v2[rec["cache_key_v2"]] = rec
+                if rec.get("cache_key"):
+                    cached_by_v2.setdefault(rec["cache_key"], rec)
+                    cached_by_v1[rec["cache_key"]] = rec
+                if rec.get("legacy_cache_key_v1"):
+                    cached_by_v1[rec["legacy_cache_key_v1"]] = rec
 
-    # Build call tasks: split >5 candidates into sub-batches of <=5
+    src_hash_cache: Dict[str, str] = {}
+    staged_hash_cache: Dict[str, str] = {}
+    cached_reused_n = 0
     tasks: List[Dict[str, Any]] = []
-    for q in pools:
-        q_blind = q["query_id_blind"]
-        cands = list(q["candidates"])  # [{"image_id":..., "image_path":...}]
-        ref_path = Path(q["ref_image_path"])
 
-        rng_a = random.Random(f"{seed}|{q['canonical_query_key']}|A")
-        ordered_a = list(cands)
-        rng_a.shuffle(ordered_a)
+    def _order_subpool(sub_cands: List[Dict[str, Any]], qkey: str, p_id: str, salt: str, ref_ord: Optional[List[str]]) -> List[Dict[str, Any]]:
+        if not sub_cands:
+            return []
+        rng_p = random.Random(f"{seed}|{qkey}|{p_id}{salt}")
+        ord_list = list(sub_cands)
+        rng_p.shuffle(ord_list)
+        if p_id != "A" and ref_ord is not None and len(ord_list) >= 2 and [x["image_id"] for x in ord_list] == ref_ord:
+            ord_list = list(reversed(ord_list))
+        return ord_list
 
-        for p_id in passes:
-            if p_id == "A":
-                ordered = ordered_a
-            else:
-                rng_p = random.Random(f"{seed}|{q['canonical_query_key']}|{p_id}")
-                ordered = list(cands)
-                rng_p.shuffle(ordered)
-                if len(ordered) >= 2 and [x["image_id"] for x in ordered] == [x["image_id"] for x in ordered_a]:
-                    ordered = list(reversed(ordered))
-            # Chunk into <=5 candidates per call
-            batch_size = 5
-            for b_idx in range(0, len(ordered), batch_size):
-                chunk = ordered[b_idx : b_idx + batch_size]
-                batch_num = b_idx // batch_size
-                blind_pairs: List[Tuple[str, Path]] = []
-                blind_to_real: Dict[str, str] = {}
-                for k_idx, c_item in enumerate(chunk, start=1):
-                    cid_blind = f"c_{k_idx}"
-                    blind_pairs.append((cid_blind, Path(c_item["image_path"])))
-                    blind_to_real[cid_blind] = str(c_item["image_id"])
+    with tempfile.TemporaryDirectory(prefix="codex_hash_verify_") as verify_tmp:
+        verify_tmp_p = Path(verify_tmp)
+        for q in pools:
+            q_blind = q["query_id_blind"]
+            cands = list(q["candidates"])
+            ref_path = Path(q["ref_image_path"])
+            inst_text = q["instruction_text"]
+            inst_hash = sha256_bytes(inst_text.encode("utf-8"))
+            ref_src_hash = _file_sha256_cached(ref_path, src_hash_cache)
 
-                ckey_payload = {
-                    "canonical_query_key": q["canonical_query_key"],
-                    "pass_id": p_id,
-                    "batch_idx": batch_num,
-                    "ref_image_id": q["ref_id"],
-                    "ordered_candidate_ids": [c["image_id"] for c in chunk],
-                    "prompt_version": PROMPT_VERSION,
-                    "schema_sha256": schema_hash,
-                    "model_slug": CODEX_MODEL_SLUG,
-                    "reasoning_effort": CODEX_REASONING_EFFORT,
-                }
-                cache_key = sha256_json(ckey_payload)
-                if cache_key in cached_by_key:
-                    continue
-                tasks.append(
-                    {
-                        "cache_key": cache_key,
+            # Partition into batch 0 (first 5, identical seed & order to v1) and overflow batch 1 (candidates 6+)
+            head_cands = cands[:5]
+            overflow_cands = cands[5:]
+            n_batches_total = 1 + (1 if overflow_cands else 0)
+
+            head_ord_a = _order_subpool(head_cands, q["canonical_query_key"], "A", "", None)
+            head_ids_a = [x["image_id"] for x in head_ord_a]
+            over_ord_a = _order_subpool(overflow_cands, q["canonical_query_key"], "A", "|b1", None)
+            over_ids_a = [x["image_id"] for x in over_ord_a]
+
+            for p_id in passes:
+                batches_for_pass: List[Tuple[int, List[Dict[str, Any]]]] = [
+                    (0, head_ord_a if p_id == "A" else _order_subpool(head_cands, q["canonical_query_key"], p_id, "", head_ids_a))
+                ]
+                if overflow_cands:
+                    batches_for_pass.append(
+                        (1, over_ord_a if p_id == "A" else _order_subpool(overflow_cands, q["canonical_query_key"], p_id, "|b1", over_ids_a))
+                    )
+
+                for batch_num, chunk in batches_for_pass:
+                    if filter_qkey_batches is not None and (q["canonical_query_key"], batch_num) not in filter_qkey_batches:
+                        continue
+                    blind_pairs: List[Tuple[str, Path]] = []
+                    blind_to_real: Dict[str, str] = {}
+                    cids_blind_list: List[str] = []
+                    mapping_lines = ["- Image 1 (ref.jpg): REFERENCE IMAGE (original image before edit)."]
+                    for k_idx, c_item in enumerate(chunk, start=1):
+                        cid_blind = f"c_{k_idx}"
+                        blind_pairs.append((cid_blind, Path(c_item["image_path"])))
+                        blind_to_real[cid_blind] = str(c_item["image_id"])
+                        cids_blind_list.append(cid_blind)
+                        mapping_lines.append(f"- Image {k_idx + 1} ({cid_blind}.jpg): CANDIDATE {cid_blind}.")
+
+                    cand_src_hashes = [
+                        _file_sha256_cached(Path(c_item["image_path"]), src_hash_cache)
+                        for c_item in chunk
+                    ]
+                    ckey_v2_payload = {
+                        "cache_version": 2,
                         "canonical_query_key": q["canonical_query_key"],
-                        "dataset": q["dataset"],
-                        "query_id": q["query_id"],
-                        "query_id_blind": q_blind,
                         "pass_id": p_id,
                         "batch_idx": batch_num,
-                        "n_batches_total": (len(ordered) + batch_size - 1) // batch_size,
-                        "instruction_text": q["instruction_text"],
-                        "ref_image_path": ref_path,
-                        "blind_pairs": blind_pairs,
-                        "blind_to_real": blind_to_real,
-                        "is_adjudication": (p_id == "C"),
+                        "ref_image_id": q["ref_id"],
+                        "ref_src_sha256": ref_src_hash,
+                        "instruction_sha256": inst_hash,
+                        "ordered_candidate_ids": [c["image_id"] for c in chunk],
+                        "ordered_candidate_src_sha256s": cand_src_hashes,
+                        "prompt_version": PROMPT_VERSION,
+                        "schema_sha256": schema_hash,
+                        "model_slug": CODEX_MODEL_SLUG,
+                        "reasoning_effort": CODEX_REASONING_EFFORT,
                     }
-                )
+                    cache_key_v2 = sha256_json(ckey_v2_payload)
+                    legacy_v1_payload = {
+                        "canonical_query_key": q["canonical_query_key"],
+                        "pass_id": p_id,
+                        "batch_idx": batch_num,
+                        "ref_image_id": q["ref_id"],
+                        "ordered_candidate_ids": [c["image_id"] for c in chunk],
+                        "prompt_version": PROMPT_VERSION,
+                        "schema_sha256": schema_hash,
+                        "model_slug": CODEX_MODEL_SLUG,
+                        "reasoning_effort": CODEX_REASONING_EFFORT,
+                    }
+                    legacy_v1_key = sha256_json(legacy_v1_payload)
+
+                    if cache_key_v2 in cached_by_v2:
+                        cached_reused_n += 1
+                        continue
+
+                    if legacy_v1_key in cached_by_v1:
+                        rec_v1 = cached_by_v1[legacy_v1_key]
+                        expected_prompt = build_judge_prompt(
+                            query_id_blind=q_blind,
+                            pass_id=p_id,
+                            instruction_text=inst_text,
+                            candidate_ids_blind=cids_blind_list,
+                            image_mapping_desc="\n".join(mapping_lines),
+                            is_adjudication=(p_id == "C"),
+                        )
+                        exp_prompt_hash = sha256_bytes(expected_prompt.encode("utf-8"))
+                        exp_ref_staged = _staged_sha256_cached(ref_path, staged_hash_cache, verify_tmp_p)
+                        stored_ch = rec_v1.get("candidate_sha256s") or {}
+                        cands_match = (len(stored_ch) == len(chunk)) and all(
+                            stored_ch.get(cb) == _staged_sha256_cached(Path(c_item["image_path"]), staged_hash_cache, verify_tmp_p)
+                            for cb, c_item in zip(cids_blind_list, chunk)
+                        )
+                        if (
+                            rec_v1.get("prompt_sha256") == exp_prompt_hash
+                            and rec_v1.get("ref_sha256") == exp_ref_staged
+                            and cands_match
+                        ):
+                            cached_reused_n += 1
+                            continue
+
+                    tasks.append(
+                        {
+                            "cache_key": cache_key_v2,
+                            "cache_key_v2": cache_key_v2,
+                            "legacy_cache_key_v1": legacy_v1_key,
+                            "instruction_sha256": inst_hash,
+                            "ref_src_sha256": ref_src_hash,
+                            "candidate_src_sha256s": cand_src_hashes,
+                            "canonical_query_key": q["canonical_query_key"],
+                            "dataset": q["dataset"],
+                            "query_id": q["query_id"],
+                            "query_id_blind": q_blind,
+                            "pass_id": p_id,
+                            "batch_idx": batch_num,
+                            "n_batches_total": n_batches_total,
+                            "instruction_text": inst_text,
+                            "ref_image_path": ref_path,
+                            "blind_pairs": blind_pairs,
+                            "blind_to_real": blind_to_real,
+                            "is_adjudication": (p_id == "C"),
+                        }
+                    )
 
     write_lock = threading.Lock()
     quota_stop = threading.Event()
@@ -680,6 +790,11 @@ def run_batch_judging(
         )
         record = {
             "cache_key": task["cache_key"],
+            "cache_key_v2": task["cache_key_v2"],
+            "legacy_cache_key_v1": task["legacy_cache_key_v1"],
+            "instruction_sha256": task["instruction_sha256"],
+            "ref_src_sha256": task["ref_src_sha256"],
+            "candidate_src_sha256s": task["candidate_src_sha256s"],
             "canonical_query_key": task["canonical_query_key"],
             "dataset": task["dataset"],
             "query_id": task["query_id"],
@@ -736,7 +851,7 @@ def run_batch_judging(
 
     return {
         "n_pools": len(pools),
-        "cached_reused": len(cached_by_key),
+        "cached_reused": cached_reused_n,
         "new_tasks_executed": len(tasks) - skipped_quota,
         "skipped_due_to_quota": skipped_quota,
         "new_ok": completed_ok,
@@ -826,36 +941,48 @@ def reconcile_codex_judgments(
             "candidates": cand_map,
         }
 
-    # Check A vs B disagreements to decide which queries need Pass C
-    disagreed_qkeys: List[str] = []
+    # Check A vs B disagreements per (query, batch_idx) so newly added overflow batches also get Pass C
+    disagreed_pairs: List[Tuple[str, int]] = []
     for qkey in sorted(pools.keys()):
-        pa = _collect_pass_map(qkey, "A")
-        pb = _collect_pass_map(qkey, "B")
-        pc = _collect_pass_map(qkey, "C")
-        if pa and pb and not pc:
-            needs_c = False
-            if pa["instruction_status"] != pb["instruction_status"]:
-                needs_c = True
-            for cid in set(pa["candidates"].keys()) & set(pb["candidates"].keys()):
-                ca = pa["candidates"][cid]
-                cb = pb["candidates"][cid]
-                if ca["relevance"] != cb["relevance"]:
-                    needs_c = True
-                    break
-                all_fids = set(ca["observations"].keys()) | set(cb["observations"].keys())
-                for fid in all_fids:
-                    sa = ca["observations"].get(fid, {}).get("status")
-                    sb = cb["observations"].get(fid, {}).get("status")
-                    if sa != sb and ("present" in (sa, sb) or "absent" in (sa, sb)):
+        batches_a = calls_by_q.get(qkey, {}).get("A", {})
+        batches_b = calls_by_q.get(qkey, {}).get("B", {})
+        batches_c = calls_by_q.get(qkey, {}).get("C", {})
+        for b_idx in sorted(set(batches_a.keys()) & set(batches_b.keys())):
+            if b_idx in batches_c:
+                continue
+            rec_a = batches_a[b_idx]
+            rec_b = batches_b[b_idx]
+            out_a = rec_a["output"]
+            out_b = rec_b["output"]
+            needs_c = (out_a["instruction_status"] != out_b["instruction_status"])
+            if not needs_c:
+                ca_by_real = {
+                    rec_a["blind_to_real"][c["candidate_id_blind"]]: c for c in out_a["candidates"]
+                }
+                cb_by_real = {
+                    rec_b["blind_to_real"][c["candidate_id_blind"]]: c for c in out_b["candidates"]
+                }
+                for cid in set(ca_by_real.keys()) & set(cb_by_real.keys()):
+                    ca = ca_by_real[cid]
+                    cb = cb_by_real[cid]
+                    if ca["relevance"] != cb["relevance"]:
                         needs_c = True
                         break
-                if needs_c:
-                    break
+                    obs_a = {ob["failure_id"]: ob["status"] for ob in ca["observations"]}
+                    obs_b = {ob["failure_id"]: ob["status"] for ob in cb["observations"]}
+                    for fid in set(obs_a.keys()) | set(obs_b.keys()):
+                        sa = obs_a.get(fid)
+                        sb = obs_b.get(fid)
+                        if sa != sb and ("present" in (sa, sb) or "absent" in (sa, sb)):
+                            needs_c = True
+                            break
+                    if needs_c:
+                        break
             if needs_c:
-                disagreed_qkeys.append(qkey)
+                disagreed_pairs.append((qkey, b_idx))
 
-    if disagreed_qkeys and run_pass_c_fn is not None:
-        run_pass_c_fn(disagreed_qkeys)
+    if disagreed_pairs and run_pass_c_fn is not None:
+        run_pass_c_fn(disagreed_pairs)
         # Reload calls_jsonl after Pass C
         calls_by_q.clear()
         raw_calls.clear()
@@ -907,7 +1034,8 @@ def reconcile_codex_judgments(
         # Aggregate per-failure across candidates in pool (query-level present if >=1 candidate has present, etc.)
         cand_ids = [c["image_id"] for c in qinfo["candidates"]]
         for cid in cand_ids:
-            rels = [p["candidates"][cid]["relevance"] for p in pass_maps if cid in p["candidates"]]
+            cand_pass_maps = [p for p in pass_maps if cid in p["candidates"]]
+            rels = [p["candidates"][cid]["relevance"] for p in cand_pass_maps]
             if pa and pb and cid in pa["candidates"] and cid in pb["candidates"]:
                 ra, rb = pa["candidates"][cid]["relevance"], pb["candidates"][cid]["relevance"]
                 n_total_rel_pairs += 1
@@ -922,15 +1050,15 @@ def reconcile_codex_judgments(
             for fid in JUDGE_OBSERVABLE_FIDS:
                 f_statuses = []
                 f_evidences = []
-                for p in pass_maps:
-                    if cid in p["candidates"] and fid in p["candidates"][cid]["observations"]:
+                for p in cand_pass_maps:
+                    if fid in p["candidates"][cid]["observations"]:
                         st = p["candidates"][cid]["observations"][fid]["status"]
                         ev = p["candidates"][cid]["observations"][fid]["evidence"]
                         f_statuses.append(st)
                         f_evidences.append(ev)
                 if not f_statuses:
                     continue
-                n_passes_q = len(pass_maps)
+                n_passes_q = len(cand_pass_maps)
                 n_pres = sum(1 for s in f_statuses if s == "present")
                 n_abs = sum(1 for s in f_statuses if s == "absent")
                 n_na = sum(1 for s in f_statuses if s == "not_applicable")
@@ -1137,15 +1265,25 @@ def run_c_and_finalize_reconciliation(max_workers: int = 2) -> Dict[str, Any]:
     rec_p = judge_dir / "codex_reconciled.jsonl"
     prog_log = judge_dir / "codex_progress.log"
 
-    def _run_c(qkeys: List[str]) -> None:
-        res = run_batch_judging(
-            pools_jsonl=pools_p,
-            out_calls_jsonl=calls_p,
-            max_workers=max_workers,
-            passes=("C",),
-            filter_qkeys=set(qkeys),
-            progress_log=prog_log,
-        )
+    def _run_c(qkey_batches: List[Any]) -> None:
+        if qkey_batches and isinstance(qkey_batches[0], tuple):
+            res = run_batch_judging(
+                pools_jsonl=pools_p,
+                out_calls_jsonl=calls_p,
+                max_workers=max_workers,
+                passes=("C",),
+                filter_qkey_batches=set(qkey_batches),
+                progress_log=prog_log,
+            )
+        else:
+            res = run_batch_judging(
+                pools_jsonl=pools_p,
+                out_calls_jsonl=calls_p,
+                max_workers=max_workers,
+                passes=("C",),
+                filter_qkeys=set(qkey_batches),
+                progress_log=prog_log,
+            )
         if res.get("stopped_due_to_quota"):
             raise RuntimeError(f"Pass C stopped due to quota: {res.get('quota_error')}")
 

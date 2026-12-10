@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_utc": "2026-12-10T09:00:38Z",
+  "generated_utc": "2026-12-10T12:53:20Z",
   "codex_cli_version": "codex-cli 0.175.0",
   "judge_requested": "codex 6.1-sol-high",
   "model_slug_requested": "gpt-6.1-sol",
@@ -16,15 +16,15 @@
   "summary": {
     "n_queries_total": 300,
     "n_queries_assessed": 300,
-    "n_pass_c_adjudicated": 216,
-    "n_order_sensitive_queries": 224,
-    "pass_ab_relevance_pairs": 1271,
-    "pass_ab_relevance_agree": 1144,
-    "pass_ab_relevance_agreement_rate": 0.9001,
-    "pass_ab_relevance_cohens_kappa": 0.8362,
+    "n_pass_c_adjudicated": 221,
+    "n_order_sensitive_queries": 229,
+    "pass_ab_relevance_pairs": 1316,
+    "pass_ab_relevance_agree": 1188,
+    "pass_ab_relevance_agreement_rate": 0.9027,
+    "pass_ab_relevance_cohens_kappa": 0.841,
     "actual_models_observed": null,
-    "raw_calls_total": 841,
-    "raw_calls_ok": 816,
+    "raw_calls_total": 936,
+    "raw_calls_ok": 911,
     "raw_calls_err": 25
   }
 }

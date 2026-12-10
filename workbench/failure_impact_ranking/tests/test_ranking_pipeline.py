@@ -390,7 +390,7 @@ def test_f02_zero_applicability_on_edir_and_det_prevalence_bound():
 
     with pm_p.open("r", encoding="utf-8") as fh:
         for row in csv.DictReader(fh):
-            if row["F_id"] == "F02" and (
+            if row["F_id"] == "F02" and row.get("label_source") == "deterministic_benchmark_output" and (
                 row["dataset"] == "edir"
                 or row["protocol_version"] in ("fashioniq_val_split", "fashioniq_full_gallery_ref_excluded")
             ):
@@ -425,3 +425,250 @@ def test_quota_error_message_detector():
     )
     assert is_quota_error_message("HTTP 429 Too Many Requests")
     assert not is_quota_error_message("schema_validation_failed: missing key")
+
+
+def test_zero_event_ci_has_nonzero_clopper_pearson_upper_bound():
+    # Finding 4b: zero observed events must produce [0.0, hi > 0] using Kish effective sample size
+    res_ht = stratified_cluster_ht_ci(
+        values=[0.0, 0.0, 0.0, 0.0],
+        weights=[10.0, 10.0, 20.0, 20.0],
+        strata=["s1", "s1", "s2", "s2"],
+        group_ids=["g1", "g2", "g3", "g4"],
+    )
+    assert res_ht["mean"] == 0.0
+    assert res_ht["ci_low"] == 0.0
+    assert res_ht["ci_high"] > 0.05
+    assert res_ht["ci_method"] == "clopper_pearson_kish_neff_zero_event"
+
+    res_cb = cluster_bootstrap_mean_ci([0.0, 0.0, 0.0], ["g1", "g2", "g3"])
+    assert res_cb["mean"] == 0.0
+    assert res_cb["ci_low"] == 0.0
+    assert res_cb["ci_high"] > 0.1
+
+
+def test_codex_cache_key_invalidates_on_instruction_or_image_byte_change(tmp_path: Path):
+    # Finding 6: changing instruction text OR image bytes while keeping all IDs identical MUST invalidate cache!
+    from PIL import Image
+    from unittest.mock import patch
+    from workbench.failure_impact_ranking.codex_judge import run_batch_judging
+
+    ref_img = tmp_path / "ref.jpg"
+    c1_img = tmp_path / "c1.jpg"
+    Image.new("RGB", (16, 16), color=(10, 20, 30)).save(ref_img)
+    Image.new("RGB", (16, 16), color=(200, 10, 10)).save(c1_img)
+
+    pools_p = tmp_path / "pools.jsonl"
+    calls_p = tmp_path / "calls.jsonl"
+
+    def _write_pool(inst_txt: str) -> None:
+        pool_row = {
+            "query_id_blind": "q_0001",
+            "canonical_query_key": "edir|edir_test_28645_raw|test|7",
+            "dataset": "edir",
+            "query_id": "7",
+            "ref_id": "ref_same_id",
+            "ref_image_path": str(ref_img),
+            "instruction_text": inst_txt,
+            "candidates": [{"image_id": "cand_same_id", "image_path": str(c1_img)}],
+        }
+        pools_p.write_text(json.dumps(pool_row) + "\n", encoding="utf-8")
+
+    call_count = 0
+
+    def _fake_invoke(**kwargs):
+        nonlocal call_count
+        call_count += 1
+        return {
+            "ok": True,
+            "attempts": 1,
+            "elapsed_sec": 0.01,
+            "judge_requested": "codex 6.1-sol-high",
+            "model_slug_requested": "gpt-6.1-sol",
+            "reasoning_effort_requested": "high",
+            "actual_model_id_observed": None,
+            "label_source": LABEL_SOURCE_CODEX,
+            "human_verified": False,
+            "prompt_version": "codex_judge_v1.0",
+            "prompt_sha256": "p",
+            "schema_sha256": "s",
+            "ref_sha256": "r",
+            "candidate_sha256s": {"c_1": "c"},
+            "events_meta": {},
+            "output": {
+                "query_id_blind": kwargs["query_id_blind"],
+                "pass_id": kwargs["pass_id"],
+                "instruction_status": "clear",
+                "instruction_evidence": "ok",
+                "candidates": [
+                    {
+                        "candidate_id_blind": "c_1",
+                        "relevance": "irrelevant",
+                        "satisfied_constraints": [],
+                        "violated_constraints": ["color"],
+                        "uncertain_constraints": [],
+                        "observations": [],
+                    }
+                ],
+                "pool_notes": {"possible_multiple_valid_candidates": False, "possible_annotation_ambiguity": False, "summary": "ok"},
+                "limitations": [],
+            },
+            "timestamp_utc": "2026-12-10T00:00:00Z",
+        }
+
+    _write_pool("Turn shirt blue")
+    with patch("workbench.failure_impact_ranking.codex_judge.invoke_codex_call", side_effect=_fake_invoke):
+        r1 = run_batch_judging(pools_p, calls_p, max_workers=1, passes=("A",))
+        assert r1["new_tasks_executed"] == 1
+        assert call_count == 1
+        # Exact same inputs -> cache hit
+        r2 = run_batch_judging(pools_p, calls_p, max_workers=1, passes=("A",))
+        assert r2["new_tasks_executed"] == 0
+        assert r2["cached_reused"] == 1
+        # Change ONLY instruction text (same query_id/ref_id/cand_id) -> cache miss!
+        _write_pool("Turn shirt green")
+        r3 = run_batch_judging(pools_p, calls_p, max_workers=1, passes=("A",))
+        assert r3["new_tasks_executed"] == 1
+        assert call_count == 2
+        # Change ONLY image bytes (same path, same candidate ID, same instruction) -> cache miss!
+        Image.new("RGB", (16, 16), color=(0, 255, 0)).save(c1_img)
+        r4 = run_batch_judging(pools_p, calls_p, max_workers=1, passes=("A",))
+        assert r4["new_tasks_executed"] == 1
+        assert call_count == 3
+
+
+def test_verify_fails_on_empty_missing_query_or_missing_candidate_reconciled(tmp_path: Path):
+    # Finding 7: verifier MUST fail when codex_reconciled.jsonl is empty, missing queries, or missing candidates
+    from workbench.failure_impact_ranking.verify import run_verification
+
+    art = tmp_path / "art"
+    doc = tmp_path / "doc"
+    (art / "codex_judge").mkdir(parents=True)
+    for sub in ("tables", "charts", "evidence_cards"):
+        (doc / sub).mkdir(parents=True)
+
+    # Minimal valid files except reconciled defects
+    rows = []
+    for fid in ALL_29_FIDS:
+        (doc / "evidence_cards" / f"{fid}.md").write_text("# card\n", encoding="utf-8")
+        rows.append({
+            "F_id": fid, "N_total": 100, "N_applicable": 100, "N_assessed": 100,
+            "N_known": 100, "N_not_flagged_sparse": 0, "N_uncertain": 0,
+            "primary_track": "track_2_ai_representative_weighted",
+            "rank_band": "NA_annotation_unit" if fid == "F19" else "1",
+        })
+    (doc / "failure_impact_ranking.json").write_text(json.dumps({"rows": rows}), encoding="utf-8")
+    import csv as _csv
+    with (doc / "failure_impact_ranking.csv").open("w", newline="", encoding="utf-8") as fh:
+        w = _csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+        w.writeheader()
+        w.writerows(rows)
+    with (doc / "related_work_matrix.csv").open("w", newline="", encoding="utf-8") as fh:
+        w = _csv.DictWriter(fh, fieldnames=["F_id"])
+        w.writeheader()
+        for fid in ALL_29_FIDS:
+            w.writerow({"F_id": fid})
+    (doc / "related_work_matrix.md").write_text("# rw\n", encoding="utf-8")
+    (doc / "index.html").write_text("<html></html>", encoding="utf-8")
+    (doc / "REPORT_FULL29.vi.md").write_text("# rep\n", encoding="utf-8")
+    for rel in (
+        "tables/per_dataset_metrics.csv", "tables/per_family_and_strong_cohort.csv",
+        "tables/cooccurrence_matrix.csv", "tables/unique_observed_within_assessed.csv",
+        "tables/official_vs_ai_diagnostic.csv", "tables/sensitivity_and_bounds.csv",
+        "charts/observed_burden_ci_ai_weighted.svg", "charts/model_x_failure_heatmap.svg",
+        "charts/cooccurrence_jaccard_heatmap.svg",
+    ):
+        (doc / rel).write_text("x\n", encoding="utf-8")
+    (doc / "charts/observed_burden_ci_deterministic.svg").write_text("Scope A Scope B Scope C Scope D", encoding="utf-8")
+    (doc / "tables/per_model_metrics.csv").write_text(f"F_id,label_source\nF01,{LABEL_SOURCE_CODEX}\n", encoding="utf-8")
+    (doc / "codex_provenance.json").write_text(json.dumps({"human_verified": False, "label_source": LABEL_SOURCE_CODEX, "summary": {"n_queries_assessed": 1}}), encoding="utf-8")
+
+    (art / "sampling_manifest.json").write_text(json.dumps({"total_unique_queries": 1}), encoding="utf-8")
+    (art / "blind_query_pools.jsonl").write_text(json.dumps({
+        "canonical_query_key": "q1",
+        "candidates": [{"image_id": "img_a"}, {"image_id": "img_b"}],
+        "model_top1_covered": {"sprc": True},
+    }) + "\n", encoding="utf-8")
+
+    # 1) Empty reconciled -> MUST fail!
+    (art / "codex_judge/codex_reconciled.jsonl").write_text("", encoding="utf-8")
+    rep_empty = run_verification(artifact_root=art, docs_root=doc, require_codex_complete=True)
+    assert rep_empty["total_errors"] > 0
+
+    # 2) Missing candidate img_b in reconciled -> MUST fail!
+    (art / "codex_judge/codex_reconciled.jsonl").write_text(json.dumps({
+        "canonical_query_key": "q1",
+        "label_source": LABEL_SOURCE_CODEX,
+        "human_verified": False,
+        "judge_status": "assessed",
+        "candidates": {"img_a": {}},
+    }) + "\n", encoding="utf-8")
+    rep_cand = run_verification(artifact_root=art, docs_root=doc, require_codex_complete=True)
+    assert rep_cand["total_errors"] > 0
+
+    # 3) Exact complete match -> MUST pass!
+    (art / "codex_judge/codex_reconciled.jsonl").write_text(json.dumps({
+        "canonical_query_key": "q1",
+        "label_source": LABEL_SOURCE_CODEX,
+        "human_verified": False,
+        "judge_status": "assessed",
+        "candidates": {"img_a": {}, "img_b": {}},
+    }) + "\n", encoding="utf-8")
+    rep_ok = run_verification(artifact_root=art, docs_root=doc, require_codex_complete=True)
+    assert rep_ok["total_errors"] == 0, rep_ok["errors"]
+
+
+def test_deliverables_audit_invariants_when_present():
+    # Findings 1-5 & 8 invariants on actual rendered deliverables (after recompute completes)
+    mjson = DOCS_ROOT / "failure_impact_ranking.json"
+    if not mjson.is_file():
+        pytest.skip("deliverables not generated")
+    rows = json.loads(mjson.read_text(encoding="utf-8"))["rows"]
+    by_fid = {r["F_id"]: r for r in rows}
+    if "N_not_flagged_sparse" not in by_fid["F01"]:
+        pytest.skip("deliverables predate sparse audit update")
+
+    # Finding 2: F19 separated from T2-Model rankings
+    assert by_fid["F19"]["rank_band"] == "NA_annotation_unit"
+    assert not any(r["rank_status"].startswith("T2-Model#") and r["F_id"] == "F19" for r in rows)
+
+    # Finding 4 & 5: non-degenerate zero CIs, exact N breakdown, observed_burden <= error_share
+    for fid, r in by_fid.items():
+        if isinstance(r["N_assessed"], int):
+            assert r["N_known"] + r["N_not_flagged_sparse"] + r["N_uncertain"] == r["N_assessed"], fid
+        if r["observed_burden"] == 0.0 and isinstance(r["N_assessed"], int) and r["N_assessed"] > 0:
+            assert r["observed_burden_ci_high"] > 0.0, fid
+        if r["primary_track"] in ("track_1_deterministic_full_corpus", "track_2_ai_representative_weighted"):
+            if r["observed_burden"] is not None and r["error_share"] is not None:
+                assert r["observed_burden"] <= r["error_share"] + 1e-6, fid
+
+    # Finding 8: Track 1 SVG has separated scope panels; per_model_metrics.csv contains AI cells
+    svg = (DOCS_ROOT / "charts/observed_burden_ci_deterministic.svg").read_text(encoding="utf-8")
+    for tok in ("Scope A", "Scope B", "Scope C", "Scope D"):
+        assert tok in svg
+    import csv as _csv
+    with (DOCS_ROOT / "tables/per_model_metrics.csv").open("r", encoding="utf-8") as fh:
+        srcs = {row["label_source"] for row in _csv.DictReader(fh)}
+    assert "deterministic_benchmark_output" in srcs
+    assert LABEL_SOURCE_CODEX in srcs
+
+    # Finding 3: 0 truncated model top-1 predictions across all 300 blind pools
+    pools_p = ARTIFACT_ROOT / "blind_query_pools.jsonl"
+    unblind_p = ARTIFACT_ROOT / "unblinding_key.json"
+    rec_p = ARTIFACT_ROOT / "codex_judge/codex_reconciled.jsonl"
+    if pools_p.is_file() and unblind_p.is_file() and rec_p.is_file():
+        pools = [json.loads(l) for l in pools_p.read_text(encoding="utf-8").splitlines() if l.strip()]
+        assert all(all((p.get("model_top1_covered") or {}).values()) for p in pools)
+
+        # Finding 1: multi-official-positive relevant queries (e.g. q_0006, q_0049, q_0092) do NOT count as F19 strict
+        unblind = json.loads(unblind_p.read_text(encoding="utf-8"))
+        rec_by_k = {r["canonical_query_key"]: r for r in (json.loads(l) for l in rec_p.read_text(encoding="utf-8").splitlines() if l.strip())}
+        for q_b in ("q_0006", "q_0049", "q_0092"):
+            ub = unblind[q_b]
+            crec = rec_by_k[ub["canonical_query_key"]]
+            tgt_set = set(ub["official_target_ids"])
+            tgt_irrel = any(crec["candidates"].get(t, {}).get("relevance") == "irrelevant" for t in tgt_set if t in crec["candidates"])
+            nontgt_rel = any(ci.get("relevance") == "relevant" for cid, ci in crec["candidates"].items() if cid not in tgt_set)
+            assert not tgt_irrel and not nontgt_rel, q_b
+
+        # Exact F19 prevalence invariant: N_not_flagged_sparse == 0 and unblinded conflict matches strict F19 count
+        assert by_fid["F19"]["N_not_flagged_sparse"] == 0

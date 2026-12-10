@@ -226,7 +226,40 @@
   },
   "pool_size_stats": {
     "min_candidates": 3,
-    "max_candidates": 5,
-    "mean_candidates": 4.24
+    "max_candidates": 7,
+    "mean_candidates": 4.39,
+    "n_overflow_gt5": 39
+  },
+  "model_top1_coverage_summary": {
+    "sprc": {
+      "covered": 300,
+      "total_with_top1": 300,
+      "missing": 0
+    },
+    "conesep": {
+      "covered": 300,
+      "total_with_top1": 300,
+      "missing": 0
+    },
+    "qure": {
+      "covered": 300,
+      "total_with_top1": 300,
+      "missing": 0
+    },
+    "clip4cir": {
+      "covered": 300,
+      "total_with_top1": 300,
+      "missing": 0
+    },
+    "dcnet": {
+      "covered": 300,
+      "total_with_top1": 300,
+      "missing": 0
+    },
+    "v07_gme_2b": {
+      "covered": 199,
+      "total_with_top1": 199,
+      "missing": 0
+    }
   }
 }

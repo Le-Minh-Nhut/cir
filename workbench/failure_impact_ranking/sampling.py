@@ -351,14 +351,15 @@ def build_sample_and_pools() -> Dict[str, Any]:
                 if len(cand_ids_ordered) >= 4:
                     break
 
-        # Cap at 5 candidates max (1 Codex call per pass, keeping exact coverage metadata)
-        cand_ids_ordered = cand_ids_ordered[:5]
+        # Keep first 5 candidates in identical deterministic order so batch_idx=0 judgments remain 100% valid,
+        # and retain any remaining representative model top-1 predictions (e.g. dcnet/v07_gme_2b) in overflow batch_idx=1.
         pool_set = set(cand_ids_ordered)
         model_top1_covered = {
             mk: (str(m_preds[mk]["top1_id"]) in pool_set)
             for mk in ("sprc", "conesep", "qure", "clip4cir", "dcnet", "v07_gme_2b")
             if mk in m_preds and m_preds[mk].get("top1_id")
         }
+        assert all(model_top1_covered.values()), f"Truncated representative model top-1 on {cq_key}: {model_top1_covered}"
         candidates_list = [
             {"image_id": cid, "image_path": resolve_img(ds, cid)}
             for cid in cand_ids_ordered
@@ -428,6 +429,15 @@ def build_sample_and_pools() -> Dict[str, Any]:
             "min_candidates": min(len(p["candidates"]) for p in pools_out),
             "max_candidates": max(len(p["candidates"]) for p in pools_out),
             "mean_candidates": round(sum(len(p["candidates"]) for p in pools_out) / len(pools_out), 2),
+            "n_overflow_gt5": sum(1 for p in pools_out if len(p["candidates"]) > 5),
+        },
+        "model_top1_coverage_summary": {
+            mk: {
+                "covered": sum(1 for p in pools_out if p["model_top1_covered"].get(mk) is True),
+                "total_with_top1": sum(1 for p in pools_out if mk in p["model_top1_covered"]),
+                "missing": sum(1 for p in pools_out if p["model_top1_covered"].get(mk) is False),
+            }
+            for mk in ("sprc", "conesep", "qure", "clip4cir", "dcnet", "v07_gme_2b")
         },
     }
     for out_dir in (ARTIFACT_ROOT, DOCS_ROOT):
