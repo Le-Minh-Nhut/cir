@@ -230,8 +230,8 @@ def _render_charts(
     t2_f19 = ai_rep.get("F19")
     if t2_model_items:
         t2_model_items.sort(key=lambda x: (-float(x["ht_burden_strict"]), x["F_id"]))
-        w, left_m, right_m, top_m, row_h = 940, 175, 130, 74, 28
-        extra_f19_h = 54 if (t2_f19 and t2_f19.get("ht_burden_strict") is not None) else 0
+        w, left_m, right_m, top_m, row_h = 1000, 175, 225, 76, 30
+        extra_f19_h = 56 if (t2_f19 and t2_f19.get("ht_burden_strict") is not None) else 0
         h = top_m + row_h * len(t2_model_items) + extra_f19_h + 40
         max_x = max(
             [100.0 * float(it["ht_burden_inclusive_ci_high"] or it["ht_burden_inclusive"] or 0.0) for it in t2_model_items]
@@ -243,38 +243,43 @@ def _render_charts(
             f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" style="background:#fff;font-family:system-ui,sans-serif">',
             f'<text x="16" y="22" font-size="13.5" font-weight="700" fill="#0f172a">Track 2: Codex 6.1-sol-high HT-Weighted Burden (Uniform Hit@1_raw; F19 Query Audit Separated)</text>',
             f'<rect x="16" y="32" width="12" height="10" fill="#0d9488"/><text x="32" y="41" font-size="10.5" fill="#334155">Strict (95% CI, Clopper-Pearson at 0)</text>',
-            f'<rect x="275" y="32" width="12" height="10" fill="#f59e0b" opacity="0.8"/><text x="291" y="41" font-size="10.5" fill="#334155">Inclusive (+ uncertain)</text>',
-            f'<text x="16" y="62" font-size="10.5" font-weight="700" fill="#1e293b">Part A — 19 Model-Retrieval Failures (unit: query × cohort model top-1)</text>',
+            f'<rect x="260" y="32" width="12" height="10" fill="#ea580c"/><text x="276" y="41" font-size="10.5" fill="#334155">Explicit Incl (+ uncertain)</text>',
+            f'<rect x="445" y="32" width="12" height="10" fill="#f59e0b" opacity="0.45"/><text x="461" y="41" font-size="10.5" fill="#334155">Manski Miss-Upper (+ uncertain + sparse)</text>',
+            f'<text x="16" y="62" font-size="10.5" font-weight="700" fill="#1e293b">Part A — 19 Model-Retrieval Failures (unit: query × cohort model × failure slot)</text>',
         ]
         for i, it in enumerate(t2_model_items):
             y = top_m + i * row_h
             vs = 100.0 * float(it["ht_burden_strict"])
+            vei = 100.0 * float(it.get("ht_burden_explicit_inclusive") if it.get("ht_burden_explicit_inclusive") is not None else it["ht_burden_strict"])
             vi = 100.0 * float(it["ht_burden_inclusive"])
             lo = 100.0 * float(it["ht_burden_strict_ci_low"] or 0.0)
             hi = 100.0 * float(it["ht_burden_strict_ci_high"] or vs / 100.0)
             slots = it.get("raw_error_and_manifested_slots", 0)
-            parts.append(f'<text x="{left_m-8}" y="{y+13}" font-size="10.5" text-anchor="end" fill="#0f172a">{it["F_id"]} (slots={slots})</text>')
-            parts.append(f'<rect x="{left_m}" y="{y}" width="{max(0.5, vs*scale):.1f}" height="10" rx="2" fill="#0d9488"/>')
-            parts.append(f'<rect x="{left_m}" y="{y+11}" width="{max(0.5, vi*scale):.1f}" height="9" rx="2" fill="#f59e0b" opacity="0.8"/>')
+            parts.append(f'<text x="{left_m-8}" y="{y+14}" font-size="10.5" text-anchor="end" fill="#0f172a">{it["F_id"]} (slots={slots})</text>')
+            parts.append(f'<rect x="{left_m}" y="{y+10}" width="{max(0.5, vi*scale):.1f}" height="9" rx="2" fill="#f59e0b" opacity="0.45"/>')
+            parts.append(f'<rect x="{left_m}" y="{y+10}" width="{max(0.5, vei*scale):.1f}" height="9" rx="2" fill="#ea580c" opacity="0.88"/>')
+            parts.append(f'<rect x="{left_m}" y="{y}" width="{max(0.5, vs*scale):.1f}" height="9.5" rx="2" fill="#0d9488"/>')
             x_lo, x_hi = left_m + lo * scale, left_m + hi * scale
-            parts.append(f'<line x1="{x_lo:.1f}" y1="{y+5}" x2="{x_hi:.1f}" y2="{y+5}" stroke="#0f172a" stroke-width="1.3"/>')
-            parts.append(f'<text x="{max(x_hi, left_m+vi*scale)+6:.1f}" y="{y+13}" font-size="9.5" fill="#334155">{vs:.2f}% [{lo:.1f},{hi:.1f}] / incl {vi:.2f}%</text>')
+            parts.append(f'<line x1="{x_lo:.1f}" y1="{y+4.75}" x2="{x_hi:.1f}" y2="{y+4.75}" stroke="#0f172a" stroke-width="1.3"/>')
+            parts.append(f'<text x="{max(x_hi, left_m+vi*scale)+6:.1f}" y="{y+14}" font-size="9.2" fill="#334155">{vs:.2f}% [{lo:.1f},{hi:.1f}] | exp {vei:.2f}% | ub {vi:.2f}%</text>')
         if extra_f19_h and t2_f19 is not None:
             div_y = top_m + len(t2_model_items) * row_h + 8
             parts.append(f'<line x1="16" y1="{div_y}" x2="{w-16}" y2="{div_y}" stroke="#cbd5e1" stroke-dasharray="4,3"/>')
             parts.append(f'<text x="16" y="{div_y+16}" font-size="10.5" font-weight="700" fill="#7c2d12">Part B — Unblinded Annotation Audit (query-level F19; separate unit, not ranked above)</text>')
             y = div_y + 24
             vs = 100.0 * float(t2_f19["ht_burden_strict"])
+            vei = 100.0 * float(t2_f19.get("ht_burden_explicit_inclusive") if t2_f19.get("ht_burden_explicit_inclusive") is not None else t2_f19["ht_burden_strict"])
             vi = 100.0 * float(t2_f19["ht_burden_inclusive"])
             lo = 100.0 * float(t2_f19["ht_burden_strict_ci_low"] or 0.0)
             hi = 100.0 * float(t2_f19["ht_burden_strict_ci_high"] or vs / 100.0)
             slots = t2_f19.get("raw_error_and_manifested_slots", 0)
-            parts.append(f'<text x="{left_m-8}" y="{y+13}" font-size="10.5" text-anchor="end" fill="#7c2d12">F19 (slots={slots})</text>')
-            parts.append(f'<rect x="{left_m}" y="{y}" width="{max(0.5, vs*scale):.1f}" height="10" rx="2" fill="#9a3412"/>')
-            parts.append(f'<rect x="{left_m}" y="{y+11}" width="{max(0.5, vi*scale):.1f}" height="9" rx="2" fill="#fb923c" opacity="0.8"/>')
+            parts.append(f'<text x="{left_m-8}" y="{y+14}" font-size="10.5" text-anchor="end" fill="#7c2d12">F19 (queries={slots})</text>')
+            parts.append(f'<rect x="{left_m}" y="{y+10}" width="{max(0.5, vi*scale):.1f}" height="9" rx="2" fill="#fb923c" opacity="0.45"/>')
+            parts.append(f'<rect x="{left_m}" y="{y+10}" width="{max(0.5, vei*scale):.1f}" height="9" rx="2" fill="#ea580c" opacity="0.88"/>')
+            parts.append(f'<rect x="{left_m}" y="{y}" width="{max(0.5, vs*scale):.1f}" height="9.5" rx="2" fill="#9a3412"/>')
             x_lo, x_hi = left_m + lo * scale, left_m + hi * scale
-            parts.append(f'<line x1="{x_lo:.1f}" y1="{y+5}" x2="{x_hi:.1f}" y2="{y+5}" stroke="#0f172a" stroke-width="1.3"/>')
-            parts.append(f'<text x="{max(x_hi, left_m+vi*scale)+6:.1f}" y="{y+13}" font-size="9.5" fill="#334155">{vs:.2f}% [{lo:.1f},{hi:.1f}] / incl {vi:.2f}%</text>')
+            parts.append(f'<line x1="{x_lo:.1f}" y1="{y+4.75}" x2="{x_hi:.1f}" y2="{y+4.75}" stroke="#0f172a" stroke-width="1.3"/>')
+            parts.append(f'<text x="{max(x_hi, left_m+vi*scale)+6:.1f}" y="{y+14}" font-size="9.2" fill="#334155">{vs:.2f}% [{lo:.1f},{hi:.1f}] | exp {vei:.2f}% | ub {vi:.2f}%</text>')
         parts.append("</svg>")
         (charts_dir / "observed_burden_ci_ai_weighted.svg").write_text("\n".join(parts), encoding="utf-8")
 
@@ -396,7 +401,7 @@ def render_all_deliverables(metrics_bundle: Dict[str, Any], rw_payload: Dict[str
         "N_total", "N_applicable", "N_assessed", "N_known", "N_not_flagged_sparse", "N_uncertain",
         "prevalence_rate", "error_and_manifested_count",
         "observed_burden", "observed_burden_ci_low", "observed_burden_ci_high", "error_share",
-        "track1_det_burden", "track2_ai_ht_burden_strict", "track2_ai_ht_burden_inclusive",
+        "track1_det_burden", "track2_ai_ht_burden_strict", "track2_ai_ht_burden_explicit_inclusive", "track2_ai_ht_burden_inclusive",
         "track2_diag120_in_cohort_rate", "track3_specialized_metric",
         "affected_models_count", "evaluated_models_count", "affected_datasets", "evaluated_datasets",
         "strong_cohort_persistence", "unique_observed_within_assessed", "mean_other_unassessed_failures",
@@ -418,9 +423,9 @@ def render_all_deliverables(metrics_bundle: Dict[str, Any], rw_payload: Dict[str
         all_subgroup_cells,
         [
             "dataset", "protocol_version", "model_id", "family", "in_strong_cohort", "F_id",
-            "label_source", "N_total", "N_applicable", "N_assessed", "N_known", "N_not_flagged_sparse", "N_uncertain",
+            "label_source", "N_total", "N_applicable", "N_assessed", "N_known", "N_not_flagged_sparse", "N_uncertain", "N_missing_candidate",
             "coverage", "manifested_count", "prevalence_on_applicable", "prevalence_on_total",
-            "error_total", "error_and_manifested_count", "observed_burden",
+            "error_total", "error_and_manifested_count", "observed_burden", "observed_burden_inclusive",
             "observed_burden_ci_low", "observed_burden_ci_high", "error_share",
             "metric_name", "metric_inside_manifested", "metric_outside_manifested",
         ],
@@ -524,17 +529,25 @@ def render_all_deliverables(metrics_bundle: Dict[str, Any], rw_payload: Dict[str
                 "t1_strong_cohort": round(t1["strong_cohort_mean"], 4) if t1 and t1["strong_cohort_mean"] is not None else None,
                 "t2_ai_stable_only": round(t2["ht_burden_stable_only"], 4) if t2 and t2["ht_burden_stable_only"] is not None else None,
                 "t2_ai_strict": round(t2["ht_burden_strict"], 4) if t2 and t2["ht_burden_strict"] is not None else None,
+                "t2_ai_explicit_inclusive": round(t2["ht_burden_explicit_inclusive"], 4) if t2 and t2.get("ht_burden_explicit_inclusive") is not None else None,
                 "t2_ai_inclusive": round(t2["ht_burden_inclusive"], 4) if t2 and t2["ht_burden_inclusive"] is not None else None,
                 "t2_ai_pop_weighted": round(t2["ht_burden_pop_weighted"], 4) if t2 and t2.get("ht_burden_pop_weighted") is not None else None,
                 "t2_ai_pp_noref": round(t2["ht_burden_pp_noref"], 4) if t2 and t2.get("ht_burden_pp_noref") is not None else None,
                 "t2_ai_fiq_hit10": round(t2["ht_burden_fiq_hit10"], 4) if t2 and t2.get("ht_burden_fiq_hit10") is not None else None,
                 "t2_rank_strict": metrics_bundle["track2_bands_strict"].get(fid, {}).get("point_rank"),
+                "t2_rank_exp_incl": metrics_bundle.get("track2_bands_exp_inc", {}).get(fid, {}).get("point_rank"),
+                "t2_rank_ident_band": metrics_bundle.get("track2_bands_ident", {}).get(fid, {}).get("rank_band"),
                 "t2_rank_inclusive": metrics_bundle["track2_bands_inc"].get(fid, {}).get("point_rank"),
             })
     _write_csv(
         tables_dir / "sensitivity_and_bounds.csv",
         sens_rows,
-        ["F_id", "t1_macro_ds_fam", "t1_equal_model", "t1_strong_cohort", "t2_ai_stable_only", "t2_ai_strict", "t2_ai_inclusive", "t2_ai_pop_weighted", "t2_ai_pp_noref", "t2_ai_fiq_hit10", "t2_rank_strict", "t2_rank_inclusive"],
+        [
+            "F_id", "t1_macro_ds_fam", "t1_equal_model", "t1_strong_cohort",
+            "t2_ai_stable_only", "t2_ai_strict", "t2_ai_explicit_inclusive", "t2_ai_inclusive",
+            "t2_ai_pop_weighted", "t2_ai_pp_noref", "t2_ai_fiq_hit10",
+            "t2_rank_strict", "t2_rank_exp_incl", "t2_rank_ident_band", "t2_rank_inclusive",
+        ],
     )
 
     # 3. Charts
@@ -566,7 +579,7 @@ def render_all_deliverables(metrics_bundle: Dict[str, Any], rw_payload: Dict[str
             f"- **Độ rộng:** `{r['affected_models_count']}/{r['evaluated_models_count']}` models | Datasets: `{r['evaluated_datasets']}`",
             f"- **Độ dai dẳng ở cohort mạnh:** {r['strong_cohort_persistence']}",
             f"- **Chồng lấp:** `unique_observed_within_assessed = {r['unique_observed_within_assessed']}` (TB `{r['mean_other_unassessed_failures']}` failure khác chưa được đánh giá cùng trên ca đó)",
-            f"- **Track 1 (Deterministic full-corpus):** `{_fmt_pct(r['track1_det_burden'])}` | **Track 2 AI HT (strict / inclusive):** `{_fmt_pct(r['track2_ai_ht_burden_strict'])}` / `{_fmt_pct(r['track2_ai_ht_burden_inclusive'])}` | **Diag-120 in-cohort:** `{_fmt_pct(r['track2_diag120_in_cohort_rate'])}`",
+            f"- **Track 1 (Deterministic full-corpus):** `{_fmt_pct(r['track1_det_burden'])}` | **Track 2 AI HT (strict / exp-incl / miss-upper):** `{_fmt_pct(r['track2_ai_ht_burden_strict'])}` / `{_fmt_pct(r.get('track2_ai_ht_burden_explicit_inclusive'))}` / `{_fmt_pct(r['track2_ai_ht_burden_inclusive'])}` | **Diag-120 in-cohort:** `{_fmt_pct(r['track2_diag120_in_cohort_rate'])}`",
             f"- **Track 3 (Controlled cohort / non-binary):** {r['track3_specialized_metric'] or 'NA'}",
             "",
             "## 3. Ví dụ thực tế từ dữ liệu & Kiểm định Codex 6.1-sol-high",
@@ -764,7 +777,7 @@ def _render_static_html(
         <thead>
           <tr>
             <th>F_id</th><th>Loại / Đơn vị</th><th>N_tot / N_app / N_ass / N_kno / N_sp / N_unc</th>
-            <th class="num">Track 1 Det Burden</th><th class="num">Track 2 AI Strict</th><th class="num">Track 2 AI Incl</th>
+            <th class="num">Track 1 Det Burden</th><th class="num">Track 2 AI Strict</th><th class="num">Track 2 AI Exp-Incl</th><th class="num">Track 2 AI Miss-Upper</th>
             <th class="num">Diag-120 Rate</th><th>Track 3 Controlled Metric</th>
             <th>Unique-within-Assessed</th><th>Label Source &amp; Judge Stability</th><th>Caveat</th>
           </tr>
@@ -909,6 +922,7 @@ function renderTables() {{
     <td>${{r.N_total ?? 'NA'}} / ${{r.N_applicable ?? 'NA'}} / ${{r.N_assessed ?? 'NA'}} / ${{r.N_known ?? 'NA'}} / ${{r.N_not_flagged_sparse ?? '0'}} / ${{r.N_uncertain ?? 'NA'}}</td>
     <td class="num">${{pct(r.track1_det_burden)}}</td>
     <td class="num">${{pct(r.track2_ai_ht_burden_strict)}}</td>
+    <td class="num">${{pct(r.track2_ai_ht_burden_explicit_inclusive)}}</td>
     <td class="num">${{pct(r.track2_ai_ht_burden_inclusive)}}</td>
     <td class="num">${{pct(r.track2_diag120_in_cohort_rate)}}</td>
     <td>${{r.track3_specialized_metric || 'NA'}}</td>
@@ -1001,7 +1015,7 @@ def _render_report_vi(
         "## 2. Thiết kế lấy mẫu & Tách bạch 3 Track so sánh",
         f"- **Mẫu xác suất đại diện (`n={sampling_manifest['representative_prob_count']}`):** Phân tầng cân bằng EDIR (`60`), PinPoint (`60`), FashionIQ (`60`), bao gồm cả ca đúng và ca sai; ước lượng toàn tập dùng Horvitz-Thompson ($w_i = N_h/n_h$) với stratified cluster bootstrap 95% CI (`B=2,000`).",
         f"- **Mẫu chẩn đoán tập trung (`n={sampling_manifest['diagnostic_purposive_count']}`):** Tách biệt hoàn toàn (`overlap=0`), chọn các ca bất đồng giữa họ kiến trúc, đích hiếm và ứng viên failure ít phủ. **Tuyệt đối không gộp mẫu này vào tỷ lệ toàn tập.**",
-        "- **3 Track xếp hạng:** (1) `Track 1` đo trên toàn tập từ output tất định (`F02, F03, F14, F28, F29`), (2) `Track 2` đo qua AI chẩn đoán trọng số HT macro `1/3` mỗi dataset với cohort đồng nhất `Hit@1_raw` trên EDIR/PinPoint (`sprc, conesep, qure, clip4cir, v07_gme_2b`) và FashionIQ (`sprc, qure, clip4cir`) cho `19` model-retrieval failures (`query_model`), đồng thời tách riêng `F19` thành `T2-Annotation-Audit` mức query; (3) `Track 3` đo các đơn vị chuyên biệt (`F05, F06, F07, F11, F15, F16, F17, F18, F27`). **Lưu ý:** Track 2 phân biệt rõ `N_known`, `N_not_flagged_sparse` (bỏ sót không gắn cờ dưới prompt thưa), và `N_uncertain`; khi `observed_burden=0` dùng cận trên Clopper-Pearson (Kish `n_eff`).",
+        "- **3 Track xếp hạng:** (1) `Track 1` đo trên toàn tập từ output tất định (`F02, F03, F14, F28, F29`), (2) `Track 2` đo qua AI chẩn đoán trọng số HT macro `1/3` mỗi dataset với cohort đồng nhất `Hit@1_raw` trên EDIR/PinPoint (`sprc, conesep, qure, clip4cir, v07_gme_2b`) và FashionIQ (`sprc, qure, clip4cir`) cho `19` model-retrieval failures ở đơn vị nguyên tử `(query, model, failure)` slot (`top1_id_noref` riêng cho `pinpoint_corpus_full_noref`, không bao giờ mượn nhãn raw), đồng thời tách riêng `F19` thành `T2-Annotation-Audit` mức query (kèm nhánh `insufficient_visual_evidence`); (3) `Track 3` đo các đơn vị chuyên biệt (`F05, F06, F07, F11, F15, F16, F17, F18, F27`). **Lưu ý missingness:** Track 2 đếm theo từng `(query, model, F_id)` slot gồm `N_known`, `N_not_flagged_sparse` (bỏ sót không gắn cờ dưới prompt thưa, tính là chưa biết thay vì 0), và `N_uncertain`; báo cáo cả `strict`, `explicit_inclusive` (`present + uncertain`), và Manski `miss_upper` (`present + uncertain + sparse`) vào identification band; khi `observed_burden=0` dùng cận trên Clopper-Pearson (Kish `n_eff`).",
         "",
         "## 3. Bảng tổng hợp ĐẦY ĐỦ 29 Failure (`F01–F29`)",
         "",
@@ -1040,11 +1054,12 @@ def _render_report_vi(
         "",
         "## 3c. Độ nhạy Trọng số & Giới hạn Strict vs Inclusive",
         "",
-        "| F_id | T1 Macro DS×Fam | T1 Equal-Model | T1 Strong-Only | T2 AI Stable-Only | T2 AI Strict | T2 AI Inclusive | T2 AI Pop-Wt | T2 AI PP-NoRef | T2 AI FIQ-H10 | Rank Strict → Inclusive |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+        "| F_id | T1 Macro DS×Fam | T1 Equal-Model | T1 Strong-Only | T2 AI Stable-Only | T2 AI Strict | T2 AI Exp-Incl | T2 AI Miss-Upper | T2 AI Pop-Wt | T2 AI PP-NoRef | T2 AI FIQ-H10 | Rank (Strict / Ident / Miss-UB) |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
     ])
     t2_rep = metrics_bundle.get("ai_rep_summary", {})
     b_st = metrics_bundle.get("track2_bands_strict", {})
+    b_id = metrics_bundle.get("track2_bands_ident", {})
     b_in = metrics_bundle.get("track2_bands_inc", {})
     for r in master_rows:
         fid = r["F_id"]
@@ -1053,13 +1068,15 @@ def _render_report_vi(
         if not (t1 or t2):
             continue
         rk_s = b_st.get(fid, {}).get("point_rank", "Audit" if fid == "F19" else "NA")
+        rk_id = b_id.get(fid, {}).get("rank_band", "Audit" if fid == "F19" else "NA")
         rk_i = b_in.get(fid, {}).get("point_rank", "Audit" if fid == "F19" else "NA")
         lines.append(
             f"| `{fid}` | {_fmt_pct(t1['score']) if t1 else 'NA'} | {_fmt_pct(t1['equal_model_mean']) if t1 else 'NA'} | "
             f"{_fmt_pct(t1['strong_cohort_mean']) if t1 else 'NA'} | "
             f"{_fmt_pct(t2['ht_burden_stable_only']) if t2 else 'NA'} | {_fmt_pct(t2['ht_burden_strict']) if t2 else 'NA'} | "
+            f"{_fmt_pct(t2.get('ht_burden_explicit_inclusive')) if t2 else 'NA'} | "
             f"{_fmt_pct(t2['ht_burden_inclusive']) if t2 else 'NA'} | {_fmt_pct(t2.get('ht_burden_pop_weighted')) if t2 else 'NA'} | "
-            f"{_fmt_pct(t2.get('ht_burden_pp_noref')) if t2 else 'NA'} | {_fmt_pct(t2.get('ht_burden_fiq_hit10')) if t2 else 'NA'} | `#{rk_s} → #{rk_i}` |"
+            f"{_fmt_pct(t2.get('ht_burden_pp_noref')) if t2 else 'NA'} | {_fmt_pct(t2.get('ht_burden_fiq_hit10')) if t2 else 'NA'} | `#{rk_s} / {rk_id} / #{rk_i}` |"
         )
 
     lines.extend([
@@ -1087,7 +1104,7 @@ def _render_report_vi(
         lines.extend([
             f"### {fid} — {r['title']} ([Evidence Card]({r['evidence_link']}))",
             f"- **Định nghĩa quan sát & đơn vị:** {r['observable_description']} *(Loại: `{r['issue_type']}`, Đơn vị: `{r['measurement_unit']}`)*.",
-            f"- **Phổ biến & Liên quan ca sai:** `N_app/N_tot = {r['N_applicable']}/{r['N_total']}` (`N_kno/N_sp/N_unc = {r['N_known']}/{r['N_not_flagged_sparse']}/{r['N_uncertain']}`), `prevalence = {_fmt_pct(r['prevalence_rate'])}`, `observed_burden = {_fmt_pct(r['observed_burden'])} {_fmt_ci(r['observed_burden_ci_low'], r['observed_burden_ci_high'])}`, `error_share = {_fmt_pct(r['error_share'])}` (Track 3: `{r['track3_specialized_metric'] or 'NA'}`; Diag-120: `{_fmt_pct(r['track2_diag120_in_cohort_rate'])}`).",
+            f"- **Phổ biến & Liên quan ca sai:** `N_app/N_tot = {r['N_applicable']}/{r['N_total']}` (`N_kno/N_sp/N_unc = {r['N_known']}/{r['N_not_flagged_sparse']}/{r['N_uncertain']}`), `prevalence = {_fmt_pct(r['prevalence_rate'])}`, `observed_burden = {_fmt_pct(r['observed_burden'])} {_fmt_ci(r['observed_burden_ci_low'], r['observed_burden_ci_high'])}` (`exp-incl = {_fmt_pct(r.get('track2_ai_ht_burden_explicit_inclusive'))}`, `miss-upper = {_fmt_pct(r['track2_ai_ht_burden_inclusive'])}`), `error_share = {_fmt_pct(r['error_share'])}` (Track 3: `{r['track3_specialized_metric'] or 'NA'}`; Diag-120: `{_fmt_pct(r['track2_diag120_in_cohort_rate'])}`).",
             f"- **Độ dai dẳng & Độ rộng:** {r['strong_cohort_persistence']} | `{r['affected_models_count']}/{r['evaluated_models_count']}` models trên `{r['evaluated_datasets']}` | `unique_within_assessed = {r['unique_observed_within_assessed']}`.",
             f"- **Khoảng trống & Khả thi (`{r['feasibility_tier']}`):** {rw['supported_gaps']} *Khả thi:* {rw['feasibility_measured_facts']}",
             "",

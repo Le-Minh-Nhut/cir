@@ -351,15 +351,36 @@ def build_sample_and_pools() -> Dict[str, Any]:
                 if len(cand_ids_ordered) >= 4:
                     break
 
-        # Keep first 5 candidates in identical deterministic order so batch_idx=0 judgments remain 100% valid,
-        # and retain any remaining representative model top-1 predictions (e.g. dcnet/v07_gme_2b) in overflow batch_idx=1.
+        # Freeze raw batches in exact 5e27fb9 order so batch_idx=0 (head <=5) and
+        # batch_idx=1 (raw overflow) keep 100% of existing Codex judgments valid.
+        raw_head_ids = list(cand_ids_ordered[:5])
+        raw_overflow_ids = list(cand_ids_ordered[5:])
+
+        # Append any missing PinPoint (or other protocol) noref top-1 predictions cleanly into tail batch(es)
+        for mk in ("sprc", "conesep", "qure", "clip4cir", "dcnet", "v07_gme_2b"):
+            if mk in m_preds and m_preds[mk].get("top1_id_noref"):
+                _add_cand(str(m_preds[mk]["top1_id_noref"]), f"model_top1_noref:{mk}")
+
+        noref_extra_ids = list(cand_ids_ordered[len(raw_head_ids) + len(raw_overflow_ids) :])
+        candidate_batches: List[List[str]] = [raw_head_ids]
+        if raw_overflow_ids:
+            candidate_batches.append(raw_overflow_ids)
+        for off_i in range(0, len(noref_extra_ids), 5):
+            candidate_batches.append(noref_extra_ids[off_i : off_i + 5])
+
         pool_set = set(cand_ids_ordered)
         model_top1_covered = {
             mk: (str(m_preds[mk]["top1_id"]) in pool_set)
             for mk in ("sprc", "conesep", "qure", "clip4cir", "dcnet", "v07_gme_2b")
             if mk in m_preds and m_preds[mk].get("top1_id")
         }
+        model_top1_noref_covered = {
+            mk: (str(m_preds[mk]["top1_id_noref"]) in pool_set)
+            for mk in ("sprc", "conesep", "qure", "clip4cir", "dcnet", "v07_gme_2b")
+            if mk in m_preds and m_preds[mk].get("top1_id_noref")
+        }
         assert all(model_top1_covered.values()), f"Truncated representative model top-1 on {cq_key}: {model_top1_covered}"
+        assert all(model_top1_noref_covered.values()), f"Truncated representative model noref top-1 on {cq_key}: {model_top1_noref_covered}"
         candidates_list = [
             {"image_id": cid, "image_path": resolve_img(ds, cid)}
             for cid in cand_ids_ordered
@@ -386,6 +407,8 @@ def build_sample_and_pools() -> Dict[str, Any]:
             "n_official_targets_in_pool": sum(1 for cid in cand_ids_ordered if cid in set(q["target_ids"])),
             "n_pool_candidates": len(candidates_list),
             "model_top1_covered": model_top1_covered,
+            "model_top1_noref_covered": model_top1_noref_covered,
+            "candidate_batches": candidate_batches,
             "candidates": candidates_list,
         })
 
@@ -436,6 +459,14 @@ def build_sample_and_pools() -> Dict[str, Any]:
                 "covered": sum(1 for p in pools_out if p["model_top1_covered"].get(mk) is True),
                 "total_with_top1": sum(1 for p in pools_out if mk in p["model_top1_covered"]),
                 "missing": sum(1 for p in pools_out if p["model_top1_covered"].get(mk) is False),
+            }
+            for mk in ("sprc", "conesep", "qure", "clip4cir", "dcnet", "v07_gme_2b")
+        },
+        "model_top1_noref_coverage_summary": {
+            mk: {
+                "covered": sum(1 for p in pools_out if p["model_top1_noref_covered"].get(mk) is True),
+                "total_with_top1_noref": sum(1 for p in pools_out if mk in p["model_top1_noref_covered"]),
+                "missing": sum(1 for p in pools_out if p["model_top1_noref_covered"].get(mk) is False),
             }
             for mk in ("sprc", "conesep", "qure", "clip4cir", "dcnet", "v07_gme_2b")
         },

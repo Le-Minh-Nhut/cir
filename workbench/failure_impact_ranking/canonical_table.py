@@ -381,6 +381,7 @@ def build_canonical_tables() -> Dict[str, Any]:
                 "family": MODEL_FAMILIES[mk],
                 "in_strong_cohort": mk in STRONG_COHORT_MODELS,
                 "top1_id": top1,
+                "top1_id_noref": None,
                 "top5_ids": top50[:5],
                 "target_rank_raw": rank_fus,
                 "target_rank_noref": None,
@@ -448,6 +449,7 @@ def build_canonical_tables() -> Dict[str, Any]:
                 "family": "mllm",
                 "in_strong_cohort": (gme_mid == "v07_gme_2b"),
                 "top1_id": top1,
+                "top1_id_noref": None,
                 "top5_ids": top50[:5],
                 "target_rank_raw": rank_fus,
                 "target_rank_noref": None,
@@ -546,6 +548,7 @@ def build_canonical_tables() -> Dict[str, Any]:
                 "family": MODEL_FAMILIES[mk],
                 "in_strong_cohort": mk in STRONG_COHORT_MODELS,
                 "top1_id": top50_raw[0],
+                "top1_id_noref": top50_noref[0] if top50_noref else None,
                 "top5_ids": top50_raw[:5],
                 "target_rank_raw": raw_ranks[0] if raw_ranks else None,
                 "target_rank_noref": nr_ranks[0] if nr_ranks else None,
@@ -577,6 +580,7 @@ def build_canonical_tables() -> Dict[str, Any]:
         gp = gme_pp_pq[qid]
         ge = gme_pp_e05[qid]
         top50_raw = [str(x) for x in gp["top50_ids_raw"]]
+        top50_noref = [x for x in top50_raw if x != str(qr["ref_id"])]
         pos_raw_ranks = gp.get("positive_ranks_raw", [])
         pos_nr_ranks = gp.get("positive_ranks_noref", [])
         qm_key = f"pinpoint|pinpoint_corpus_full|test|{qid}|v07_gme_2b"
@@ -595,6 +599,7 @@ def build_canonical_tables() -> Dict[str, Any]:
             "family": "mllm",
             "in_strong_cohort": True,
             "top1_id": top50_raw[0],
+            "top1_id_noref": top50_noref[0] if top50_noref else None,
             "top5_ids": top50_raw[:5],
             "target_rank_raw": int(pos_raw_ranks[0]) if pos_raw_ranks else None,
             "target_rank_noref": int(pos_nr_ranks[0]) if pos_nr_ranks else None,
@@ -697,6 +702,7 @@ def build_canonical_tables() -> Dict[str, Any]:
                 "family": MODEL_FAMILIES[mk],
                 "in_strong_cohort": mk in STRONG_COHORT_MODELS,
                 "top1_id": top_ids[0] if top_ids else None,
+                "top1_id_noref": (top_ids[0] if top_ids else None) if proto_id == "fashioniq_full_gallery_ref_excluded" else None,
                 "top5_ids": top_ids[:5],
                 "target_rank_raw": trank if proto_id != "fashioniq_full_gallery_ref_excluded" else None,
                 "target_rank_noref": trank if proto_id == "fashioniq_full_gallery_ref_excluded" else None,

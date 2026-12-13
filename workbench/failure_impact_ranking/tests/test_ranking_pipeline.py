@@ -579,15 +579,93 @@ def test_verify_fails_on_empty_missing_query_or_missing_candidate_reconciled(tmp
     ):
         (doc / rel).write_text("x\n", encoding="utf-8")
     (doc / "charts/observed_burden_ci_deterministic.svg").write_text("Scope A Scope B Scope C Scope D", encoding="utf-8")
-    (doc / "tables/per_model_metrics.csv").write_text(f"F_id,label_source\nF01,{LABEL_SOURCE_CODEX}\n", encoding="utf-8")
-    (doc / "codex_provenance.json").write_text(json.dumps({"human_verified": False, "label_source": LABEL_SOURCE_CODEX, "summary": {"n_queries_assessed": 1}}), encoding="utf-8")
+    (doc / "tables/per_model_metrics.csv").write_text(
+        f"F_id,label_source,protocol_version,metric_name\n"
+        f"F01,{LABEL_SOURCE_CODEX},pinpoint_corpus_full_noref,AI@Hit1_noref\n",
+        encoding="utf-8",
+    )
+    (doc / "codex_provenance.json").write_text(json.dumps({
+        "human_verified": False,
+        "label_source": LABEL_SOURCE_CODEX,
+        "judge_requested": "codex 6.1-sol-high",
+        "model_slug_requested": "gpt-6.1-sol",
+        "reasoning_effort_requested": "high",
+        "summary": {"n_queries_assessed": 1},
+    }), encoding="utf-8")
 
-    (art / "sampling_manifest.json").write_text(json.dumps({"total_unique_queries": 1}), encoding="utf-8")
-    (art / "blind_query_pools.jsonl").write_text(json.dumps({
+    from PIL import Image
+    from workbench.failure_impact_ranking import CODEX_MODEL_SLUG, CODEX_REASONING_EFFORT
+    from workbench.failure_impact_ranking.codex_judge import PROMPT_VERSION, build_judge_prompt, sha256_bytes, sha256_file
+
+    ref_p = tmp_path / "ref.jpg"
+    a_p = tmp_path / "img_a.jpg"
+    b_p = tmp_path / "img_b.jpg"
+    Image.new("RGB", (8, 8), color=(10, 20, 30)).save(ref_p)
+    Image.new("RGB", (8, 8), color=(40, 50, 60)).save(a_p)
+    Image.new("RGB", (8, 8), color=(70, 80, 90)).save(b_p)
+
+    pool_q1 = {
         "canonical_query_key": "q1",
-        "candidates": [{"image_id": "img_a"}, {"image_id": "img_b"}],
+        "query_id_blind": "q_0001",
+        "instruction_text": "Change color",
+        "ref_image_path": str(ref_p),
+        "candidates": [
+            {"image_id": "img_a", "image_path": str(a_p)},
+            {"image_id": "img_b", "image_path": str(b_p)},
+        ],
         "model_top1_covered": {"sprc": True},
+        "model_top1_noref_covered": {"sprc": True},
+    }
+    valid_calls = []
+    for p_id in ("A", "B"):
+        prompt_str = build_judge_prompt(
+            "q_0001", p_id, "Change color", ["c_1", "c_2"],
+            "- Image 1 (ref.jpg): REFERENCE\n- Image 2 (c_1.jpg): c_1\n- Image 3 (c_2.jpg): c_2",
+        )
+        valid_calls.append({
+            "ok": True,
+            "canonical_query_key": "q1",
+            "pass_id": p_id,
+            "batch_idx": 0,
+            "model_slug_requested": CODEX_MODEL_SLUG,
+            "reasoning_effort_requested": CODEX_REASONING_EFFORT,
+            "prompt_version": PROMPT_VERSION,
+            "instruction_sha256": sha256_bytes("Change color".encode("utf-8")),
+            "ref_src_sha256": sha256_file(ref_p),
+            "candidate_src_sha256s": [sha256_file(a_p), sha256_file(b_p)],
+            "prompt_sha256": sha256_bytes(prompt_str.encode("utf-8")),
+            "blind_to_real": {"c_1": "img_a", "c_2": "img_b"},
+            "output": {
+                "query_id_blind": "q_0001",
+                "pass_id": p_id,
+                "instruction_status": "clear",
+                "instruction_evidence": "ok",
+                "candidates": [
+                    {"candidate_id_blind": "c_1", "relevance": "relevant", "satisfied_constraints": [], "violated_constraints": [], "uncertain_constraints": [], "observations": []},
+                    {"candidate_id_blind": "c_2", "relevance": "irrelevant", "satisfied_constraints": [], "violated_constraints": [], "uncertain_constraints": [], "observations": []},
+                ],
+                "pool_notes": {"possible_multiple_valid_candidates": False, "possible_annotation_ambiguity": False, "summary": "ok"},
+                "limitations": [],
+            },
+        })
+    (art / "codex_judge/codex_calls.jsonl").write_text("\n".join(json.dumps(c) for c in valid_calls) + "\n", encoding="utf-8")
+
+    # 0) Finding 4: manifest=300, EMPTY pools, reconciled=1, provenance=1 -> MUST FAIL!
+    (art / "sampling_manifest.json").write_text(json.dumps({"total_unique_queries": 300}), encoding="utf-8")
+    (art / "blind_query_pools.jsonl").write_text("", encoding="utf-8")
+    (art / "codex_judge/codex_reconciled.jsonl").write_text(json.dumps({
+        "canonical_query_key": "q1",
+        "label_source": LABEL_SOURCE_CODEX,
+        "human_verified": False,
+        "judge_status": "assessed",
+        "candidates": {"img_a": {"relevance": "relevant"}, "img_b": {"relevance": "irrelevant"}},
     }) + "\n", encoding="utf-8")
+    rep_empty_pool = run_verification(artifact_root=art, docs_root=doc, require_codex_complete=True)
+    assert rep_empty_pool["total_errors"] > 0
+
+    # Restore manifest=1 and 1-row valid pool for remaining checks
+    (art / "sampling_manifest.json").write_text(json.dumps({"total_unique_queries": 1}), encoding="utf-8")
+    (art / "blind_query_pools.jsonl").write_text(json.dumps(pool_q1) + "\n", encoding="utf-8")
 
     # 1) Empty reconciled -> MUST fail!
     (art / "codex_judge/codex_reconciled.jsonl").write_text("", encoding="utf-8")
@@ -600,19 +678,33 @@ def test_verify_fails_on_empty_missing_query_or_missing_candidate_reconciled(tmp
         "label_source": LABEL_SOURCE_CODEX,
         "human_verified": False,
         "judge_status": "assessed",
-        "candidates": {"img_a": {}},
+        "candidates": {"img_a": {"relevance": "relevant"}},
     }) + "\n", encoding="utf-8")
     rep_cand = run_verification(artifact_root=art, docs_root=doc, require_codex_complete=True)
     assert rep_cand["total_errors"] > 0
 
-    # 3) Exact complete match -> MUST pass!
+    # 3) Duplicate canonical_query_key in pools -> MUST fail!
     (art / "codex_judge/codex_reconciled.jsonl").write_text(json.dumps({
         "canonical_query_key": "q1",
         "label_source": LABEL_SOURCE_CODEX,
         "human_verified": False,
         "judge_status": "assessed",
-        "candidates": {"img_a": {}, "img_b": {}},
+        "candidates": {"img_a": {"relevance": "relevant"}, "img_b": {"relevance": "irrelevant"}},
     }) + "\n", encoding="utf-8")
+    (art / "blind_query_pools.jsonl").write_text(json.dumps(pool_q1) + "\n" + json.dumps(pool_q1) + "\n", encoding="utf-8")
+    rep_dup = run_verification(artifact_root=art, docs_root=doc, require_codex_complete=True)
+    assert rep_dup["total_errors"] > 0
+    (art / "blind_query_pools.jsonl").write_text(json.dumps(pool_q1) + "\n", encoding="utf-8")
+
+    # 4) Tampered input fingerprint in codex_calls.jsonl -> MUST fail!
+    bad_calls = [dict(c) for c in valid_calls]
+    bad_calls[0]["instruction_sha256"] = "0" * 64
+    (art / "codex_judge/codex_calls.jsonl").write_text("\n".join(json.dumps(c) for c in bad_calls) + "\n", encoding="utf-8")
+    rep_fp = run_verification(artifact_root=art, docs_root=doc, require_codex_complete=True)
+    assert rep_fp["total_errors"] > 0
+
+    # 5) Exact complete match -> MUST pass!
+    (art / "codex_judge/codex_calls.jsonl").write_text("\n".join(json.dumps(c) for c in valid_calls) + "\n", encoding="utf-8")
     rep_ok = run_verification(artifact_root=art, docs_root=doc, require_codex_complete=True)
     assert rep_ok["total_errors"] == 0, rep_ok["errors"]
 
@@ -659,12 +751,14 @@ def test_deliverables_audit_invariants_when_present():
         pools = [json.loads(l) for l in pools_p.read_text(encoding="utf-8").splitlines() if l.strip()]
         assert all(all((p.get("model_top1_covered") or {}).values()) for p in pools)
 
-        # Finding 1: multi-official-positive relevant queries (e.g. q_0006, q_0049, q_0092) do NOT count as F19 strict
+        # Finding 1 (round 1): multi-official-positive relevant queries (e.g. q_0006, q_0092) have
+        # possible_multiple_valid_candidates=True yet NO qrel conflict and MUST NOT count as F19 strict.
         unblind = json.loads(unblind_p.read_text(encoding="utf-8"))
         rec_by_k = {r["canonical_query_key"]: r for r in (json.loads(l) for l in rec_p.read_text(encoding="utf-8").splitlines() if l.strip())}
-        for q_b in ("q_0006", "q_0049", "q_0092"):
+        for q_b in ("q_0006", "q_0092"):
             ub = unblind[q_b]
             crec = rec_by_k[ub["canonical_query_key"]]
+            assert crec.get("possible_multiple_valid_candidates") is True, q_b
             tgt_set = set(ub["official_target_ids"])
             tgt_irrel = any(crec["candidates"].get(t, {}).get("relevance") == "irrelevant" for t in tgt_set if t in crec["candidates"])
             nontgt_rel = any(ci.get("relevance") == "relevant" for cid, ci in crec["candidates"].items() if cid not in tgt_set)
@@ -672,3 +766,428 @@ def test_deliverables_audit_invariants_when_present():
 
         # Exact F19 prevalence invariant: N_not_flagged_sparse == 0 and unblinded conflict matches strict F19 count
         assert by_fid["F19"]["N_not_flagged_sparse"] == 0
+
+        # Audit round-2 invariants (Findings 1 & 3) when regenerated deliverables are present
+        if "track2_ai_ht_burden_explicit_inclusive" in by_fid["F01"]:
+            for fid, r in by_fid.items():
+                st = r.get("track2_ai_ht_burden_strict")
+                expi = r.get("track2_ai_ht_burden_explicit_inclusive")
+                inc = r.get("track2_ai_ht_burden_inclusive")
+                if st is not None and expi is not None and inc is not None:
+                    assert st <= expi + 1e-9 <= inc + 1e-9, fid
+                    if fid != "F19" and r.get("N_not_flagged_sparse", 0) > 0 and st < 1.0 - 1e-6:
+                        assert inc > st, fid
+            assert all(all((p.get("model_top1_noref_covered") or {}).values()) for p in pools)
+            assert all(bool(p.get("model_top1_noref_covered")) for p in pools if p["dataset"] == "pinpoint")
+            with (DOCS_ROOT / "tables/per_model_metrics.csv").open("r", encoding="utf-8") as fh:
+                nr_rows = [
+                    row for row in _csv.DictReader(fh)
+                    if row["label_source"] == LABEL_SOURCE_CODEX and row["protocol_version"] == "pinpoint_corpus_full_noref"
+                ]
+            assert nr_rows
+            assert all(row["metric_name"] == "AI@Hit1_noref" for row in nr_rows)
+
+
+def _write_synthetic_metrics_fixture(tmp_path: Path):
+    """Build a minimal valid 3-dataset, 17-model canonical + pool + codex fixture."""
+    import gzip
+
+    all_models = list(MODEL_FAMILIES.keys())
+
+    cqs = [
+        {
+            "canonical_query_key": "ed|q1",
+            "dataset": "edir",
+            "query_id": "ed1",
+            "group_id": "g_ed1",
+            "query_category": "",
+            "instruction_text": "ed inst",
+            "ref_id": "ed_ref",
+            "ref_image_path": "/tmp/ed_ref.jpg",
+        },
+        {
+            "canonical_query_key": "pp|q1",
+            "dataset": "pinpoint",
+            "query_id": "pp1",
+            "group_id": "g_pp1",
+            "query_category": "",
+            "instruction_text": "pp inst",
+            "ref_id": "pp_ref",
+            "ref_image_path": "/tmp/pp_ref.jpg",
+        },
+        {
+            "canonical_query_key": "fiq|q1",
+            "dataset": "fashioniq",
+            "query_id": "fiq1",
+            "group_id": "g_fiq1",
+            "query_category": "",
+            "instruction_text": "fiq inst",
+            "ref_id": "fiq_ref",
+            "ref_image_path": "/tmp/fiq_ref.jpg",
+        },
+    ]
+    qms = []
+    ds_cfg = [
+        ("edir", "ed|q1", "edir_test_28645_raw", "g_ed1"),
+        ("pinpoint", "pp|q1", "pinpoint_corpus_full_raw", "g_pp1"),
+        ("fashioniq", "fiq|q1", "fashioniq_original_split", "g_fiq1"),
+    ]
+    for ds, ck, proto, gid in ds_cfg:
+        for mk in all_models:
+            top1 = f"{ds}_cand_{mk}" if ds == "edir" else f"{ds}_cand_0"
+            qms.append({
+                "canonical_key": f"{ck}|{mk}",
+                "canonical_query_key": ck,
+                "dataset": ds,
+                "protocol_version": proto,
+                "model_id": mk,
+                "hit_at_1_raw": 0,
+                "hit_at_1_noref": 0,
+                "hit_at_10_raw": 0,
+                "hit_at_10_noref": 0,
+                "ap_at_10_raw": 0.0,
+                "ap_at_10_noref": 0.0,
+                "top1_id": top1,
+                "top1_id_noref": top1 if ds in ("pinpoint", "fashioniq") else None,
+                "group_id": gid,
+                "ref_copy_at_1": 0,
+                "scene_at_1": 0,
+                "fws_hit_at_1": True,
+                "m_fus": 0.1,
+                "m_img": 0.1,
+                "m_txt": 0.1,
+                "rank_adddev": 1,
+                "f29_fus_worse_than_adddev": False,
+                "f29_cond_i_pos_t_pos_f_neg": False,
+            })
+
+    with gzip.open(tmp_path / "canonical_queries.jsonl.gz", "wt", encoding="utf-8") as fh:
+        for row in cqs:
+            fh.write(json.dumps(row) + "\n")
+    with gzip.open(tmp_path / "canonical_query_model.jsonl.gz", "wt", encoding="utf-8") as fh:
+        for row in qms:
+            fh.write(json.dumps(row) + "\n")
+    (tmp_path / "definition_cards_F01_F29.json").write_text(
+        json.dumps({"cards": build_definition_cards()}), encoding="utf-8"
+    )
+    (tmp_path / "sampling_manifest.json").write_text(
+        json.dumps({"total_unique_queries": 3, "representative_prob_count": 3, "diagnostic_purposive_count": 0}),
+        encoding="utf-8",
+    )
+    return qms
+
+
+def test_finding1_slot_granularity_missingness_and_no_cross_model_masking(tmp_path: Path, monkeypatch):
+    # Finding 1: slot-level (query, model, failure) accounting never lets 1 present model mark sibling sparse slots known,
+    # and reflects sparse slots via missingness-aware Manski upper bound (inclusive > 0 when N_not_flagged_sparse > 0).
+    import gzip
+    import workbench.failure_impact_ranking.metrics_and_ranking as mr
+
+    qms = _write_synthetic_metrics_fixture(tmp_path)
+    # Collapse EDIR cohort non-sprc models onto shared cand "edir_cand_other" for simplicity
+    for r in qms:
+        if r["dataset"] == "edir" and r["model_id"] != "sprc":
+            r["top1_id"] = "edir_cand_other"
+    with gzip.open(tmp_path / "canonical_query_model.jsonl.gz", "wt", encoding="utf-8") as fh:
+        for r in qms:
+            fh.write(json.dumps(r) + "\n")
+
+    pools = [
+        {
+            "canonical_query_key": "ed|q1", "query_id_blind": "q_0001", "dataset": "edir", "stratum_id": "s0",
+            "query_id": "ed1", "group_id": "g_ed1", "sample_design": "representative_prob", "weight": 1003.0,
+            "candidates": [{"image_id": "edir_cand_sprc"}, {"image_id": "edir_cand_other"}, {"image_id": "ed_tgt"}],
+        },
+        {
+            "canonical_query_key": "pp|q1", "query_id_blind": "q_0002", "dataset": "pinpoint", "stratum_id": "s0",
+            "query_id": "pp1", "group_id": "g_pp1", "sample_design": "representative_prob", "weight": 1337.0,
+            "candidates": [{"image_id": "pinpoint_cand_0"}, {"image_id": "pp_tgt"}],
+        },
+        {
+            "canonical_query_key": "fiq|q1", "query_id_blind": "q_0003", "dataset": "fashioniq", "stratum_id": "s0",
+            "query_id": "fiq1", "group_id": "g_fiq1", "sample_design": "representative_prob", "weight": 6016.0,
+            "candidates": [{"image_id": "fashioniq_cand_0"}, {"image_id": "fiq_tgt"}],
+        },
+    ]
+    (tmp_path / "blind_query_pools.jsonl").write_text("\n".join(json.dumps(p) for p in pools) + "\n", encoding="utf-8")
+    (tmp_path / "unblinding_key.json").write_text(json.dumps({
+        "q_0001": {"canonical_query_key": "ed|q1", "official_target_ids": ["ed_tgt"]},
+        "q_0002": {"canonical_query_key": "pp|q1", "official_target_ids": ["pp_tgt"]},
+        "q_0003": {"canonical_query_key": "fiq|q1", "official_target_ids": ["fiq_tgt"]},
+    }), encoding="utf-8")
+
+    # EDIR: sprc's candidate has F01=present; sibling wrong models' cand has F01 NOT FLAGGED (sparse!).
+    # None of the 3 queries flag F24 (all 13 cohort slots sparse!).
+    reconciled = [
+        {
+            "canonical_query_key": "ed|q1", "judge_status": "assessed", "query_failure_status": {},
+            "candidates": {
+                "edir_cand_sprc": {"relevance": "irrelevant", "observations": {"F01": {"status": "present", "inclusive_status": "present", "reconciliation": "stable_agree"}}},
+                "edir_cand_other": {"relevance": "irrelevant", "observations": {}},
+                "ed_tgt": {"relevance": "relevant", "observations": {}},
+            },
+        },
+        {
+            "canonical_query_key": "pp|q1", "judge_status": "assessed", "query_failure_status": {},
+            "candidates": {
+                "pinpoint_cand_0": {"relevance": "irrelevant", "observations": {"F01": {"status": "absent", "inclusive_status": "absent", "reconciliation": "stable_agree"}}},
+                "pp_tgt": {"relevance": "relevant", "observations": {}},
+            },
+        },
+        {
+            "canonical_query_key": "fiq|q1", "judge_status": "assessed", "query_failure_status": {},
+            "candidates": {
+                "fashioniq_cand_0": {"relevance": "irrelevant", "observations": {"F01": {"status": "absent", "inclusive_status": "absent", "reconciliation": "stable_agree"}}},
+                "fiq_tgt": {"relevance": "relevant", "observations": {}},
+            },
+        },
+    ]
+    rec_p = tmp_path / "codex_reconciled.jsonl"
+    rec_p.write_text("\n".join(json.dumps(r) for r in reconciled) + "\n", encoding="utf-8")
+    prov_p = tmp_path / "codex_provenance.json"
+    prov_p.write_text(json.dumps({"summary": {"n_queries_assessed": 3}}), encoding="utf-8")
+
+    monkeypatch.setattr(mr, "ARTIFACT_ROOT", tmp_path)
+    bundle = mr.compute_all_metrics_and_ranking(codex_reconciled_path=rec_p, codex_provenance_path=prov_p)
+    by_fid = {r["F_id"]: r for r in bundle["master_rows"]}
+
+    # F01: 13 total slots (5 EDIR + 5 PP + 3 FIQ); sprc(1) + PP(5) + FIQ(3) = 9 known, 4 EDIR siblings MUST remain sparse!
+    assert by_fid["F01"]["N_assessed"] == 13
+    assert by_fid["F01"]["N_known"] == 9
+    assert by_fid["F01"]["N_not_flagged_sparse"] == 4
+    # EDIR weight = 1/3; sprc is 1/5 of EDIR -> strict burden = (1/3)*(1/5) = 0.0667
+    # Missingness upper assumes 4 EDIR sparse slots + 1 present = 5/5 on EDIR -> (1/3)*1.0 = 0.3333
+    assert abs(by_fid["F01"]["track2_ai_ht_burden_strict"] - 1.0 / 15.0) < 1e-3
+    assert abs(by_fid["F01"]["track2_ai_ht_burden_inclusive"] - 1.0 / 3.0) < 1e-3
+
+    # F24: 13/13 sparse -> strict == 0, explicit_inclusive == 0, Manski upper inclusive == 1.0!
+    assert by_fid["F24"]["N_assessed"] == 13
+    assert by_fid["F24"]["N_known"] == 0
+    assert by_fid["F24"]["N_not_flagged_sparse"] == 13
+    assert by_fid["F24"]["track2_ai_ht_burden_strict"] == 0.0
+    assert by_fid["F24"]["track2_ai_ht_burden_explicit_inclusive"] == 0.0
+    assert by_fid["F24"]["track2_ai_ht_burden_inclusive"] == 1.0
+    assert bundle["track2_bands_ident"]["F24"]["max_rank"] > 1
+    assert bundle["track2_bands_ident"]["F24"]["min_rank"] == 1
+
+
+def test_finding2_reconcile_rejects_stale_pass_c_on_instruction_or_image_change(tmp_path: Path):
+    # Finding 2: changing instruction ("Turn red" -> "Turn blue") or image bytes MUST reject stale Pass C
+    # and invoke Pass C on new Pass A/B disagreement rather than letting old Pass C decide majority.
+    from PIL import Image
+    from workbench.failure_impact_ranking import CODEX_MODEL_SLUG, CODEX_REASONING_EFFORT
+    from workbench.failure_impact_ranking.codex_judge import (
+        PROMPT_VERSION,
+        sha256_bytes,
+        sha256_file,
+    )
+
+    ref_p = tmp_path / "ref.jpg"
+    c1_p = tmp_path / "c1.jpg"
+    Image.new("RGB", (12, 12), color=(20, 20, 20)).save(ref_p)
+    Image.new("RGB", (12, 12), color=(255, 0, 0)).save(c1_p)
+
+    qkey = "edir|edir_test_28645_raw|test|77"
+    pools_p = tmp_path / "pools.jsonl"
+    calls_p = tmp_path / "calls.jsonl"
+    rec_p = tmp_path / "reconciled.jsonl"
+
+    def _write_pool(inst: str):
+        pools_p.write_text(json.dumps({
+            "query_id_blind": "q_0077",
+            "canonical_query_key": qkey,
+            "dataset": "edir",
+            "query_id": "77",
+            "ref_id": "ref0",
+            "ref_image_path": str(ref_p),
+            "instruction_text": inst,
+            "candidates": [{"image_id": "c1_img", "image_path": str(c1_p)}],
+        }) + "\n", encoding="utf-8")
+
+    def _make_call(p_id: str, inst: str, f03_status: Optional[str]):
+        obs_list = (
+            []
+            if f03_status is None
+            else [{"failure_id": "F03", "status": f03_status, "evidence": f"{inst}:{p_id}"}]
+        )
+        return {
+            "ok": True,
+            "canonical_query_key": qkey,
+            "pass_id": p_id,
+            "batch_idx": 0,
+            "model_slug_requested": CODEX_MODEL_SLUG,
+            "reasoning_effort_requested": CODEX_REASONING_EFFORT,
+            "prompt_version": PROMPT_VERSION,
+            "instruction_sha256": sha256_bytes(inst.encode("utf-8")),
+            "ref_src_sha256": sha256_file(ref_p),
+            "candidate_src_sha256s": [sha256_file(c1_p)],
+            "blind_to_real": {"c_1": "c1_img"},
+            "output": {
+                "query_id_blind": "q_0077",
+                "pass_id": p_id,
+                "instruction_status": "clear",
+                "instruction_evidence": "ok",
+                "candidates": [{
+                    "candidate_id_blind": "c_1",
+                    "relevance": "irrelevant",
+                    "satisfied_constraints": [],
+                    "violated_constraints": ["color"],
+                    "uncertain_constraints": [],
+                    "observations": obs_list,
+                }],
+                "pool_notes": {"possible_multiple_valid_candidates": False, "possible_annotation_ambiguity": False, "summary": "ok"},
+                "limitations": [],
+            },
+        }
+
+    # Phase 1: "Turn red" -> A(present), B(absent), C(present) -> adjudicated_2of3 present
+    _write_pool("Turn red")
+    calls = [
+        _make_call("A", "Turn red", "present"),
+        _make_call("B", "Turn red", "absent"),
+        _make_call("C", "Turn red", "present"),
+    ]
+    calls_p.write_text("\n".join(json.dumps(c) for c in calls) + "\n", encoding="utf-8")
+    reconcile_codex_judgments(pools_p, calls_p, rec_p, require_fingerprints=True)
+    r1 = json.loads(rec_p.read_text(encoding="utf-8").splitlines()[0])
+    assert r1["candidates"]["c1_img"]["observations"]["F03"]["status"] == "present"
+    assert r1["candidates"]["c1_img"]["observations"]["F03"]["reconciliation"] == "adjudicated_2of3"
+
+    # Phase 2: change instruction to "Turn blue" (keep stale red A/B/C in calls_p), run new A(absent) & B(not flagged)
+    _write_pool("Turn blue")
+    calls.extend([
+        _make_call("A", "Turn blue", "absent"),
+        _make_call("B", "Turn blue", None),
+    ])
+    calls_p.write_text("\n".join(json.dumps(c) for c in calls) + "\n", encoding="utf-8")
+
+    invoked_c = []
+
+    def _fake_run_c(pairs):
+        invoked_c.extend(pairs)
+        calls.append(_make_call("C", "Turn blue", "absent"))
+        calls_p.write_text("\n".join(json.dumps(c) for c in calls) + "\n", encoding="utf-8")
+
+    # Without callback: stale red C(present) MUST be rejected -> only A(absent) & B(empty) -> unresolved_or_single_pass, NOT present!
+    sum_no_cb = reconcile_codex_judgments(pools_p, calls_p, rec_p, require_fingerprints=True)
+    assert sum_no_cb["rejected_stale_or_mismatch_calls"] == 3
+    r_no_cb = json.loads(rec_p.read_text(encoding="utf-8").splitlines()[0])
+    assert r_no_cb["candidates"]["c1_img"]["observations"]["F03"]["reconciliation"] == "unresolved_or_single_pass"
+
+    # With callback: Pass C MUST be invoked for ("Turn blue") and adjudicate F03=absent (adjudicated_2of3)!
+    sum_cb = reconcile_codex_judgments(pools_p, calls_p, rec_p, run_pass_c_fn=_fake_run_c, require_fingerprints=True)
+    assert invoked_c == [(qkey, 0)]
+    assert sum_cb["rejected_stale_or_mismatch_calls"] == 3
+    r2 = json.loads(rec_p.read_text(encoding="utf-8").splitlines()[0])
+    assert r2["candidates"]["c1_img"]["observations"]["F03"]["status"] == "absent"
+    assert r2["candidates"]["c1_img"]["observations"]["F03"]["reconciliation"] == "adjudicated_2of3"
+
+    # Phase 3: change image bytes of c1.jpg without changing instruction -> all "Turn blue" A/B/C rejected!
+    Image.new("RGB", (12, 12), color=(0, 0, 255)).save(c1_p)
+    sum_img_chg = reconcile_codex_judgments(pools_p, calls_p, rec_p, require_fingerprints=True)
+    assert sum_img_chg["rejected_stale_or_mismatch_calls"] == 6
+    r3 = json.loads(rec_p.read_text(encoding="utf-8").splitlines()[0])
+    assert r3["judge_status"] == "missing_judge_output"
+
+
+def test_finding3_pinpoint_noref_uses_top1_id_noref_never_raw_fallback(tmp_path: Path, monkeypatch):
+    # Finding 3: PinPoint noref subgroups & sensitivity MUST use top1_id_noref strictly (never raw top1_id),
+    # and missing noref candidates must increment N_missing_candidate instead of borrowing raw observations.
+    import gzip
+    import workbench.failure_impact_ranking.metrics_and_ranking as mr
+
+    qms = _write_synthetic_metrics_fixture(tmp_path)
+    for r in qms:
+        if r["dataset"] == "pinpoint":
+            if r["model_id"] == "sprc":
+                # sprc hits under raw (top1 = ref img_ref -> absent), misses under noref (top1_noref = img_nr_bad -> present!)
+                r["hit_at_1_raw"] = 1
+                r["top1_id"] = "img_ref"
+                r["hit_at_1_noref"] = 0
+                r["top1_id_noref"] = "img_nr_bad"
+            elif r["model_id"] == "conesep":
+                # conesep misses under raw (img_raw_bad -> F03=present) AND misses under noref with unjudged candidate!
+                r["hit_at_1_raw"] = 0
+                r["top1_id"] = "img_raw_bad"
+                r["hit_at_1_noref"] = 0
+                r["top1_id_noref"] = "img_nr_missing"
+            else:
+                r["hit_at_1_raw"] = 1
+                r["top1_id"] = "img_ref"
+                r["hit_at_1_noref"] = 1
+                r["top1_id_noref"] = "img_ref"
+    with gzip.open(tmp_path / "canonical_query_model.jsonl.gz", "wt", encoding="utf-8") as fh:
+        for r in qms:
+            fh.write(json.dumps(r) + "\n")
+
+    pools = [
+        {
+            "canonical_query_key": "ed|q1", "query_id_blind": "q_0001", "dataset": "edir", "stratum_id": "s0",
+            "query_id": "ed1", "group_id": "g_ed1", "sample_design": "representative_prob", "weight": 1003.0,
+            "candidates": [{"image_id": "edir_cand_0"}],
+        },
+        {
+            "canonical_query_key": "pp|q1", "query_id_blind": "q_0002", "dataset": "pinpoint", "stratum_id": "s0",
+            "query_id": "pp1", "group_id": "g_pp1", "sample_design": "representative_prob", "weight": 1337.0,
+            "candidates": [{"image_id": "img_ref"}, {"image_id": "img_raw_bad"}, {"image_id": "img_nr_bad"}],
+        },
+        {
+            "canonical_query_key": "fiq|q1", "query_id_blind": "q_0003", "dataset": "fashioniq", "stratum_id": "s0",
+            "query_id": "fiq1", "group_id": "g_fiq1", "sample_design": "representative_prob", "weight": 6016.0,
+            "candidates": [{"image_id": "fashioniq_cand_0"}],
+        },
+    ]
+    # Note: for EDIR above qms use f"edir_cand_{mk}" unless unified; unify EDIR cands to edir_cand_0
+    for r in qms:
+        if r["dataset"] == "edir":
+            r["top1_id"] = "edir_cand_0"
+    with gzip.open(tmp_path / "canonical_query_model.jsonl.gz", "wt", encoding="utf-8") as fh:
+        for r in qms:
+            fh.write(json.dumps(r) + "\n")
+
+    (tmp_path / "blind_query_pools.jsonl").write_text("\n".join(json.dumps(p) for p in pools) + "\n", encoding="utf-8")
+    (tmp_path / "unblinding_key.json").write_text(json.dumps({
+        "q_0001": {"canonical_query_key": "ed|q1", "official_target_ids": ["edir_cand_0"]},
+        "q_0002": {"canonical_query_key": "pp|q1", "official_target_ids": ["img_ref"]},
+        "q_0003": {"canonical_query_key": "fiq|q1", "official_target_ids": ["fashioniq_cand_0"]},
+    }), encoding="utf-8")
+
+    reconciled = [
+        {"canonical_query_key": "ed|q1", "judge_status": "assessed", "query_failure_status": {}, "candidates": {"edir_cand_0": {"relevance": "irrelevant", "observations": {}}}},
+        {
+            "canonical_query_key": "pp|q1", "judge_status": "assessed", "query_failure_status": {},
+            "candidates": {
+                "img_ref": {"relevance": "relevant", "observations": {"F03": {"status": "absent", "inclusive_status": "absent", "reconciliation": "stable_agree"}}},
+                "img_raw_bad": {"relevance": "irrelevant", "observations": {"F03": {"status": "present", "inclusive_status": "present", "reconciliation": "stable_agree"}}},
+                "img_nr_bad": {"relevance": "irrelevant", "observations": {"F03": {"status": "present", "inclusive_status": "present", "reconciliation": "stable_agree"}}},
+            },
+        },
+        {"canonical_query_key": "fiq|q1", "judge_status": "assessed", "query_failure_status": {}, "candidates": {"fashioniq_cand_0": {"relevance": "irrelevant", "observations": {}}}},
+    ]
+    rec_p = tmp_path / "codex_reconciled.jsonl"
+    rec_p.write_text("\n".join(json.dumps(r) for r in reconciled) + "\n", encoding="utf-8")
+    prov_p = tmp_path / "codex_provenance.json"
+    prov_p.write_text(json.dumps({"summary": {"n_queries_assessed": 3}}), encoding="utf-8")
+
+    monkeypatch.setattr(mr, "ARTIFACT_ROOT", tmp_path)
+    bundle = mr.compute_all_metrics_and_ranking(codex_reconciled_path=rec_p, codex_provenance_path=prov_p)
+    cells = {
+        (c["protocol_version"], c["model_id"], c["F_id"]): c
+        for c in bundle["ai_per_model_cells"]
+    }
+
+    sprc_raw = cells[("pinpoint_corpus_full_raw", "sprc", "F03")]
+    sprc_nr = cells[("pinpoint_corpus_full_noref", "sprc", "F03")]
+    assert sprc_raw["metric_name"] == "AI@Hit1_raw"
+    assert sprc_raw["error_and_manifested_count"] == 0
+    assert sprc_nr["metric_name"] == "AI@Hit1_noref"
+    assert sprc_nr["error_and_manifested_count"] == 1
+    assert sprc_nr["N_missing_candidate"] == 0
+
+    cone_raw = cells[("pinpoint_corpus_full_raw", "conesep", "F03")]
+    cone_nr = cells[("pinpoint_corpus_full_noref", "conesep", "F03")]
+    assert cone_raw["error_and_manifested_count"] == 1
+    # Unjudged top1_id_noref MUST NOT borrow img_raw_bad's F03=present!
+    assert cone_nr["metric_name"] == "AI@Hit1_noref"
+    assert cone_nr["N_missing_candidate"] == 1
+    assert cone_nr["error_and_manifested_count"] == 0

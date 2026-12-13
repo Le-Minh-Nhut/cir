@@ -1,108 +1,129 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="940" height="700" style="background:#fff;font-family:system-ui,sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="742" style="background:#fff;font-family:system-ui,sans-serif">
 <text x="16" y="22" font-size="13.5" font-weight="700" fill="#0f172a">Track 2: Codex 6.1-sol-high HT-Weighted Burden (Uniform Hit@1_raw; F19 Query Audit Separated)</text>
 <rect x="16" y="32" width="12" height="10" fill="#0d9488"/><text x="32" y="41" font-size="10.5" fill="#334155">Strict (95% CI, Clopper-Pearson at 0)</text>
-<rect x="275" y="32" width="12" height="10" fill="#f59e0b" opacity="0.8"/><text x="291" y="41" font-size="10.5" fill="#334155">Inclusive (+ uncertain)</text>
-<text x="16" y="62" font-size="10.5" font-weight="700" fill="#1e293b">Part A — 19 Model-Retrieval Failures (unit: query × cohort model top-1)</text>
-<text x="167" y="87" font-size="10.5" text-anchor="end" fill="#0f172a">F02 (slots=156)</text>
-<rect x="175" y="74" width="189.5" height="10" rx="2" fill="#0d9488"/>
-<rect x="175" y="85" width="205.7" height="9" rx="2" fill="#f59e0b" opacity="0.8"/>
-<line x1="332.9" y1="79" x2="399.7" y2="79" stroke="#0f172a" stroke-width="1.3"/>
-<text x="405.7" y="87" font-size="9.5" fill="#334155">19.93% [16.6,23.6] / incl 21.63%</text>
-<text x="167" y="115" font-size="10.5" text-anchor="end" fill="#0f172a">F04 (slots=134)</text>
-<rect x="175" y="102" width="173.9" height="10" rx="2" fill="#0d9488"/>
-<rect x="175" y="113" width="249.1" height="9" rx="2" fill="#f59e0b" opacity="0.8"/>
-<line x1="314.9" y1="107" x2="384.0" y2="107" stroke="#0f172a" stroke-width="1.3"/>
-<text x="430.1" y="115" font-size="9.5" fill="#334155">18.28% [14.7,22.0] / incl 26.19%</text>
-<text x="167" y="143" font-size="10.5" text-anchor="end" fill="#0f172a">F03 (slots=65)</text>
-<rect x="175" y="130" width="68.0" height="10" rx="2" fill="#0d9488"/>
-<rect x="175" y="141" width="96.4" height="9" rx="2" fill="#f59e0b" opacity="0.8"/>
-<line x1="221.0" y1="135" x2="266.5" y2="135" stroke="#0f172a" stroke-width="1.3"/>
-<text x="277.4" y="143" font-size="9.5" fill="#334155">7.15% [4.8,9.6] / incl 10.14%</text>
-<text x="167" y="171" font-size="10.5" text-anchor="end" fill="#0f172a">F07 (slots=45)</text>
-<rect x="175" y="158" width="65.4" height="10" rx="2" fill="#0d9488"/>
-<rect x="175" y="169" width="93.7" height="9" rx="2" fill="#f59e0b" opacity="0.8"/>
-<line x1="216.9" y1="163" x2="264.0" y2="163" stroke="#0f172a" stroke-width="1.3"/>
-<text x="274.7" y="171" font-size="9.5" fill="#334155">6.88% [4.4,9.4] / incl 9.85%</text>
-<text x="167" y="199" font-size="10.5" text-anchor="end" fill="#0f172a">F01 (slots=38)</text>
-<rect x="175" y="186" width="40.3" height="10" rx="2" fill="#0d9488"/>
-<rect x="175" y="197" width="49.1" height="9" rx="2" fill="#f59e0b" opacity="0.8"/>
-<line x1="199.4" y1="191" x2="232.7" y2="191" stroke="#0f172a" stroke-width="1.3"/>
-<text x="238.7" y="199" font-size="9.5" fill="#334155">4.24% [2.6,6.1] / incl 5.16%</text>
-<text x="167" y="227" font-size="10.5" text-anchor="end" fill="#0f172a">F12 (slots=36)</text>
-<rect x="175" y="214" width="39.6" height="10" rx="2" fill="#0d9488"/>
-<rect x="175" y="225" width="40.8" height="9" rx="2" fill="#f59e0b" opacity="0.8"/>
-<line x1="198.4" y1="219" x2="232.3" y2="219" stroke="#0f172a" stroke-width="1.3"/>
-<text x="238.3" y="227" font-size="9.5" fill="#334155">4.16% [2.5,6.0] / incl 4.29%</text>
-<text x="167" y="255" font-size="10.5" text-anchor="end" fill="#0f172a">F08 (slots=32)</text>
-<rect x="175" y="242" width="31.8" height="10" rx="2" fill="#0d9488"/>
-<rect x="175" y="253" width="48.6" height="9" rx="2" fill="#f59e0b" opacity="0.8"/>
-<line x1="191.4" y1="247" x2="224.4" y2="247" stroke="#0f172a" stroke-width="1.3"/>
-<text x="230.4" y="255" font-size="9.5" fill="#334155">3.34% [1.7,5.2] / incl 5.11%</text>
-<text x="167" y="283" font-size="10.5" text-anchor="end" fill="#0f172a">F13 (slots=26)</text>
-<rect x="175" y="270" width="28.1" height="10" rx="2" fill="#0d9488"/>
-<rect x="175" y="281" width="38.3" height="9" rx="2" fill="#f59e0b" opacity="0.8"/>
-<line x1="188.8" y1="275" x2="218.1" y2="275" stroke="#0f172a" stroke-width="1.3"/>
-<text x="224.1" y="283" font-size="9.5" fill="#334155">2.96% [1.4,4.5] / incl 4.03%</text>
-<text x="167" y="311" font-size="10.5" text-anchor="end" fill="#0f172a">F10 (slots=22)</text>
-<rect x="175" y="298" width="23.9" height="10" rx="2" fill="#0d9488"/>
-<rect x="175" y="309" width="50.8" height="9" rx="2" fill="#f59e0b" opacity="0.8"/>
-<line x1="184.4" y1="303" x2="215.4" y2="303" stroke="#0f172a" stroke-width="1.3"/>
-<text x="231.8" y="311" font-size="9.5" fill="#334155">2.51% [1.0,4.2] / incl 5.34%</text>
-<text x="167" y="339" font-size="10.5" text-anchor="end" fill="#0f172a">F09 (slots=13)</text>
-<rect x="175" y="326" width="20.3" height="10" rx="2" fill="#0d9488"/>
-<rect x="175" y="337" width="23.0" height="9" rx="2" fill="#f59e0b" opacity="0.8"/>
-<line x1="180.7" y1="331" x2="211.7" y2="331" stroke="#0f172a" stroke-width="1.3"/>
-<text x="217.7" y="339" font-size="9.5" fill="#334155">2.14% [0.6,3.9] / incl 2.42%</text>
-<text x="167" y="367" font-size="10.5" text-anchor="end" fill="#0f172a">F20 (slots=12)</text>
-<rect x="175" y="354" width="17.5" height="10" rx="2" fill="#0d9488"/>
-<rect x="175" y="365" width="23.8" height="9" rx="2" fill="#f59e0b" opacity="0.8"/>
-<line x1="177.1" y1="359" x2="210.1" y2="359" stroke="#0f172a" stroke-width="1.3"/>
-<text x="216.1" y="367" font-size="9.5" fill="#334155">1.84% [0.2,3.7] / incl 2.50%</text>
-<text x="167" y="395" font-size="10.5" text-anchor="end" fill="#0f172a">F06 (slots=6)</text>
-<rect x="175" y="382" width="7.0" height="10" rx="2" fill="#0d9488"/>
-<rect x="175" y="393" width="20.1" height="9" rx="2" fill="#f59e0b" opacity="0.8"/>
-<line x1="176.0" y1="387" x2="190.0" y2="387" stroke="#0f172a" stroke-width="1.3"/>
-<text x="201.1" y="395" font-size="9.5" fill="#334155">0.74% [0.1,1.6] / incl 2.12%</text>
-<text x="167" y="423" font-size="10.5" text-anchor="end" fill="#0f172a">F25 (slots=4)</text>
-<rect x="175" y="410" width="4.4" height="10" rx="2" fill="#0d9488"/>
-<rect x="175" y="421" width="4.4" height="9" rx="2" fill="#f59e0b" opacity="0.8"/>
-<line x1="175.0" y1="415" x2="183.8" y2="415" stroke="#0f172a" stroke-width="1.3"/>
-<text x="189.8" y="423" font-size="9.5" fill="#334155">0.46% [0.0,0.9] / incl 0.46%</text>
-<text x="167" y="451" font-size="10.5" text-anchor="end" fill="#0f172a">F26 (slots=2)</text>
-<rect x="175" y="438" width="2.4" height="10" rx="2" fill="#0d9488"/>
-<rect x="175" y="449" width="5.8" height="9" rx="2" fill="#f59e0b" opacity="0.8"/>
-<line x1="175.0" y1="443" x2="180.8" y2="443" stroke="#0f172a" stroke-width="1.3"/>
-<text x="186.8" y="451" font-size="9.5" fill="#334155">0.25% [0.0,0.6] / incl 0.61%</text>
-<text x="167" y="479" font-size="10.5" text-anchor="end" fill="#0f172a">F05 (slots=1)</text>
-<rect x="175" y="466" width="1.7" height="10" rx="2" fill="#0d9488"/>
-<rect x="175" y="477" width="16.2" height="9" rx="2" fill="#f59e0b" opacity="0.8"/>
-<line x1="175.0" y1="471" x2="180.2" y2="471" stroke="#0f172a" stroke-width="1.3"/>
-<text x="197.2" y="479" font-size="9.5" fill="#334155">0.18% [0.0,0.5] / incl 1.70%</text>
-<text x="167" y="507" font-size="10.5" text-anchor="end" fill="#0f172a">F21 (slots=0)</text>
-<rect x="175" y="494" width="0.5" height="10" rx="2" fill="#0d9488"/>
-<rect x="175" y="505" width="0.5" height="9" rx="2" fill="#f59e0b" opacity="0.8"/>
-<line x1="175.0" y1="499" x2="195.1" y2="499" stroke="#0f172a" stroke-width="1.3"/>
-<text x="201.1" y="507" font-size="9.5" fill="#334155">0.00% [0.0,2.1] / incl 0.00%</text>
-<text x="167" y="535" font-size="10.5" text-anchor="end" fill="#0f172a">F22 (slots=0)</text>
-<rect x="175" y="522" width="0.5" height="10" rx="2" fill="#0d9488"/>
-<rect x="175" y="533" width="0.5" height="9" rx="2" fill="#f59e0b" opacity="0.8"/>
-<line x1="175.0" y1="527" x2="195.1" y2="527" stroke="#0f172a" stroke-width="1.3"/>
-<text x="201.1" y="535" font-size="9.5" fill="#334155">0.00% [0.0,2.1] / incl 0.00%</text>
-<text x="167" y="563" font-size="10.5" text-anchor="end" fill="#0f172a">F23 (slots=0)</text>
-<rect x="175" y="550" width="0.5" height="10" rx="2" fill="#0d9488"/>
-<rect x="175" y="561" width="0.5" height="9" rx="2" fill="#f59e0b" opacity="0.8"/>
-<line x1="175.0" y1="555" x2="195.1" y2="555" stroke="#0f172a" stroke-width="1.3"/>
-<text x="201.1" y="563" font-size="9.5" fill="#334155">0.00% [0.0,2.1] / incl 0.00%</text>
-<text x="167" y="591" font-size="10.5" text-anchor="end" fill="#0f172a">F24 (slots=0)</text>
-<rect x="175" y="578" width="0.5" height="10" rx="2" fill="#0d9488"/>
-<rect x="175" y="589" width="0.5" height="9" rx="2" fill="#f59e0b" opacity="0.8"/>
-<line x1="175.0" y1="583" x2="195.1" y2="583" stroke="#0f172a" stroke-width="1.3"/>
-<text x="201.1" y="591" font-size="9.5" fill="#334155">0.00% [0.0,2.1] / incl 0.00%</text>
-<line x1="16" y1="614" x2="924" y2="614" stroke="#cbd5e1" stroke-dasharray="4,3"/>
-<text x="16" y="630" font-size="10.5" font-weight="700" fill="#7c2d12">Part B — Unblinded Annotation Audit (query-level F19; separate unit, not ranked above)</text>
-<text x="167" y="651" font-size="10.5" text-anchor="end" fill="#7c2d12">F19 (slots=375)</text>
-<rect x="175" y="638" width="470.2" height="10" rx="2" fill="#9a3412"/>
-<rect x="175" y="649" width="594.6" height="9" rx="2" fill="#fb923c" opacity="0.8"/>
-<line x1="593.3" y1="643" x2="693.9" y2="643" stroke="#0f172a" stroke-width="1.3"/>
-<text x="775.6" y="651" font-size="9.5" fill="#334155">49.45% [44.0,54.6] / incl 62.53%</text>
+<rect x="260" y="32" width="12" height="10" fill="#ea580c"/><text x="276" y="41" font-size="10.5" fill="#334155">Explicit Incl (+ uncertain)</text>
+<rect x="445" y="32" width="12" height="10" fill="#f59e0b" opacity="0.45"/><text x="461" y="41" font-size="10.5" fill="#334155">Manski Miss-Upper (+ uncertain + sparse)</text>
+<text x="16" y="62" font-size="10.5" font-weight="700" fill="#1e293b">Part A — 19 Model-Retrieval Failures (unit: query × cohort model × failure slot)</text>
+<text x="167" y="90" font-size="10.5" text-anchor="end" fill="#0f172a">F02 (slots=156)</text>
+<rect x="175" y="86" width="579.1" height="9" rx="2" fill="#f59e0b" opacity="0.45"/>
+<rect x="175" y="86" width="170.5" height="9" rx="2" fill="#ea580c" opacity="0.88"/>
+<rect x="175" y="76" width="157.1" height="9.5" rx="2" fill="#0d9488"/>
+<line x1="305.9" y1="80.75" x2="361.2" y2="80.75" stroke="#0f172a" stroke-width="1.3"/>
+<text x="760.1" y="90" font-size="9.2" fill="#334155">19.93% [16.6,23.6] | exp 21.63% | ub 73.47%</text>
+<text x="167" y="120" font-size="10.5" text-anchor="end" fill="#0f172a">F04 (slots=134)</text>
+<rect x="175" y="116" width="577.2" height="9" rx="2" fill="#f59e0b" opacity="0.45"/>
+<rect x="175" y="116" width="206.5" height="9" rx="2" fill="#ea580c" opacity="0.88"/>
+<rect x="175" y="106" width="144.1" height="9.5" rx="2" fill="#0d9488"/>
+<line x1="291.0" y1="110.75" x2="348.3" y2="110.75" stroke="#0f172a" stroke-width="1.3"/>
+<text x="758.2" y="120" font-size="9.2" fill="#334155">18.28% [14.7,22.0] | exp 26.19% | ub 73.23%</text>
+<text x="167" y="150" font-size="10.5" text-anchor="end" fill="#0f172a">F03 (slots=65)</text>
+<rect x="175" y="146" width="579.1" height="9" rx="2" fill="#f59e0b" opacity="0.45"/>
+<rect x="175" y="146" width="79.9" height="9" rx="2" fill="#ea580c" opacity="0.88"/>
+<rect x="175" y="136" width="56.3" height="9.5" rx="2" fill="#0d9488"/>
+<line x1="213.1" y1="140.75" x2="250.9" y2="140.75" stroke="#0f172a" stroke-width="1.3"/>
+<text x="760.1" y="150" font-size="9.2" fill="#334155">7.15% [4.8,9.6] | exp 10.14% | ub 73.47%</text>
+<text x="167" y="180" font-size="10.5" text-anchor="end" fill="#0f172a">F07 (slots=45)</text>
+<rect x="175" y="176" width="579.1" height="9" rx="2" fill="#f59e0b" opacity="0.45"/>
+<rect x="175" y="176" width="77.6" height="9" rx="2" fill="#ea580c" opacity="0.88"/>
+<rect x="175" y="166" width="54.2" height="9.5" rx="2" fill="#0d9488"/>
+<line x1="209.8" y1="170.75" x2="248.7" y2="170.75" stroke="#0f172a" stroke-width="1.3"/>
+<text x="760.1" y="180" font-size="9.2" fill="#334155">6.88% [4.4,9.4] | exp 9.85% | ub 73.47%</text>
+<text x="167" y="210" font-size="10.5" text-anchor="end" fill="#0f172a">F01 (slots=38)</text>
+<rect x="175" y="206" width="578.2" height="9" rx="2" fill="#f59e0b" opacity="0.45"/>
+<rect x="175" y="206" width="40.7" height="9" rx="2" fill="#ea580c" opacity="0.88"/>
+<rect x="175" y="196" width="33.4" height="9.5" rx="2" fill="#0d9488"/>
+<line x1="195.3" y1="200.75" x2="222.9" y2="200.75" stroke="#0f172a" stroke-width="1.3"/>
+<text x="759.2" y="210" font-size="9.2" fill="#334155">4.24% [2.6,6.1] | exp 5.16% | ub 73.35%</text>
+<text x="167" y="240" font-size="10.5" text-anchor="end" fill="#0f172a">F12 (slots=36)</text>
+<rect x="175" y="236" width="579.1" height="9" rx="2" fill="#f59e0b" opacity="0.45"/>
+<rect x="175" y="236" width="33.8" height="9" rx="2" fill="#ea580c" opacity="0.88"/>
+<rect x="175" y="226" width="32.8" height="9.5" rx="2" fill="#0d9488"/>
+<line x1="194.4" y1="230.75" x2="222.5" y2="230.75" stroke="#0f172a" stroke-width="1.3"/>
+<text x="760.1" y="240" font-size="9.2" fill="#334155">4.16% [2.5,6.0] | exp 4.29% | ub 73.47%</text>
+<text x="167" y="270" font-size="10.5" text-anchor="end" fill="#0f172a">F08 (slots=32)</text>
+<rect x="175" y="266" width="577.3" height="9" rx="2" fill="#f59e0b" opacity="0.45"/>
+<rect x="175" y="266" width="40.3" height="9" rx="2" fill="#ea580c" opacity="0.88"/>
+<rect x="175" y="256" width="26.3" height="9.5" rx="2" fill="#0d9488"/>
+<line x1="188.6" y1="260.75" x2="215.9" y2="260.75" stroke="#0f172a" stroke-width="1.3"/>
+<text x="758.3" y="270" font-size="9.2" fill="#334155">3.34% [1.7,5.2] | exp 5.11% | ub 73.24%</text>
+<text x="167" y="300" font-size="10.5" text-anchor="end" fill="#0f172a">F13 (slots=26)</text>
+<rect x="175" y="296" width="579.1" height="9" rx="2" fill="#f59e0b" opacity="0.45"/>
+<rect x="175" y="296" width="31.8" height="9" rx="2" fill="#ea580c" opacity="0.88"/>
+<rect x="175" y="286" width="23.3" height="9.5" rx="2" fill="#0d9488"/>
+<line x1="186.4" y1="290.75" x2="210.7" y2="290.75" stroke="#0f172a" stroke-width="1.3"/>
+<text x="760.1" y="300" font-size="9.2" fill="#334155">2.96% [1.4,4.5] | exp 4.03% | ub 73.47%</text>
+<text x="167" y="330" font-size="10.5" text-anchor="end" fill="#0f172a">F10 (slots=22)</text>
+<rect x="175" y="326" width="576.4" height="9" rx="2" fill="#f59e0b" opacity="0.45"/>
+<rect x="175" y="326" width="42.1" height="9" rx="2" fill="#ea580c" opacity="0.88"/>
+<rect x="175" y="316" width="19.8" height="9.5" rx="2" fill="#0d9488"/>
+<line x1="182.8" y1="320.75" x2="208.5" y2="320.75" stroke="#0f172a" stroke-width="1.3"/>
+<text x="757.4" y="330" font-size="9.2" fill="#334155">2.51% [1.0,4.2] | exp 5.34% | ub 73.13%</text>
+<text x="167" y="360" font-size="10.5" text-anchor="end" fill="#0f172a">F09 (slots=13)</text>
+<rect x="175" y="356" width="579.1" height="9" rx="2" fill="#f59e0b" opacity="0.45"/>
+<rect x="175" y="356" width="19.1" height="9" rx="2" fill="#ea580c" opacity="0.88"/>
+<rect x="175" y="346" width="16.8" height="9.5" rx="2" fill="#0d9488"/>
+<line x1="179.7" y1="350.75" x2="205.4" y2="350.75" stroke="#0f172a" stroke-width="1.3"/>
+<text x="760.1" y="360" font-size="9.2" fill="#334155">2.14% [0.6,3.9] | exp 2.42% | ub 73.47%</text>
+<text x="167" y="390" font-size="10.5" text-anchor="end" fill="#0f172a">F20 (slots=12)</text>
+<rect x="175" y="386" width="579.1" height="9" rx="2" fill="#f59e0b" opacity="0.45"/>
+<rect x="175" y="386" width="19.7" height="9" rx="2" fill="#ea580c" opacity="0.88"/>
+<rect x="175" y="376" width="14.5" height="9.5" rx="2" fill="#0d9488"/>
+<line x1="176.8" y1="380.75" x2="204.1" y2="380.75" stroke="#0f172a" stroke-width="1.3"/>
+<text x="760.1" y="390" font-size="9.2" fill="#334155">1.84% [0.2,3.7] | exp 2.50% | ub 73.47%</text>
+<text x="167" y="420" font-size="10.5" text-anchor="end" fill="#0f172a">F06 (slots=6)</text>
+<rect x="175" y="416" width="579.1" height="9" rx="2" fill="#f59e0b" opacity="0.45"/>
+<rect x="175" y="416" width="16.7" height="9" rx="2" fill="#ea580c" opacity="0.88"/>
+<rect x="175" y="406" width="5.8" height="9.5" rx="2" fill="#0d9488"/>
+<line x1="175.8" y1="410.75" x2="187.4" y2="410.75" stroke="#0f172a" stroke-width="1.3"/>
+<text x="760.1" y="420" font-size="9.2" fill="#334155">0.74% [0.1,1.6] | exp 2.12% | ub 73.47%</text>
+<text x="167" y="450" font-size="10.5" text-anchor="end" fill="#0f172a">F25 (slots=4)</text>
+<rect x="175" y="446" width="579.1" height="9" rx="2" fill="#f59e0b" opacity="0.45"/>
+<rect x="175" y="446" width="3.6" height="9" rx="2" fill="#ea580c" opacity="0.88"/>
+<rect x="175" y="436" width="3.6" height="9.5" rx="2" fill="#0d9488"/>
+<line x1="175.0" y1="440.75" x2="182.3" y2="440.75" stroke="#0f172a" stroke-width="1.3"/>
+<text x="760.1" y="450" font-size="9.2" fill="#334155">0.46% [0.0,0.9] | exp 0.46% | ub 73.47%</text>
+<text x="167" y="480" font-size="10.5" text-anchor="end" fill="#0f172a">F26 (slots=2)</text>
+<rect x="175" y="476" width="579.1" height="9" rx="2" fill="#f59e0b" opacity="0.45"/>
+<rect x="175" y="476" width="4.8" height="9" rx="2" fill="#ea580c" opacity="0.88"/>
+<rect x="175" y="466" width="2.0" height="9.5" rx="2" fill="#0d9488"/>
+<line x1="175.0" y1="470.75" x2="179.8" y2="470.75" stroke="#0f172a" stroke-width="1.3"/>
+<text x="760.1" y="480" font-size="9.2" fill="#334155">0.25% [0.0,0.6] | exp 0.61% | ub 73.47%</text>
+<text x="167" y="510" font-size="10.5" text-anchor="end" fill="#0f172a">F05 (slots=1)</text>
+<rect x="175" y="506" width="579.1" height="9" rx="2" fill="#f59e0b" opacity="0.45"/>
+<rect x="175" y="506" width="13.4" height="9" rx="2" fill="#ea580c" opacity="0.88"/>
+<rect x="175" y="496" width="1.4" height="9.5" rx="2" fill="#0d9488"/>
+<line x1="175.0" y1="500.75" x2="179.3" y2="500.75" stroke="#0f172a" stroke-width="1.3"/>
+<text x="760.1" y="510" font-size="9.2" fill="#334155">0.18% [0.0,0.5] | exp 1.70% | ub 73.47%</text>
+<text x="167" y="540" font-size="10.5" text-anchor="end" fill="#0f172a">F21 (slots=0)</text>
+<rect x="175" y="536" width="579.1" height="9" rx="2" fill="#f59e0b" opacity="0.45"/>
+<rect x="175" y="536" width="0.5" height="9" rx="2" fill="#ea580c" opacity="0.88"/>
+<rect x="175" y="526" width="0.5" height="9.5" rx="2" fill="#0d9488"/>
+<line x1="175.0" y1="530.75" x2="191.7" y2="530.75" stroke="#0f172a" stroke-width="1.3"/>
+<text x="760.1" y="540" font-size="9.2" fill="#334155">0.00% [0.0,2.1] | exp 0.00% | ub 73.47%</text>
+<text x="167" y="570" font-size="10.5" text-anchor="end" fill="#0f172a">F22 (slots=0)</text>
+<rect x="175" y="566" width="579.1" height="9" rx="2" fill="#f59e0b" opacity="0.45"/>
+<rect x="175" y="566" width="0.5" height="9" rx="2" fill="#ea580c" opacity="0.88"/>
+<rect x="175" y="556" width="0.5" height="9.5" rx="2" fill="#0d9488"/>
+<line x1="175.0" y1="560.75" x2="191.7" y2="560.75" stroke="#0f172a" stroke-width="1.3"/>
+<text x="760.1" y="570" font-size="9.2" fill="#334155">0.00% [0.0,2.1] | exp 0.00% | ub 73.47%</text>
+<text x="167" y="600" font-size="10.5" text-anchor="end" fill="#0f172a">F23 (slots=0)</text>
+<rect x="175" y="596" width="579.1" height="9" rx="2" fill="#f59e0b" opacity="0.45"/>
+<rect x="175" y="596" width="0.5" height="9" rx="2" fill="#ea580c" opacity="0.88"/>
+<rect x="175" y="586" width="0.5" height="9.5" rx="2" fill="#0d9488"/>
+<line x1="175.0" y1="590.75" x2="191.7" y2="590.75" stroke="#0f172a" stroke-width="1.3"/>
+<text x="760.1" y="600" font-size="9.2" fill="#334155">0.00% [0.0,2.1] | exp 0.00% | ub 73.47%</text>
+<text x="167" y="630" font-size="10.5" text-anchor="end" fill="#0f172a">F24 (slots=0)</text>
+<rect x="175" y="626" width="579.1" height="9" rx="2" fill="#f59e0b" opacity="0.45"/>
+<rect x="175" y="626" width="0.5" height="9" rx="2" fill="#ea580c" opacity="0.88"/>
+<rect x="175" y="616" width="0.5" height="9.5" rx="2" fill="#0d9488"/>
+<line x1="175.0" y1="620.75" x2="191.7" y2="620.75" stroke="#0f172a" stroke-width="1.3"/>
+<text x="760.1" y="630" font-size="9.2" fill="#334155">0.00% [0.0,2.1] | exp 0.00% | ub 73.47%</text>
+<line x1="16" y1="654" x2="984" y2="654" stroke="#cbd5e1" stroke-dasharray="4,3"/>
+<text x="16" y="670" font-size="10.5" font-weight="700" fill="#7c2d12">Part B — Unblinded Annotation Audit (query-level F19; separate unit, not ranked above)</text>
+<text x="167" y="692" font-size="10.5" text-anchor="end" fill="#7c2d12">F19 (queries=397)</text>
+<rect x="175" y="688" width="503.9" height="9" rx="2" fill="#fb923c" opacity="0.45"/>
+<rect x="175" y="688" width="503.9" height="9" rx="2" fill="#ea580c" opacity="0.88"/>
+<rect x="175" y="678" width="410.9" height="9.5" rx="2" fill="#9a3412"/>
+<line x1="544.3" y1="682.75" x2="624.2" y2="682.75" stroke="#0f172a" stroke-width="1.3"/>
+<text x="684.9" y="692" font-size="9.2" fill="#334155">52.14% [46.8,57.0] | exp 63.93% | ub 63.93%</text>
 </svg>

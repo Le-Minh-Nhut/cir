@@ -226,9 +226,9 @@
   },
   "pool_size_stats": {
     "min_candidates": 3,
-    "max_candidates": 7,
-    "mean_candidates": 4.39,
-    "n_overflow_gt5": 39
+    "max_candidates": 9,
+    "mean_candidates": 4.97,
+    "n_overflow_gt5": 97
   },
   "model_top1_coverage_summary": {
     "sprc": {
@@ -259,6 +259,38 @@
     "v07_gme_2b": {
       "covered": 199,
       "total_with_top1": 199,
+      "missing": 0
+    }
+  },
+  "model_top1_noref_coverage_summary": {
+    "sprc": {
+      "covered": 94,
+      "total_with_top1_noref": 94,
+      "missing": 0
+    },
+    "conesep": {
+      "covered": 195,
+      "total_with_top1_noref": 195,
+      "missing": 0
+    },
+    "qure": {
+      "covered": 94,
+      "total_with_top1_noref": 94,
+      "missing": 0
+    },
+    "clip4cir": {
+      "covered": 94,
+      "total_with_top1_noref": 94,
+      "missing": 0
+    },
+    "dcnet": {
+      "covered": 195,
+      "total_with_top1_noref": 195,
+      "missing": 0
+    },
+    "v07_gme_2b": {
+      "covered": 94,
+      "total_with_top1_noref": 94,
       "missing": 0
     }
   }

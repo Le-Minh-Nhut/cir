@@ -5,9 +5,10 @@ from __future__ import annotations
 import csv
 import json
 import re
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 
 from workbench.failure_impact_ranking import (
     ALL_29_FIDS,
@@ -18,6 +19,7 @@ from workbench.failure_impact_ranking import (
     V3_ARTIFACT_ROOT,
     V4_ARTIFACT_ROOT,
 )
+from workbench.failure_impact_ranking.codex_judge import verify_call_record_against_pool
 
 SECRET_RE = re.compile(r"(sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z\-_]{20,}|ghp_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9\-]+)")
 
@@ -57,7 +59,8 @@ def run_verification(
     rate_cols = (
         "prevalence_rate", "observed_burden", "observed_burden_ci_low", "observed_burden_ci_high",
         "error_share", "track1_det_burden", "track2_ai_ht_burden_strict",
-        "track2_ai_ht_burden_inclusive", "track2_diag120_in_cohort_rate",
+        "track2_ai_ht_burden_explicit_inclusive", "track2_ai_ht_burden_inclusive",
+        "track2_diag120_in_cohort_rate",
     )
     for r in master_rows:
         fid = r.get("F_id")
@@ -90,10 +93,26 @@ def run_verification(
                 errors.append(f"{fid} CI does not contain point estimate: {lo} <= {ob} <= {hi}")
             if float(ob) == 0.0 and isinstance(nas, int) and nas > 0 and float(hi) <= 0.0:
                 errors.append(f"{fid} zero-event degenerate CI [0,0] on N_assessed={nas}")
-        st_b, in_b = r.get("track2_ai_ht_burden_strict"), r.get("track2_ai_ht_burden_inclusive")
-        if st_b is not None and in_b is not None:
-            if float(st_b) > float(in_b) + 1e-6:
-                errors.append(f"{fid} strict > inclusive: {st_b} > {in_b}")
+        st_b = r.get("track2_ai_ht_burden_strict")
+        exp_b = r.get("track2_ai_ht_burden_explicit_inclusive")
+        in_b = r.get("track2_ai_ht_burden_inclusive")
+        if st_b is not None and exp_b is not None and float(st_b) > float(exp_b) + 1e-6:
+            errors.append(f"{fid} strict > explicit_inclusive: {st_b} > {exp_b}")
+        if exp_b is not None and in_b is not None and float(exp_b) > float(in_b) + 1e-6:
+            errors.append(f"{fid} explicit_inclusive > inclusive (missingness upper): {exp_b} > {in_b}")
+        if st_b is not None and in_b is not None and float(st_b) > float(in_b) + 1e-6:
+            errors.append(f"{fid} strict > inclusive: {st_b} > {in_b}")
+        if (
+            fid != "F19"
+            and r.get("primary_track") == "track_2_ai_representative_weighted"
+            and isinstance(nsp, int) and nsp > 0
+            and st_b is not None and in_b is not None
+            and float(st_b) < 1.0 - 1e-6
+            and float(in_b) <= float(st_b) + 1e-9
+        ):
+            errors.append(
+                f"{fid} has N_not_flagged_sparse={nsp} > 0 yet missingness-aware inclusive {in_b} <= strict {st_b}"
+            )
         prev_r = r.get("prevalence_rate")
         if ob is not None and prev_r is not None:
             if r.get("primary_track") in ("track_1_deterministic_full_corpus", "track_2_ai_representative_weighted"):
@@ -157,8 +176,11 @@ def run_verification(
     pm_p = doc_root / "tables/per_model_metrics.csv"
     if pm_p.is_file():
         seen_srcs = set()
+        seen_ai_noref = False
         with pm_p.open("r", encoding="utf-8") as fh:
-            for row in csv.DictReader(fh):
+            reader = csv.DictReader(fh)
+            has_proto_col = "protocol_version" in (reader.fieldnames or [])
+            for row in reader:
                 seen_srcs.add(row.get("label_source"))
                 if row.get("F_id") == "F02" and row.get("label_source") == "deterministic_benchmark_output":
                     ds = row.get("dataset")
@@ -169,8 +191,21 @@ def run_verification(
                                 f"F02 applicability violation: dataset={ds}, proto={proto}, "
                                 f"model={row.get('model_id')}, N_applicable={row.get('N_applicable')}"
                             )
+                if (
+                    row.get("label_source") == LABEL_SOURCE_CODEX
+                    and row.get("protocol_version") == "pinpoint_corpus_full_noref"
+                ):
+                    seen_ai_noref = True
+                    mname = row.get("metric_name")
+                    if mname and mname != "AI@Hit1_noref":
+                        errors.append(
+                            f"pinpoint_corpus_full_noref AI cell {row.get('model_id')}/{row.get('F_id')} "
+                            f"used wrong protocol metric_name={mname}"
+                        )
         if require_codex_complete and LABEL_SOURCE_CODEX not in seen_srcs:
             errors.append("tables/per_model_metrics.csv missing AI model×dataset subgroup cells")
+        if require_codex_complete and has_proto_col and not seen_ai_noref:
+            errors.append("tables/per_model_metrics.csv missing pinpoint_corpus_full_noref AI cells")
 
     # 5. Human-label boundary & Codex manifest/reconciled completeness isolation
     for vp in (
@@ -184,34 +219,101 @@ def run_verification(
     pools_p = art_root / "blind_query_pools.jsonl"
     manifest_p = art_root / "sampling_manifest.json"
     pool_by_key: Dict[str, Dict[str, Any]] = {}
+    pool_line_count = 0
     if pools_p.is_file():
-        for line in pools_p.read_text(encoding="utf-8").splitlines():
-            if line.strip():
+        for line_idx, line in enumerate(pools_p.read_text(encoding="utf-8").splitlines(), start=1):
+            if not line.strip():
+                continue
+            pool_line_count += 1
+            try:
                 pr = json.loads(line)
-                pool_by_key[pr["canonical_query_key"]] = pr
-                cov_map = pr.get("model_top1_covered") or {}
-                if not all(cov_map.values()):
-                    errors.append(f"Pool {pr.get('canonical_query_key')} truncated model top-1 predictions: {cov_map}")
+            except json.JSONDecodeError as exc:
+                errors.append(f"Invalid JSON in blind_query_pools.jsonl line {line_idx}: {exc}")
+                continue
+            if not isinstance(pr, dict):
+                errors.append(f"blind_query_pools.jsonl line {line_idx} is not an object")
+                continue
+            ck = pr.get("canonical_query_key")
+            if not isinstance(ck, str) or not ck.strip():
+                errors.append(f"blind_query_pools.jsonl line {line_idx} missing canonical_query_key")
+                continue
+            if ck in pool_by_key:
+                errors.append(f"Duplicate canonical_query_key in blind_query_pools.jsonl: {ck}")
+                continue
+            pool_by_key[ck] = pr
+            if require_codex_complete:
+                if not isinstance(pr.get("instruction_text"), str) or not pr.get("instruction_text"):
+                    errors.append(f"Pool {ck} missing non-empty instruction_text")
+                if not isinstance(pr.get("ref_image_path"), str) or not pr.get("ref_image_path"):
+                    errors.append(f"Pool {ck} missing non-empty ref_image_path")
+                cands = pr.get("candidates")
+                if not isinstance(cands, list) or not cands:
+                    errors.append(f"Pool {ck} missing non-empty candidates list")
+                else:
+                    seen_cids: Set[str] = set()
+                    for c_item in cands:
+                        if not isinstance(c_item, dict) or not c_item.get("image_id") or not c_item.get("image_path"):
+                            errors.append(f"Pool {ck} candidate missing image_id/image_path schema")
+                            break
+                        cid_str = str(c_item["image_id"])
+                        if cid_str in seen_cids:
+                            errors.append(f"Pool {ck} has duplicate candidate image_id={cid_str}")
+                            break
+                        seen_cids.add(cid_str)
+            cov_map = pr.get("model_top1_covered")
+            if not isinstance(cov_map, dict) or not cov_map or not all(cov_map.values()):
+                errors.append(f"Pool {ck} truncated/missing model_top1_covered: {cov_map}")
+            cov_noref = pr.get("model_top1_noref_covered")
+            if require_codex_complete:
+                if not isinstance(cov_noref, dict) or not all(cov_noref.values()):
+                    errors.append(f"Pool {ck} truncated/invalid model_top1_noref_covered: {cov_noref}")
+                elif pr.get("dataset") == "pinpoint" and not cov_noref:
+                    errors.append(f"PinPoint pool {ck} missing non-empty model_top1_noref_covered")
+        if require_codex_complete and pool_line_count == 0:
+            errors.append("blind_query_pools.jsonl is empty when require_codex_complete=True")
     elif require_codex_complete:
         errors.append(f"Missing sampling pools: {pools_p}")
 
+    manifest_total: Optional[int] = None
     if manifest_p.is_file():
-        manifest = json.loads(manifest_p.read_text(encoding="utf-8"))
-        if pool_by_key and len(pool_by_key) != int(manifest.get("total_unique_queries", -1)):
-            errors.append(f"sampling_manifest count {manifest.get('total_unique_queries')} != pools count {len(pool_by_key)}")
+        try:
+            manifest = json.loads(manifest_p.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            errors.append(f"Invalid JSON in sampling_manifest.json: {exc}")
+            manifest = {}
+        raw_tot = manifest.get("total_unique_queries")
+        if not isinstance(raw_tot, int) or raw_tot <= 0:
+            errors.append(f"sampling_manifest.json invalid total_unique_queries={raw_tot}")
+        else:
+            manifest_total = raw_tot
+            if (require_codex_complete or pools_p.is_file()) and len(pool_by_key) != manifest_total:
+                errors.append(f"sampling_manifest count {manifest_total} != pools count {len(pool_by_key)}")
     elif require_codex_complete:
         errors.append(f"Missing sampling manifest: {manifest_p}")
 
     rec_p = art_root / "codex_judge/codex_reconciled.jsonl"
     n_codex_assessed = 0
-    rec_keys = set()
+    rec_keys: Set[str] = set()
     if rec_p.is_file():
         lines = [l for l in rec_p.read_text(encoding="utf-8").splitlines() if l.strip()]
         if require_codex_complete and not lines:
             errors.append("codex_reconciled.jsonl is empty")
-        for line in lines:
-            row = json.loads(line)
+        for line_idx, line in enumerate(lines, start=1):
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError as exc:
+                errors.append(f"Invalid JSON in codex_reconciled.jsonl line {line_idx}: {exc}")
+                continue
+            if not isinstance(row, dict):
+                errors.append(f"codex_reconciled.jsonl line {line_idx} is not an object")
+                continue
             ck = row.get("canonical_query_key")
+            if not isinstance(ck, str) or not ck.strip():
+                errors.append(f"codex_reconciled.jsonl line {line_idx} missing canonical_query_key")
+                continue
+            if ck in rec_keys:
+                errors.append(f"Duplicate canonical_query_key in codex_reconciled.jsonl: {ck}")
+                continue
             rec_keys.add(ck)
             if row.get("human_verified") is not False:
                 errors.append(f"Codex record {ck} has human_verified != False")
@@ -221,12 +323,24 @@ def run_verification(
                 n_codex_assessed += 1
             elif require_codex_complete:
                 errors.append(f"Codex record {ck} judge_status != assessed ({row.get('judge_status')})")
+            cand_dict = row.get("candidates")
+            if not isinstance(cand_dict, dict) or (require_codex_complete and not cand_dict):
+                errors.append(f"Codex record {ck} has empty/non-dict candidates")
+                cand_dict = {}
+            elif require_codex_complete:
+                for cid_k, c_val in cand_dict.items():
+                    if not isinstance(c_val, dict) or "relevance" not in c_val:
+                        errors.append(f"Codex record {ck} candidate {cid_k} missing dict/relevance schema")
+                        break
             if ck in pool_by_key:
-                exp_cands = {c["image_id"] for c in pool_by_key[ck].get("candidates", [])}
-                got_cands = set((row.get("candidates") or {}).keys())
+                exp_cands = {str(c["image_id"]) for c in pool_by_key[ck].get("candidates", []) if isinstance(c, dict) and "image_id" in c}
+                got_cands = {str(k) for k in cand_dict.keys()}
                 if exp_cands != got_cands:
-                    errors.append(f"Codex record {ck} candidate mismatch vs pool: missing={sorted(exp_cands - got_cands)} extra={sorted(got_cands - exp_cands)}")
-        if require_codex_complete and pool_by_key:
+                    errors.append(
+                        f"Codex record {ck} candidate mismatch vs pool: "
+                        f"missing={sorted(exp_cands - got_cands)} extra={sorted(got_cands - exp_cands)}"
+                    )
+        if require_codex_complete:
             if rec_keys != set(pool_by_key.keys()):
                 errors.append(
                     f"codex_reconciled.jsonl query mismatch vs blind_query_pools: "
@@ -234,19 +348,98 @@ def run_verification(
                 )
             if n_codex_assessed != len(pool_by_key):
                 errors.append(f"n_codex_assessed={n_codex_assessed} != len(pools)={len(pool_by_key)}")
+            if manifest_total is not None and n_codex_assessed != manifest_total:
+                errors.append(f"n_codex_assessed={n_codex_assessed} != manifest.total_unique_queries={manifest_total}")
     else:
         if require_codex_complete:
             errors.append(f"Missing codex_reconciled.jsonl when require_codex_complete=True: {rec_p}")
         else:
             warnings.append("codex_reconciled.jsonl not yet generated")
 
+    # Input fingerprint & pass-level candidate coverage check against codex_calls.jsonl
+    calls_p = art_root / "codex_judge/codex_calls.jsonl"
+    if require_codex_complete:
+        if not calls_p.is_file():
+            errors.append(f"Missing codex_calls.jsonl for input fingerprint verification: {calls_p}")
+        elif pool_by_key:
+            latest_valid_by_qpb: Dict[str, Dict[str, Dict[int, Dict[str, Any]]]] = {}
+            latest_raw_by_qpb: Dict[str, Dict[str, Dict[int, Dict[str, Any]]]] = {}
+            src_hc: Dict[str, str] = {}
+            stg_hc: Dict[str, str] = {}
+            with tempfile.TemporaryDirectory(prefix="verify_codex_fp_") as fp_tmp:
+                fp_tmp_p = Path(fp_tmp)
+                for line in calls_p.read_text(encoding="utf-8").splitlines():
+                    if not line.strip():
+                        continue
+                    try:
+                        crec = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    if not crec.get("ok"):
+                        continue
+                    qkey = crec.get("canonical_query_key")
+                    p_id = crec.get("pass_id")
+                    b_idx = int(crec.get("batch_idx", 0))
+                    if not isinstance(qkey, str) or qkey not in pool_by_key or p_id not in ("A", "B", "C"):
+                        continue
+                    latest_raw_by_qpb.setdefault(qkey, {}).setdefault(p_id, {})[b_idx] = crec
+                    if verify_call_record_against_pool(
+                        crec,
+                        pool_by_key[qkey],
+                        src_hc,
+                        stg_hc,
+                        fp_tmp_p,
+                        require_fingerprints=True,
+                    ):
+                        latest_valid_by_qpb.setdefault(qkey, {}).setdefault(p_id, {})[b_idx] = crec
+                    else:
+                        # Remove stale previous entry for same slot if overwritten
+                        latest_valid_by_qpb.get(qkey, {}).get(p_id, {}).pop(b_idx, None)
+            for qkey, p_row in sorted(pool_by_key.items()):
+                exp_cands = {str(c["image_id"]) for c in p_row.get("candidates", []) if isinstance(c, dict) and "image_id" in c}
+                for req_pass in ("A", "B"):
+                    valid_batches = latest_valid_by_qpb.get(qkey, {}).get(req_pass, {})
+                    raw_batches = latest_raw_by_qpb.get(qkey, {}).get(req_pass, {})
+                    covered_cids: Set[str] = set()
+                    for crec in valid_batches.values():
+                        covered_cids.update(str(v) for v in (crec.get("blind_to_real") or {}).values())
+                    if covered_cids != exp_cands:
+                        if raw_batches and not valid_batches:
+                            errors.append(
+                                f"Codex {qkey} pass {req_pass} failed input fingerprint verification "
+                                f"(stale/mismatched hashes or config)"
+                            )
+                        else:
+                            errors.append(
+                                f"Codex {qkey} pass {req_pass} fingerprint-verified candidate coverage mismatch: "
+                                f"missing={sorted(exp_cands - covered_cids)}"
+                            )
+                # Also verify active Pass C (if present) is fingerprint-compatible
+                raw_c = latest_raw_by_qpb.get(qkey, {}).get("C", {})
+                valid_c = latest_valid_by_qpb.get(qkey, {}).get("C", {})
+                stale_c = set(raw_c.keys()) - set(valid_c.keys())
+                if stale_c:
+                    errors.append(f"Codex {qkey} pass C batches {sorted(stale_c)} failed input fingerprint verification")
+
     prov_p = doc_root / "codex_provenance.json"
-    if require_codex_complete and prov_p.is_file():
-        prov = json.loads(prov_p.read_text(encoding="utf-8"))
-        if prov.get("human_verified") is not False or prov.get("label_source") != LABEL_SOURCE_CODEX:
-            errors.append("codex_provenance.json boundary invalid")
-        if int(prov.get("summary", {}).get("n_queries_assessed", -1)) != n_codex_assessed:
-            errors.append("codex_provenance.json n_queries_assessed mismatch vs codex_reconciled.jsonl")
+    if require_codex_complete:
+        if not prov_p.is_file():
+            errors.append(f"Missing codex_provenance.json: {prov_p}")
+        else:
+            prov = json.loads(prov_p.read_text(encoding="utf-8"))
+            if prov.get("human_verified") is not False or prov.get("label_source") != LABEL_SOURCE_CODEX:
+                errors.append("codex_provenance.json boundary invalid")
+            if prov.get("judge_requested") != "codex 6.1-sol-high" or prov.get("reasoning_effort_requested") != "high":
+                errors.append(
+                    f"codex_provenance.json judge/reasoning mismatch: "
+                    f"{prov.get('judge_requested')} / {prov.get('reasoning_effort_requested')}"
+                )
+            prov_n = prov.get("summary", {}).get("n_queries_assessed")
+            if prov_n != n_codex_assessed or (manifest_total is not None and prov_n != manifest_total):
+                errors.append(
+                    f"codex_provenance.json n_queries_assessed={prov_n} mismatch vs "
+                    f"reconciled={n_codex_assessed} / manifest={manifest_total}"
+                )
 
     # 6. Secret scan across committable files (skip docs/code only when custom tmp_path docs_root passed)
     scan_roots = [doc_root]

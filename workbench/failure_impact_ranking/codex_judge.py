@@ -647,24 +647,34 @@ def run_batch_judging(
             inst_hash = sha256_bytes(inst_text.encode("utf-8"))
             ref_src_hash = _file_sha256_cached(ref_path, src_hash_cache)
 
-            # Partition into batch 0 (first 5, identical seed & order to v1) and overflow batch 1 (candidates 6+)
-            head_cands = cands[:5]
-            overflow_cands = cands[5:]
-            n_batches_total = 1 + (1 if overflow_cands else 0)
+            # Use explicit candidate_batches when present (preserves existing batch 0 & 1 exact partitions
+            # while placing newly added noref candidates cleanly into overflow batch 1/2).
+            cand_by_id = {c["image_id"]: c for c in cands}
+            if q.get("candidate_batches"):
+                raw_batches: List[List[Dict[str, Any]]] = [
+                    [cand_by_id[str(cid)] for cid in b_ids if str(cid) in cand_by_id]
+                    for b_ids in q["candidate_batches"]
+                    if b_ids
+                ]
+            else:
+                raw_batches = [cands[i : i + 5] for i in range(0, len(cands), 5)]
+            if not raw_batches:
+                raw_batches = [[]]
+            n_batches_total = len(raw_batches)
 
-            head_ord_a = _order_subpool(head_cands, q["canonical_query_key"], "A", "", None)
-            head_ids_a = [x["image_id"] for x in head_ord_a]
-            over_ord_a = _order_subpool(overflow_cands, q["canonical_query_key"], "A", "|b1", None)
-            over_ids_a = [x["image_id"] for x in over_ord_a]
+            ord_a_by_b: List[Tuple[List[Dict[str, Any]], List[str]]] = []
+            for b_num, sub_list in enumerate(raw_batches):
+                salt = "" if b_num == 0 else f"|b{b_num}"
+                oa = _order_subpool(sub_list, q["canonical_query_key"], "A", salt, None)
+                ord_a_by_b.append((oa, [x["image_id"] for x in oa]))
 
             for p_id in passes:
-                batches_for_pass: List[Tuple[int, List[Dict[str, Any]]]] = [
-                    (0, head_ord_a if p_id == "A" else _order_subpool(head_cands, q["canonical_query_key"], p_id, "", head_ids_a))
-                ]
-                if overflow_cands:
-                    batches_for_pass.append(
-                        (1, over_ord_a if p_id == "A" else _order_subpool(overflow_cands, q["canonical_query_key"], p_id, "|b1", over_ids_a))
-                    )
+                batches_for_pass: List[Tuple[int, List[Dict[str, Any]]]] = []
+                for b_num, sub_list in enumerate(raw_batches):
+                    salt = "" if b_num == 0 else f"|b{b_num}"
+                    oa, oa_ids = ord_a_by_b[b_num]
+                    chunk = oa if p_id == "A" else _order_subpool(sub_list, q["canonical_query_key"], p_id, salt, oa_ids)
+                    batches_for_pass.append((b_num, chunk))
 
                 for batch_num, chunk in batches_for_pass:
                     if filter_qkey_batches is not None and (q["canonical_query_key"], batch_num) not in filter_qkey_batches:
@@ -880,29 +890,196 @@ def _majority_label(vals: Sequence[str], uncertain_label: str = "uncertain") -> 
     return (clean[0], "single_pass") if clean else (uncertain_label, "missing")
 
 
+def verify_call_record_against_pool(
+    rec: Dict[str, Any],
+    pool_row: Dict[str, Any],
+    src_hash_cache: Dict[str, str],
+    staged_hash_cache: Dict[str, str],
+    verify_tmp_p: Path,
+    *,
+    require_fingerprints: bool = False,
+) -> bool:
+    """Ensure a raw Codex call record matches the current pool's instruction, images, candidates, and config."""
+    if not rec.get("ok"):
+        return False
+    if rec.get("canonical_query_key") != pool_row.get("canonical_query_key"):
+        return False
+    pass_id = rec.get("pass_id")
+    if pass_id not in ("A", "B", "C"):
+        return False
+
+    # Config/prompt version guard if fields are present (or required)
+    if rec.get("model_slug_requested") is not None and rec.get("model_slug_requested") != CODEX_MODEL_SLUG:
+        return False
+    if rec.get("reasoning_effort_requested") is not None and rec.get("reasoning_effort_requested") != CODEX_REASONING_EFFORT:
+        return False
+    if rec.get("prompt_version") is not None and rec.get("prompt_version") != PROMPT_VERSION:
+        return False
+
+    b2r = rec.get("blind_to_real") or {}
+    out = rec.get("output") or {}
+    cand_by_id = {str(c["image_id"]): c for c in pool_row.get("candidates", [])}
+    if not b2r or not isinstance(out.get("candidates"), list):
+        return False
+    if any(str(real_id) not in cand_by_id for real_id in b2r.values()):
+        return False
+    if any(c.get("candidate_id_blind") not in b2r for c in out["candidates"]):
+        return False
+
+    inst_text = pool_row.get("instruction_text", "")
+    exp_inst_hash = sha256_bytes(inst_text.encode("utf-8"))
+    ref_path = Path(str(pool_row.get("ref_image_path", "")))
+    files_exist = ref_path.is_file() and all(
+        Path(str(cand_by_id[str(rid)]["image_path"])).is_file()
+        for rid in b2r.values()
+    )
+    enforce_hashes = require_fingerprints or files_exist
+
+    # Sort c_1..c_k deterministically
+    ordered_pairs = sorted(
+        ((str(cb), str(rid)) for cb, rid in b2r.items()),
+        key=lambda kv: (int(kv[0].split("_")[1]) if "_" in kv[0] and kv[0].split("_")[1].isdigit() else 0, kv[0]),
+    )
+    cids_blind_list = [cb for cb, _ in ordered_pairs]
+    ordered_rids = [rid for _, rid in ordered_pairs]
+
+    # Check v2 source content hashes if present
+    has_v2_hashes = all(rec.get(k) is not None for k in ("instruction_sha256", "ref_src_sha256", "candidate_src_sha256s"))
+    if rec.get("instruction_sha256") is not None and rec.get("instruction_sha256") != exp_inst_hash:
+        return False
+    if files_exist and rec.get("ref_src_sha256") is not None:
+        if rec["ref_src_sha256"] != _file_sha256_cached(ref_path, src_hash_cache):
+            return False
+    if files_exist and rec.get("candidate_src_sha256s") is not None:
+        exp_csrc = [_file_sha256_cached(Path(str(cand_by_id[rid]["image_path"])), src_hash_cache) for rid in ordered_rids]
+        if list(rec["candidate_src_sha256s"]) != exp_csrc:
+            return False
+
+    # Check staged v1 hashes (prompt_sha256 + ref_sha256 + candidate_sha256s) whenever present or v2 missing
+    mapping_lines = ["- Image 1 (ref.jpg): REFERENCE IMAGE (original image before edit)."]
+    for idx, cb in enumerate(cids_blind_list, start=2):
+        mapping_lines.append(f"- Image {idx} ({cb}.jpg): CANDIDATE {cb}.")
+    exp_prompt = build_judge_prompt(
+        query_id_blind=str(pool_row.get("query_id_blind", "")),
+        pass_id=str(pass_id),
+        instruction_text=inst_text,
+        candidate_ids_blind=cids_blind_list,
+        image_mapping_desc="\n".join(mapping_lines),
+        is_adjudication=(pass_id == "C"),
+    )
+    exp_prompt_hash = sha256_bytes(exp_prompt.encode("utf-8"))
+    has_v1_hashes = all(rec.get(k) is not None for k in ("prompt_sha256", "ref_sha256", "candidate_sha256s"))
+    if not has_v2_hashes:
+        if rec.get("prompt_sha256") is not None and rec["prompt_sha256"] != exp_prompt_hash:
+            return False
+        if files_exist and rec.get("ref_sha256") is not None:
+            if rec["ref_sha256"] != _staged_sha256_cached(ref_path, staged_hash_cache, verify_tmp_p):
+                return False
+        if files_exist and rec.get("candidate_sha256s") is not None:
+            stored_ch = rec["candidate_sha256s"]
+            if len(stored_ch) != len(ordered_pairs) or any(
+                stored_ch.get(cb) != _staged_sha256_cached(Path(str(cand_by_id[rid]["image_path"])), staged_hash_cache, verify_tmp_p)
+                for cb, rid in ordered_pairs
+            ):
+                return False
+
+    if enforce_hashes and not (has_v2_hashes or has_v1_hashes):
+        return False
+    return True
+
+
 def reconcile_codex_judgments(
     pools_jsonl: Path,
     calls_jsonl: Path,
     out_reconciled_jsonl: Path,
     run_pass_c_fn: Optional[Any] = None,
+    require_fingerprints: bool = False,
 ) -> Dict[str, Any]:
-    """Unblind and reconcile Pass A, B (and Pass C when needed) per canonical query and candidate."""
+    """Unblind and reconcile ONLY revision-compatible Pass A, B, and Pass C calls per pool."""
     pools = {
         r["canonical_query_key"]: r
         for r in (json.loads(l) for l in pools_jsonl.read_text(encoding="utf-8").splitlines() if l.strip())
     }
 
-    # Index latest ok record per (canonical_query_key, pass_id, batch_idx)
     calls_by_q: Dict[str, Dict[str, Dict[int, Dict[str, Any]]]] = defaultdict(lambda: defaultdict(dict))
     raw_calls: List[Dict[str, Any]] = []
-    if calls_jsonl.is_file():
+    rejected_stale_or_mismatch = 0
+
+    def _load_compatible_calls(tmp_dir: Path) -> None:
+        nonlocal rejected_stale_or_mismatch
+        calls_by_q.clear()
+        raw_calls.clear()
+        rejected_stale_or_mismatch = 0
+        if not calls_jsonl.is_file():
+            return
+        src_hc: Dict[str, str] = {}
+        stg_hc: Dict[str, str] = {}
         for line in calls_jsonl.read_text(encoding="utf-8").splitlines():
             if not line.strip():
                 continue
             rec = json.loads(line)
             raw_calls.append(rec)
-            if rec.get("ok"):
-                calls_by_q[rec["canonical_query_key"]][rec["pass_id"]][int(rec.get("batch_idx", 0))] = rec
+            if not rec.get("ok"):
+                continue
+            qkey = rec.get("canonical_query_key")
+            p_row = pools.get(qkey)
+            if p_row is None:
+                rejected_stale_or_mismatch += 1
+                continue
+            if not verify_call_record_against_pool(
+                rec, p_row, src_hc, stg_hc, tmp_dir, require_fingerprints=require_fingerprints
+            ):
+                rejected_stale_or_mismatch += 1
+                continue
+            calls_by_q[qkey][rec["pass_id"]][int(rec.get("batch_idx", 0))] = rec
+
+    with tempfile.TemporaryDirectory(prefix="codex_reconcile_verify_") as rec_tmp:
+        rec_tmp_p = Path(rec_tmp)
+        _load_compatible_calls(rec_tmp_p)
+
+        # Check A vs B disagreements per revision-compatible (query, batch_idx)
+        disagreed_pairs: List[Tuple[str, int]] = []
+        for qkey in sorted(pools.keys()):
+            batches_a = calls_by_q.get(qkey, {}).get("A", {})
+            batches_b = calls_by_q.get(qkey, {}).get("B", {})
+            batches_c = calls_by_q.get(qkey, {}).get("C", {})
+            for b_idx in sorted(set(batches_a.keys()) & set(batches_b.keys())):
+                if b_idx in batches_c:
+                    continue
+                rec_a = batches_a[b_idx]
+                rec_b = batches_b[b_idx]
+                out_a = rec_a["output"]
+                out_b = rec_b["output"]
+                needs_c = (out_a["instruction_status"] != out_b["instruction_status"])
+                if not needs_c:
+                    ca_by_real = {
+                        rec_a["blind_to_real"][c["candidate_id_blind"]]: c for c in out_a["candidates"]
+                    }
+                    cb_by_real = {
+                        rec_b["blind_to_real"][c["candidate_id_blind"]]: c for c in out_b["candidates"]
+                    }
+                    for cid in set(ca_by_real.keys()) & set(cb_by_real.keys()):
+                        ca = ca_by_real[cid]
+                        cb = cb_by_real[cid]
+                        if ca["relevance"] != cb["relevance"]:
+                            needs_c = True
+                            break
+                        obs_a = {ob["failure_id"]: ob["status"] for ob in ca["observations"]}
+                        obs_b = {ob["failure_id"]: ob["status"] for ob in cb["observations"]}
+                        for fid in set(obs_a.keys()) | set(obs_b.keys()):
+                            sa = obs_a.get(fid)
+                            sb = obs_b.get(fid)
+                            if sa != sb and ("present" in (sa, sb) or "absent" in (sa, sb)):
+                                needs_c = True
+                                break
+                        if needs_c:
+                            break
+                if needs_c:
+                    disagreed_pairs.append((qkey, b_idx))
+
+        if disagreed_pairs and run_pass_c_fn is not None:
+            run_pass_c_fn(disagreed_pairs)
+            _load_compatible_calls(rec_tmp_p)
 
     def _collect_pass_map(qkey: str, pid: str) -> Optional[Dict[str, Any]]:
         batches = calls_by_q.get(qkey, {}).get(pid, {})
@@ -940,59 +1117,6 @@ def reconcile_codex_judgments(
             "possible_annotation_ambiguity": any(pool_ambig),
             "candidates": cand_map,
         }
-
-    # Check A vs B disagreements per (query, batch_idx) so newly added overflow batches also get Pass C
-    disagreed_pairs: List[Tuple[str, int]] = []
-    for qkey in sorted(pools.keys()):
-        batches_a = calls_by_q.get(qkey, {}).get("A", {})
-        batches_b = calls_by_q.get(qkey, {}).get("B", {})
-        batches_c = calls_by_q.get(qkey, {}).get("C", {})
-        for b_idx in sorted(set(batches_a.keys()) & set(batches_b.keys())):
-            if b_idx in batches_c:
-                continue
-            rec_a = batches_a[b_idx]
-            rec_b = batches_b[b_idx]
-            out_a = rec_a["output"]
-            out_b = rec_b["output"]
-            needs_c = (out_a["instruction_status"] != out_b["instruction_status"])
-            if not needs_c:
-                ca_by_real = {
-                    rec_a["blind_to_real"][c["candidate_id_blind"]]: c for c in out_a["candidates"]
-                }
-                cb_by_real = {
-                    rec_b["blind_to_real"][c["candidate_id_blind"]]: c for c in out_b["candidates"]
-                }
-                for cid in set(ca_by_real.keys()) & set(cb_by_real.keys()):
-                    ca = ca_by_real[cid]
-                    cb = cb_by_real[cid]
-                    if ca["relevance"] != cb["relevance"]:
-                        needs_c = True
-                        break
-                    obs_a = {ob["failure_id"]: ob["status"] for ob in ca["observations"]}
-                    obs_b = {ob["failure_id"]: ob["status"] for ob in cb["observations"]}
-                    for fid in set(obs_a.keys()) | set(obs_b.keys()):
-                        sa = obs_a.get(fid)
-                        sb = obs_b.get(fid)
-                        if sa != sb and ("present" in (sa, sb) or "absent" in (sa, sb)):
-                            needs_c = True
-                            break
-                    if needs_c:
-                        break
-            if needs_c:
-                disagreed_pairs.append((qkey, b_idx))
-
-    if disagreed_pairs and run_pass_c_fn is not None:
-        run_pass_c_fn(disagreed_pairs)
-        # Reload calls_jsonl after Pass C
-        calls_by_q.clear()
-        raw_calls.clear()
-        for line in calls_jsonl.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            rec = json.loads(line)
-            raw_calls.append(rec)
-            if rec.get("ok"):
-                calls_by_q[rec["canonical_query_key"]][rec["pass_id"]][int(rec.get("batch_idx", 0))] = rec
 
     # Reconcile all queries
     reconciled_rows: List[Dict[str, Any]] = []
@@ -1184,6 +1308,7 @@ def reconcile_codex_judgments(
         "raw_calls_total": len(raw_calls),
         "raw_calls_ok": sum(1 for r in raw_calls if r.get("ok")),
         "raw_calls_err": sum(1 for r in raw_calls if not r.get("ok")),
+        "rejected_stale_or_mismatch_calls": rejected_stale_or_mismatch,
     }
     return summary
 
@@ -1287,7 +1412,7 @@ def run_c_and_finalize_reconciliation(max_workers: int = 2) -> Dict[str, Any]:
         if res.get("stopped_due_to_quota"):
             raise RuntimeError(f"Pass C stopped due to quota: {res.get('quota_error')}")
 
-    rec_summary = reconcile_codex_judgments(pools_p, calls_p, rec_p, run_pass_c_fn=_run_c)
+    rec_summary = reconcile_codex_judgments(pools_p, calls_p, rec_p, run_pass_c_fn=_run_c, require_fingerprints=True)
     schema_p = judge_dir / "judge_output_schema.json"
 
     prov = {
