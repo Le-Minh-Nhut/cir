@@ -292,7 +292,7 @@ _RW_SPECS: Dict[str, Dict[str, Any]] = {
         "paper_keys": ["TEMA", "SPRC", "ENCODER"],
         "coverage_type": "aggregate_only",
         "coverage_note": "Existing multi-clause CIR papers do not systematically test AB vs BA clause-order symmetry on balanced attribute families.",
-        "supported_gaps": "In our balanced FIQ J08 audit (n=44x2), AB-BA gap was statistically null (p=0.37..1.00), showing earlier uncalibrated asymmetric drops were confounded by attribute family.",
+        "supported_gaps": "In our balanced FIQ J08 audit (n=40 per order), AB vs BA clause-order contrast showed wide confidence intervals and did not reach significance (p=0.37..1.00; inconclusive rather than proven zero effect), showing earlier uncalibrated asymmetric drops were confounded by attribute family.",
         "unverified_hypotheses": "Whether order primacy emerges only for >2 clauses or long free-form instructions.",
         "overlap_note": "Low direct prior work; closely entangled with F04 multi-constraint interference.",
         "feasibility_tier": "medium",
@@ -391,7 +391,7 @@ _RW_SPECS: Dict[str, Dict[str, Any]] = {
         "paper_keys": ["PinPoint", "GME", "SEARLE_CIRCO"],
         "coverage_type": "partial_or_proxy",
         "coverage_note": "PinPoint evaluates 109.6k scale; CIRCO introduces multi-positive open-domain retrieval; neither isolates rare-positive (1-2 pos) collapse.",
-        "supported_gaps": "Scaling PinPoint 8.6k -> 109.6k drops GME-2B noref mAP@10 from 35.14% to 22.49%; E03 rarity nesting shows 1-2 positive queries suffer 0-13.8% R@1 vs 11.8-32.3% for >5 positives.",
+        "supported_gaps": "Scaling PinPoint 8.6k -> 109.6k drops GME-2B noref mAP@10 from 35.14% to 22.49%; E03 rarity nesting across all 16 specialists shows 1-2 positive queries suffer 0.00%-13.79% R@1 vs 1.95%-32.27% for >5 positives (clvcnet=1.95%, dcnet=2.29%, up to conesep/intent=32.27%).",
         "unverified_hypotheses": "Distractor collision vs known-qrel incompleteness inflating apparent rarity penalty.",
         "overlap_note": "Moderate overlap with large-scale ANN/dense retrieval literature; rare-positive CIR scaling remains under-studied.",
         "feasibility_tier": "high",
@@ -402,7 +402,7 @@ _RW_SPECS: Dict[str, Dict[str, Any]] = {
         "paper_keys": ["CSLS", "PinPoint"],
         "coverage_type": "aggregate_only",
         "coverage_note": "CSLS (ICLR 2018) mitigates hubness in word translation; CIR papers rarely report hubness concentration or non-transductive CSLS behavior.",
-        "supported_gaps": "Non-transductive CSLS (k=10) yields small gains (+0.34pp) on 14/16 specialists on dense FashionIQ, but slightly hurts GME-2B on EDIR (-0.90pp) and PinPoint (-1.65pp raw).",
+        "supported_gaps": "CSLS (k=10) yields small gains (+0.34pp) on 14/16 specialists on dense FashionIQ under transductive_val_gallery (strict_nontransductive=false), while strict non-transductive CSLS slightly hurts GME-2B on EDIR (-0.90pp) and PinPoint (-1.65pp raw, -0.15pp noref).",
         "unverified_hypotheses": "Why dense single-domain FIQ exhibits hubness remediable by CSLS while sparse open-domain EDIR/PP does not.",
         "overlap_note": "High overlap in general metric-learning/NLP hubness; low direct overlap in modern MLLM CIR.",
         "feasibility_tier": "high",
@@ -605,7 +605,7 @@ def build_and_save_related_work_matrix() -> Dict[str, Any]:
         "feasibility_tier", "feasibility_measured_facts", "feasibility_estimates_and_risks",
     ]
     with csv_path.open("w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fieldnames)
+        w = csv.DictWriter(fh, fieldnames=fieldnames, lineterminator="\n")
         w.writeheader()
         for r in rows:
             w.writerow({k: r[k] for k in fieldnames})

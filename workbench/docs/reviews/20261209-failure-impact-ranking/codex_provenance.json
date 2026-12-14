@@ -1,7 +1,8 @@
 {
-  "schema_version": "1.0.0",
-  "generated_utc": "2026-12-12T12:42:53Z",
-  "codex_cli_version": "codex-cli 0.175.0",
+  "schema_version": "2.0.0",
+  "annotation_mode": "dense_v2",
+  "generated_utc": "2026-12-14T01:32:21Z",
+  "codex_cli_version": "codex-cli 0.177.3",
   "judge_requested": "codex 6.1-sol-high",
   "model_slug_requested": "gpt-6.1-sol",
   "reasoning_effort_requested": "high",
@@ -9,23 +10,596 @@
   "model_verification_note": "requested_config_verified_only_served_model_not_reported_by_cli",
   "label_source": "ai_codex_6_1_sol_high",
   "human_verified": false,
-  "prompt_version": "codex_judge_v1.0",
-  "schema_sha256": "7dc7bcc1e3fc8349f94bdc70d2da7b593c28a17dfbd0f8cec10b340030cbbd80",
-  "command_template_redacted": "codex exec -m gpt-6.1-sol -c model_reasoning_effort=\"high\" -s read-only --ephemeral --skip-git-repo-check -C <empty_sandbox> --output-schema <schema.json> --json -o <out.json> -i <ref.jpg> [-i <c_k.jpg> ...] -",
-  "max_workers": 2,
+  "prompt_version": "codex_judge_dense_v2.0",
+  "batch_policy": "balanced_max5_v2",
+  "max_batch_size": 5,
+  "seed": 20261213,
+  "schema_sha256": "b4170c165917ab7a7fa430f43775ce1c6ef67ecacb5db0cbe55b2454dc6ea99a",
+  "command_template_redacted": "codex exec -m gpt-6.1-sol -c model_reasoning_effort=\"high\" -s read-only --ephemeral --skip-git-repo-check -C <empty_sandbox> --output-schema <dense_output_schema.json> --json -o <out.json> -i <ref.jpg> [-i <c_k.jpg> ...] -",
+  "max_workers": 4,
+  "plan_stats": {
+    "n_representative_queries": 180,
+    "by_dataset": {
+      "edir": 60,
+      "fashioniq": 60,
+      "pinpoint": 60
+    },
+    "total_unique_query_candidate_pairs": 895,
+    "batch_policy": "balanced_max5_v2",
+    "max_batch_size": 5,
+    "batches_per_pass": 239,
+    "expected_ab_calls": 478,
+    "batch_size_distribution": {
+      "3": 93,
+      "4": 114,
+      "5": 32
+    },
+    "single_candidate_batches": 0,
+    "codes_per_candidate": 19,
+    "total_dense_code_cells": 17005
+  },
   "summary": {
-    "n_queries_total": 300,
-    "n_queries_assessed": 300,
-    "n_pass_c_adjudicated": 224,
-    "n_order_sensitive_queries": 231,
-    "pass_ab_relevance_pairs": 1492,
-    "pass_ab_relevance_agree": 1353,
-    "pass_ab_relevance_agreement_rate": 0.9068,
-    "pass_ab_relevance_cohens_kappa": 0.8466,
+    "annotation_mode": "dense_v2",
+    "batch_policy": "balanced_max5_v2",
+    "max_batch_size": 5,
+    "seed": 20261213,
+    "n_queries_total": 180,
+    "n_queries_assessed": 180,
+    "n_queries_incomplete": 0,
+    "total_missing_cells": 0,
+    "batches_per_pass": 239,
+    "n_batches_disagreed_ab": 205,
+    "batch_pass_c_trigger_rate": 0.8577,
+    "n_pass_c_adjudicated_queries": 157,
+    "n_order_sensitive_queries": 157,
+    "pass_ab_relevance_pairs": 895,
+    "pass_ab_relevance_agree": 773,
+    "pass_ab_relevance_agreement_rate": 0.8637,
+    "pass_ab_relevance_cohens_kappa": 0.7773,
     "actual_models_observed": null,
-    "raw_calls_total": 1154,
-    "raw_calls_ok": 1129,
-    "raw_calls_err": 25,
-    "rejected_stale_or_mismatch_calls": 0
+    "raw_calls_total": 683,
+    "raw_calls_ok": 683,
+    "raw_calls_err": 0,
+    "total_retries_logged": 0,
+    "rejected_stale_or_mismatch_calls": 0,
+    "rejected_reasons": {},
+    "missing_required_pass_c_count": 0,
+    "missing_required_pass_c_pairs": [],
+    "verification_tiers": {
+      "dense_v3_source_verified": 683
+    },
+    "per_failure_ab_agreement": {
+      "F01": {
+        "n_pairs": 895,
+        "exact_agreement_rate": 0.9888,
+        "positive_agreement_rate": 0.8837,
+        "n_positive_both": 38,
+        "n_positive_union": 43,
+        "uncertain_either_rate": 0.0223,
+        "pass_c_trigger_rate": 0.0112,
+        "cohens_kappa": 0.9526,
+        "reconciled_status_counts": {
+          "present": 39,
+          "not_applicable": 779,
+          "absent": 58,
+          "uncertain": 19
+        }
+      },
+      "F02": {
+        "n_pairs": 895,
+        "exact_agreement_rate": 0.9788,
+        "positive_agreement_rate": 0.931,
+        "n_positive_both": 81,
+        "n_positive_union": 87,
+        "uncertain_either_rate": 0.0112,
+        "pass_c_trigger_rate": 0.0212,
+        "cohens_kappa": 0.9024,
+        "reconciled_status_counts": {
+          "absent": 793,
+          "present": 82,
+          "not_applicable": 13,
+          "uncertain": 7
+        }
+      },
+      "F03": {
+        "n_pairs": 895,
+        "exact_agreement_rate": 0.8939,
+        "positive_agreement_rate": 0.7764,
+        "n_positive_both": 184,
+        "n_positive_union": 237,
+        "uncertain_either_rate": 0.1006,
+        "pass_c_trigger_rate": 0.1061,
+        "cohens_kappa": 0.766,
+        "reconciled_status_counts": {
+          "absent": 629,
+          "present": 209,
+          "uncertain": 57
+        }
+      },
+      "F04": {
+        "n_pairs": 895,
+        "exact_agreement_rate": 0.8771,
+        "positive_agreement_rate": 0.8116,
+        "n_positive_both": 224,
+        "n_positive_union": 276,
+        "uncertain_either_rate": 0.181,
+        "pass_c_trigger_rate": 0.1229,
+        "cohens_kappa": 0.8288,
+        "reconciled_status_counts": {
+          "present": 256,
+          "not_applicable": 332,
+          "absent": 187,
+          "uncertain": 120
+        }
+      },
+      "F05": {
+        "n_pairs": 895,
+        "exact_agreement_rate": 0.8536,
+        "positive_agreement_rate": 0.0435,
+        "n_positive_both": 1,
+        "n_positive_union": 23,
+        "uncertain_either_rate": 0.0235,
+        "pass_c_trigger_rate": 0.1464,
+        "cohens_kappa": 0.6598,
+        "reconciled_status_counts": {
+          "absent": 636,
+          "not_applicable": 236,
+          "present": 14,
+          "uncertain": 9
+        }
+      },
+      "F06": {
+        "n_pairs": 895,
+        "exact_agreement_rate": 0.9151,
+        "positive_agreement_rate": 0.757,
+        "n_positive_both": 81,
+        "n_positive_union": 107,
+        "uncertain_either_rate": 0.0894,
+        "pass_c_trigger_rate": 0.0849,
+        "cohens_kappa": 0.8644,
+        "reconciled_status_counts": {
+          "present": 93,
+          "absent": 301,
+          "not_applicable": 445,
+          "uncertain": 56
+        }
+      },
+      "F07": {
+        "n_pairs": 895,
+        "exact_agreement_rate": 0.9508,
+        "positive_agreement_rate": 0.8182,
+        "n_positive_both": 63,
+        "n_positive_union": 77,
+        "uncertain_either_rate": 0.0916,
+        "pass_c_trigger_rate": 0.0492,
+        "cohens_kappa": 0.906,
+        "reconciled_status_counts": {
+          "not_applicable": 589,
+          "absent": 180,
+          "present": 72,
+          "uncertain": 54
+        }
+      },
+      "F08": {
+        "n_pairs": 895,
+        "exact_agreement_rate": 0.9274,
+        "positive_agreement_rate": 0.7312,
+        "n_positive_both": 68,
+        "n_positive_union": 93,
+        "uncertain_either_rate": 0.0514,
+        "pass_c_trigger_rate": 0.0726,
+        "cohens_kappa": 0.8073,
+        "reconciled_status_counts": {
+          "not_applicable": 707,
+          "absent": 76,
+          "present": 80,
+          "uncertain": 32
+        }
+      },
+      "F09": {
+        "n_pairs": 895,
+        "exact_agreement_rate": 0.9944,
+        "positive_agreement_rate": 0.7895,
+        "n_positive_both": 15,
+        "n_positive_union": 19,
+        "uncertain_either_rate": 0.0011,
+        "pass_c_trigger_rate": 0.0056,
+        "cohens_kappa": 0.9172,
+        "reconciled_status_counts": {
+          "not_applicable": 862,
+          "absent": 14,
+          "present": 19
+        }
+      },
+      "F10": {
+        "n_pairs": 895,
+        "exact_agreement_rate": 0.9061,
+        "positive_agreement_rate": 0.8342,
+        "n_positive_both": 161,
+        "n_positive_union": 193,
+        "uncertain_either_rate": 0.1106,
+        "pass_c_trigger_rate": 0.0939,
+        "cohens_kappa": 0.8555,
+        "reconciled_status_counts": {
+          "present": 172,
+          "absent": 195,
+          "uncertain": 74,
+          "not_applicable": 454
+        }
+      },
+      "F12": {
+        "n_pairs": 895,
+        "exact_agreement_rate": 0.9866,
+        "positive_agreement_rate": 0.9459,
+        "n_positive_both": 35,
+        "n_positive_union": 37,
+        "uncertain_either_rate": 0.0101,
+        "pass_c_trigger_rate": 0.0134,
+        "cohens_kappa": 0.9426,
+        "reconciled_status_counts": {
+          "not_applicable": 782,
+          "absent": 73,
+          "present": 35,
+          "uncertain": 5
+        }
+      },
+      "F13": {
+        "n_pairs": 895,
+        "exact_agreement_rate": 0.9341,
+        "positive_agreement_rate": 0.7742,
+        "n_positive_both": 72,
+        "n_positive_union": 93,
+        "uncertain_either_rate": 0.0894,
+        "pass_c_trigger_rate": 0.0659,
+        "cohens_kappa": 0.8504,
+        "reconciled_status_counts": {
+          "not_applicable": 649,
+          "uncertain": 56,
+          "absent": 106,
+          "present": 84
+        }
+      },
+      "F20": {
+        "n_pairs": 895,
+        "exact_agreement_rate": 0.9721,
+        "positive_agreement_rate": 0.6364,
+        "n_positive_both": 14,
+        "n_positive_union": 22,
+        "uncertain_either_rate": 0.019,
+        "pass_c_trigger_rate": 0.0279,
+        "cohens_kappa": 0.8705,
+        "reconciled_status_counts": {
+          "absent": 80,
+          "not_applicable": 789,
+          "uncertain": 7,
+          "present": 19
+        }
+      },
+      "F21": {
+        "n_pairs": 895,
+        "exact_agreement_rate": 0.8603,
+        "positive_agreement_rate": 0.6518,
+        "n_positive_both": 73,
+        "n_positive_union": 112,
+        "uncertain_either_rate": 0.0246,
+        "pass_c_trigger_rate": 0.1397,
+        "cohens_kappa": 0.7667,
+        "reconciled_status_counts": {
+          "not_applicable": 437,
+          "absent": 350,
+          "present": 91,
+          "uncertain": 17
+        }
+      },
+      "F22": {
+        "n_pairs": 895,
+        "exact_agreement_rate": 0.9732,
+        "positive_agreement_rate": 0.3636,
+        "n_positive_both": 4,
+        "n_positive_union": 11,
+        "uncertain_either_rate": 0.0112,
+        "pass_c_trigger_rate": 0.0268,
+        "cohens_kappa": 0.9369,
+        "reconciled_status_counts": {
+          "not_applicable": 244,
+          "absent": 637,
+          "present": 8,
+          "uncertain": 6
+        }
+      },
+      "F23": {
+        "n_pairs": 895,
+        "exact_agreement_rate": 1.0,
+        "positive_agreement_rate": null,
+        "n_positive_both": 0,
+        "n_positive_union": 0,
+        "uncertain_either_rate": 0.0,
+        "pass_c_trigger_rate": 0.0,
+        "cohens_kappa": null,
+        "reconciled_status_counts": {
+          "not_applicable": 895
+        }
+      },
+      "F24": {
+        "n_pairs": 895,
+        "exact_agreement_rate": 0.9966,
+        "positive_agreement_rate": 1.0,
+        "n_positive_both": 3,
+        "n_positive_union": 3,
+        "uncertain_either_rate": 0.0034,
+        "pass_c_trigger_rate": 0.0034,
+        "cohens_kappa": 0.7262,
+        "reconciled_status_counts": {
+          "not_applicable": 891,
+          "absent": 1,
+          "present": 3
+        }
+      },
+      "F25": {
+        "n_pairs": 895,
+        "exact_agreement_rate": 0.9866,
+        "positive_agreement_rate": 0.8,
+        "n_positive_both": 4,
+        "n_positive_union": 5,
+        "uncertain_either_rate": 0.0011,
+        "pass_c_trigger_rate": 0.0134,
+        "cohens_kappa": 0.8036,
+        "reconciled_status_counts": {
+          "not_applicable": 862,
+          "absent": 28,
+          "present": 5
+        }
+      },
+      "F26": {
+        "n_pairs": 895,
+        "exact_agreement_rate": 0.9687,
+        "positive_agreement_rate": 0.9333,
+        "n_positive_both": 14,
+        "n_positive_union": 15,
+        "uncertain_either_rate": 0.0291,
+        "pass_c_trigger_rate": 0.0313,
+        "cohens_kappa": 0.9419,
+        "reconciled_status_counts": {
+          "not_applicable": 425,
+          "absent": 435,
+          "present": 15,
+          "uncertain": 20
+        }
+      }
+    }
+  },
+  "combined_annotation_policy": {
+    "representative_prob_180": "dense_v2",
+    "diagnostic_120": "sparse_v1",
+    "n_representative_dense": 180,
+    "n_diagnostic_sparse": 120,
+    "strict_separation_note": "180 representative queries use dense_v2 (explicit 4-state labels for all 19 model codes + relevance). 120 diagnostic queries retain original sparse_v1 labels in a separate namespace and are NEVER pooled into dense representative estimates."
+  },
+  "sparse_diagnostic_provenance": {
+    "prompt_version": "codex_judge_v1.0",
+    "schema_sha256": "7dc7bcc1e3fc8349f94bdc70d2da7b593c28a17dfbd0f8cec10b340030cbbd80",
+    "summary": {
+      "n_queries_total": 300,
+      "n_queries_assessed": 300,
+      "n_pass_c_adjudicated": 224,
+      "n_order_sensitive_queries": 231,
+      "pass_ab_relevance_pairs": 1492,
+      "pass_ab_relevance_agree": 1353,
+      "pass_ab_relevance_agreement_rate": 0.9068,
+      "pass_ab_relevance_cohens_kappa": 0.8466,
+      "actual_models_observed": null,
+      "raw_calls_total": 1154,
+      "raw_calls_ok": 1129,
+      "raw_calls_err": 25,
+      "rejected_stale_or_mismatch_calls": 0,
+      "missing_required_pass_c_count": 0,
+      "missing_required_pass_c_pairs": [],
+      "verification_tiers": {
+        "legacy_v1_verified": 816,
+        "v2_source_verified": 313
+      },
+      "per_failure_ab_agreement": {
+        "F01": {
+          "n_pairs": 1492,
+          "exact_agreement_rate": 0.9806,
+          "positive_agreement_rate": 0.8421,
+          "n_positive_both": 64,
+          "n_positive_union": 76,
+          "uncertain_either_rate": 0.0101,
+          "pass_c_trigger_rate": 0.0134,
+          "cohens_kappa": 0.8402
+        },
+        "F02": {
+          "n_pairs": 1492,
+          "exact_agreement_rate": 0.9832,
+          "positive_agreement_rate": 0.937,
+          "n_positive_both": 119,
+          "n_positive_union": 127,
+          "uncertain_either_rate": 0.0034,
+          "pass_c_trigger_rate": 0.0154,
+          "cohens_kappa": 0.8987
+        },
+        "F03": {
+          "n_pairs": 1492,
+          "exact_agreement_rate": 0.9316,
+          "positive_agreement_rate": 0.5721,
+          "n_positive_both": 123,
+          "n_positive_union": 215,
+          "uncertain_either_rate": 0.0074,
+          "pass_c_trigger_rate": 0.0637,
+          "cohens_kappa": 0.6777
+        },
+        "F04": {
+          "n_pairs": 1492,
+          "exact_agreement_rate": 0.9062,
+          "positive_agreement_rate": 0.8111,
+          "n_positive_both": 352,
+          "n_positive_union": 434,
+          "uncertain_either_rate": 0.0804,
+          "pass_c_trigger_rate": 0.065,
+          "cohens_kappa": 0.804
+        },
+        "F05": {
+          "n_pairs": 1492,
+          "exact_agreement_rate": 0.9953,
+          "positive_agreement_rate": 0.7143,
+          "n_positive_both": 10,
+          "n_positive_union": 14,
+          "uncertain_either_rate": 0.0047,
+          "pass_c_trigger_rate": 0.0034,
+          "cohens_kappa": 0.809
+        },
+        "F06": {
+          "n_pairs": 1492,
+          "exact_agreement_rate": 0.9933,
+          "positive_agreement_rate": 0.6296,
+          "n_positive_both": 17,
+          "n_positive_union": 27,
+          "uncertain_either_rate": 0.0007,
+          "pass_c_trigger_rate": 0.0067,
+          "cohens_kappa": 0.7745
+        },
+        "F07": {
+          "n_pairs": 1492,
+          "exact_agreement_rate": 0.9618,
+          "positive_agreement_rate": 0.6282,
+          "n_positive_both": 49,
+          "n_positive_union": 78,
+          "uncertain_either_rate": 0.0147,
+          "pass_c_trigger_rate": 0.0302,
+          "cohens_kappa": 0.6785
+        },
+        "F08": {
+          "n_pairs": 1492,
+          "exact_agreement_rate": 0.9765,
+          "positive_agreement_rate": 0.7308,
+          "n_positive_both": 38,
+          "n_positive_union": 52,
+          "uncertain_either_rate": 0.0174,
+          "pass_c_trigger_rate": 0.0141,
+          "cohens_kappa": 0.7595
+        },
+        "F09": {
+          "n_pairs": 1492,
+          "exact_agreement_rate": 0.9966,
+          "positive_agreement_rate": 0.92,
+          "n_positive_both": 23,
+          "n_positive_union": 25,
+          "uncertain_either_rate": 0.0034,
+          "pass_c_trigger_rate": 0.002,
+          "cohens_kappa": 0.9138
+        },
+        "F10": {
+          "n_pairs": 1492,
+          "exact_agreement_rate": 0.9524,
+          "positive_agreement_rate": 0.619,
+          "n_positive_both": 65,
+          "n_positive_union": 105,
+          "uncertain_either_rate": 0.0174,
+          "pass_c_trigger_rate": 0.0409,
+          "cohens_kappa": 0.6884
+        },
+        "F12": {
+          "n_pairs": 1492,
+          "exact_agreement_rate": 0.9953,
+          "positive_agreement_rate": 0.9464,
+          "n_positive_both": 53,
+          "n_positive_union": 56,
+          "uncertain_either_rate": 0.002,
+          "pass_c_trigger_rate": 0.004,
+          "cohens_kappa": 0.9428
+        },
+        "F13": {
+          "n_pairs": 1492,
+          "exact_agreement_rate": 0.9806,
+          "positive_agreement_rate": 0.72,
+          "n_positive_both": 36,
+          "n_positive_union": 50,
+          "uncertain_either_rate": 0.0141,
+          "pass_c_trigger_rate": 0.0121,
+          "cohens_kappa": 0.7525
+        },
+        "F19": {
+          "n_pairs": 1492,
+          "exact_agreement_rate": 0.8847,
+          "positive_agreement_rate": 0.6994,
+          "n_positive_both": 328,
+          "n_positive_union": 469,
+          "uncertain_either_rate": 0.0369,
+          "pass_c_trigger_rate": 0.0945,
+          "cohens_kappa": 0.7251
+        },
+        "F20": {
+          "n_pairs": 1492,
+          "exact_agreement_rate": 0.9966,
+          "positive_agreement_rate": 0.8182,
+          "n_positive_both": 9,
+          "n_positive_union": 11,
+          "uncertain_either_rate": 0.0027,
+          "pass_c_trigger_rate": 0.0027,
+          "cohens_kappa": 0.8263
+        },
+        "F21": {
+          "n_pairs": 1492,
+          "exact_agreement_rate": 0.9987,
+          "positive_agreement_rate": 0.7143,
+          "n_positive_both": 5,
+          "n_positive_union": 7,
+          "uncertain_either_rate": 0.0,
+          "pass_c_trigger_rate": 0.0013,
+          "cohens_kappa": 0.8327
+        },
+        "F22": {
+          "n_pairs": 1492,
+          "exact_agreement_rate": 0.9993,
+          "positive_agreement_rate": 0.0,
+          "n_positive_both": 0,
+          "n_positive_union": 1,
+          "uncertain_either_rate": 0.0,
+          "pass_c_trigger_rate": 0.0007,
+          "cohens_kappa": 0.0
+        },
+        "F23": {
+          "n_pairs": 1492,
+          "exact_agreement_rate": 0.9993,
+          "positive_agreement_rate": 0.8333,
+          "n_positive_both": 5,
+          "n_positive_union": 6,
+          "uncertain_either_rate": 0.0013,
+          "pass_c_trigger_rate": 0.0007,
+          "cohens_kappa": 0.9498
+        },
+        "F24": {
+          "n_pairs": 1492,
+          "exact_agreement_rate": 0.9987,
+          "positive_agreement_rate": 0.5,
+          "n_positive_both": 2,
+          "n_positive_union": 4,
+          "uncertain_either_rate": 0.0027,
+          "pass_c_trigger_rate": 0.0013,
+          "cohens_kappa": 0.9162
+        },
+        "F25": {
+          "n_pairs": 1492,
+          "exact_agreement_rate": 0.9946,
+          "positive_agreement_rate": 0.0,
+          "n_positive_both": 0,
+          "n_positive_union": 8,
+          "uncertain_either_rate": 0.0,
+          "pass_c_trigger_rate": 0.0054,
+          "cohens_kappa": -0.0025
+        },
+        "F26": {
+          "n_pairs": 1492,
+          "exact_agreement_rate": 0.9987,
+          "positive_agreement_rate": 0.6,
+          "n_positive_both": 3,
+          "n_positive_union": 5,
+          "uncertain_either_rate": 0.0013,
+          "pass_c_trigger_rate": 0.0013,
+          "cohens_kappa": 0.8328
+        }
+      }
+    }
   }
 }

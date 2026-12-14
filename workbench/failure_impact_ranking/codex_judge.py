@@ -890,7 +890,97 @@ def _majority_label(vals: Sequence[str], uncertain_label: str = "uncertain") -> 
     return (clean[0], "single_pass") if clean else (uncertain_label, "missing")
 
 
-def verify_call_record_against_pool(
+def _order_subpool_deterministic(
+    sub_cands: List[Dict[str, Any]],
+    qkey: str,
+    p_id: str,
+    salt: str,
+    ref_ord: Optional[List[str]],
+    seed: int = 20261209,
+) -> List[Dict[str, Any]]:
+    if not sub_cands:
+        return []
+    rng_p = random.Random(f"{seed}|{qkey}|{p_id}{salt}")
+    ord_list = list(sub_cands)
+    rng_p.shuffle(ord_list)
+    if p_id != "A" and ref_ord is not None and len(ord_list) >= 2 and [x["image_id"] for x in ord_list] == ref_ord:
+        ord_list = list(reversed(ord_list))
+    return ord_list
+
+
+def build_expected_pass_specs(
+    pool_row: Dict[str, Any],
+    *,
+    seed: int = 20261209,
+    passes: Sequence[str] = ("A", "B", "C"),
+    max_batch_size: int = 5,
+    prompt_builder: Optional[Any] = None,
+) -> Dict[Tuple[str, int], Dict[str, Any]]:
+    """Build exact deterministic expected (pass_id, batch_idx) partitions, blind_to_real mappings, and prompts."""
+    qkey = str(pool_row["canonical_query_key"])
+    q_blind = str(pool_row.get("query_id_blind", ""))
+    inst_text = str(pool_row.get("instruction_text", ""))
+    cands = list(pool_row.get("candidates", []))
+    cand_by_id = {str(c["image_id"]): c for c in cands}
+
+    if pool_row.get("candidate_batches"):
+        raw_batches: List[List[Dict[str, Any]]] = [
+            [cand_by_id[str(cid)] for cid in b_ids if str(cid) in cand_by_id]
+            for b_ids in pool_row["candidate_batches"]
+            if b_ids
+        ]
+    else:
+        raw_batches = [cands[i : i + max_batch_size] for i in range(0, len(cands), max_batch_size)]
+    if not raw_batches:
+        raw_batches = [[]]
+
+    ord_a_by_b: List[Tuple[List[Dict[str, Any]], List[str]]] = []
+    for b_num, sub_list in enumerate(raw_batches):
+        salt = "" if b_num == 0 else f"|b{b_num}"
+        oa = _order_subpool_deterministic(sub_list, qkey, "A", salt, None, seed=seed)
+        ord_a_by_b.append((oa, [str(x["image_id"]) for x in oa]))
+
+    p_builder = prompt_builder or build_judge_prompt
+    inst_sha = sha256_bytes(inst_text.encode("utf-8"))
+    specs: Dict[Tuple[str, int], Dict[str, Any]] = {}
+    for p_id in passes:
+        for b_num, sub_list in enumerate(raw_batches):
+            salt = "" if b_num == 0 else f"|b{b_num}"
+            oa, oa_ids = ord_a_by_b[b_num]
+            chunk = oa if p_id == "A" else _order_subpool_deterministic(sub_list, qkey, p_id, salt, oa_ids, seed=seed)
+            blind_to_real: Dict[str, str] = {}
+            cids_blind_list: List[str] = []
+            mapping_lines = ["- Image 1 (ref.jpg): REFERENCE IMAGE (original image before edit)."]
+            for k_idx, c_item in enumerate(chunk, start=1):
+                cid_blind = f"c_{k_idx}"
+                blind_to_real[cid_blind] = str(c_item["image_id"])
+                cids_blind_list.append(cid_blind)
+                mapping_lines.append(f"- Image {k_idx + 1} ({cid_blind}.jpg): CANDIDATE {cid_blind}.")
+            exp_prompt = p_builder(
+                query_id_blind=q_blind,
+                pass_id=str(p_id),
+                instruction_text=inst_text,
+                candidate_ids_blind=cids_blind_list,
+                image_mapping_desc="\n".join(mapping_lines),
+                is_adjudication=(p_id == "C"),
+            )
+            specs[(str(p_id), int(b_num))] = {
+                "canonical_query_key": qkey,
+                "query_id_blind": q_blind,
+                "pass_id": str(p_id),
+                "batch_idx": int(b_num),
+                "ordered_candidates": chunk,
+                "ordered_candidate_ids": [str(c["image_id"]) for c in chunk],
+                "candidate_ids_blind": cids_blind_list,
+                "blind_to_real": blind_to_real,
+                "expected_prompt": exp_prompt,
+                "expected_prompt_sha256": sha256_bytes(exp_prompt.encode("utf-8")),
+                "expected_instruction_sha256": inst_sha,
+            }
+    return specs
+
+
+def verify_call_record_against_pool_detailed(
     rec: Dict[str, Any],
     pool_row: Dict[str, Any],
     src_hash_cache: Dict[str, str],
@@ -898,42 +988,66 @@ def verify_call_record_against_pool(
     verify_tmp_p: Path,
     *,
     require_fingerprints: bool = False,
-) -> bool:
-    """Ensure a raw Codex call record matches the current pool's instruction, images, candidates, and config."""
+    enforce_expected_batch_order: Optional[bool] = None,
+    seed: int = 20261209,
+    expected_prompt_version: str = PROMPT_VERSION,
+    expected_schema_sha256: Optional[str] = None,
+    prompt_builder: Optional[Any] = None,
+    output_validator: Optional[Any] = None,
+    max_batch_size: int = 5,
+) -> Tuple[bool, str, str]:
+    """Strictly verify a raw Codex call record against expected batch, order, schema, prompt, and per-file hashes.
+
+    Returns (is_valid, reason, verification_tier).
+    """
     if not rec.get("ok"):
-        return False
+        return False, "record_not_ok", "invalid"
     if rec.get("canonical_query_key") != pool_row.get("canonical_query_key"):
-        return False
+        return False, "canonical_query_key_mismatch", "invalid"
     pass_id = rec.get("pass_id")
     if pass_id not in ("A", "B", "C"):
-        return False
+        return False, f"invalid_pass_id:{pass_id}", "invalid"
 
-    # Config/prompt version guard if fields are present (or required)
+    # Config & prompt version guard
     if rec.get("model_slug_requested") is not None and rec.get("model_slug_requested") != CODEX_MODEL_SLUG:
-        return False
+        return False, f"model_slug_mismatch:{rec.get('model_slug_requested')}", "invalid"
     if rec.get("reasoning_effort_requested") is not None and rec.get("reasoning_effort_requested") != CODEX_REASONING_EFFORT:
-        return False
-    if rec.get("prompt_version") is not None and rec.get("prompt_version") != PROMPT_VERSION:
-        return False
+        return False, f"reasoning_effort_mismatch:{rec.get('reasoning_effort_requested')}", "invalid"
+    if rec.get("prompt_version") is not None and rec.get("prompt_version") != expected_prompt_version:
+        return False, f"prompt_version_mismatch:{rec.get('prompt_version')}", "invalid"
+    if expected_schema_sha256 is not None and rec.get("schema_sha256") is not None:
+        if rec.get("schema_sha256") != expected_schema_sha256:
+            return False, "schema_sha256_mismatch", "invalid"
 
     b2r = rec.get("blind_to_real") or {}
     out = rec.get("output") or {}
     cand_by_id = {str(c["image_id"]): c for c in pool_row.get("candidates", [])}
-    if not b2r or not isinstance(out.get("candidates"), list):
-        return False
-    if any(str(real_id) not in cand_by_id for real_id in b2r.values()):
-        return False
-    if any(c.get("candidate_id_blind") not in b2r for c in out["candidates"]):
-        return False
+    if not isinstance(b2r, dict) or not b2r or not isinstance(out, dict) or not isinstance(out.get("candidates"), list):
+        return False, "missing_b2r_or_output_candidates", "invalid"
 
-    inst_text = pool_row.get("instruction_text", "")
-    exp_inst_hash = sha256_bytes(inst_text.encode("utf-8"))
-    ref_path = Path(str(pool_row.get("ref_image_path", "")))
-    files_exist = ref_path.is_file() and all(
-        Path(str(cand_by_id[str(rid)]["image_path"])).is_file()
-        for rid in b2r.values()
+    # Reject duplicate real IDs or unknown candidate IDs in blind_to_real
+    real_vals = [str(v) for v in b2r.values()]
+    if len(real_vals) != len(set(real_vals)):
+        return False, "duplicate_real_id_in_b2r", "invalid"
+    if any(rid not in cand_by_id for rid in real_vals):
+        return False, "unknown_candidate_id_in_b2r", "invalid"
+
+    # Deterministic expected batch partition & candidate ordering check
+    check_order = require_fingerprints if enforce_expected_batch_order is None else enforce_expected_batch_order
+    batch_idx = int(rec.get("batch_idx", 0))
+    specs = build_expected_pass_specs(
+        pool_row,
+        seed=seed,
+        passes=("A", "B", "C"),
+        max_batch_size=max_batch_size,
+        prompt_builder=prompt_builder,
     )
-    enforce_hashes = require_fingerprints or files_exist
+    exp_spec = specs.get((str(pass_id), batch_idx))
+    if check_order:
+        if exp_spec is None:
+            return False, f"unexpected_batch_idx:{pass_id}:{batch_idx}", "invalid"
+        if {str(k): str(v) for k, v in b2r.items()} != exp_spec["blind_to_real"]:
+            return False, f"batch_partition_or_order_mismatch:{pass_id}:{batch_idx}", "invalid"
 
     # Sort c_1..c_k deterministically
     ordered_pairs = sorted(
@@ -943,23 +1057,40 @@ def verify_call_record_against_pool(
     cids_blind_list = [cb for cb, _ in ordered_pairs]
     ordered_rids = [rid for _, rid in ordered_pairs]
 
-    # Check v2 source content hashes if present
-    has_v2_hashes = all(rec.get(k) is not None for k in ("instruction_sha256", "ref_src_sha256", "candidate_src_sha256s"))
-    if rec.get("instruction_sha256") is not None and rec.get("instruction_sha256") != exp_inst_hash:
-        return False
-    if files_exist and rec.get("ref_src_sha256") is not None:
-        if rec["ref_src_sha256"] != _file_sha256_cached(ref_path, src_hash_cache):
-            return False
-    if files_exist and rec.get("candidate_src_sha256s") is not None:
-        exp_csrc = [_file_sha256_cached(Path(str(cand_by_id[rid]["image_path"])), src_hash_cache) for rid in ordered_rids]
-        if list(rec["candidate_src_sha256s"]) != exp_csrc:
-            return False
+    # Exact two-way bijection & full schema validation on output["candidates"]
+    out_cands = out.get("candidates", [])
+    out_cids = [c.get("candidate_id_blind") for c in out_cands if isinstance(c, dict)]
+    if len(out_cands) != len(cids_blind_list) or len(out_cids) != len(set(out_cids)) or set(out_cids) != set(cids_blind_list):
+        return False, "output_candidates_bijection_mismatch", "invalid"
 
-    # Check staged v1 hashes (prompt_sha256 + ref_sha256 + candidate_sha256s) whenever present or v2 missing
+    validator = output_validator or validate_judge_output
+    ok_schema, schema_errs = validator(
+        out,
+        expected_query_id_blind=str(pool_row.get("query_id_blind", "")),
+        expected_pass_id=str(pass_id),
+        expected_candidate_ids=cids_blind_list,
+    )
+    if not ok_schema:
+        return False, f"output_schema_invalid:{';'.join(schema_errs[:3])}", "invalid"
+
+    inst_text = str(pool_row.get("instruction_text", ""))
+    exp_inst_hash = sha256_bytes(inst_text.encode("utf-8"))
+    ref_path = Path(str(pool_row.get("ref_image_path", "")))
+    ref_exists = ref_path.is_file()
+    cand_paths = [Path(str(cand_by_id[rid].get("image_path", ""))) for rid in ordered_rids]
+    missing_files = []
+    if not ref_exists:
+        missing_files.append(f"ref:{ref_path}")
+    for rid, cp in zip(ordered_rids, cand_paths):
+        if not cp.is_file():
+            missing_files.append(f"{rid}:{cp}")
+
+    # Build expected prompt hash independently for actual c_1..c_k mapping
     mapping_lines = ["- Image 1 (ref.jpg): REFERENCE IMAGE (original image before edit)."]
     for idx, cb in enumerate(cids_blind_list, start=2):
         mapping_lines.append(f"- Image {idx} ({cb}.jpg): CANDIDATE {cb}.")
-    exp_prompt = build_judge_prompt(
+    p_builder = prompt_builder or build_judge_prompt
+    exp_prompt = p_builder(
         query_id_blind=str(pool_row.get("query_id_blind", "")),
         pass_id=str(pass_id),
         instruction_text=inst_text,
@@ -968,24 +1099,124 @@ def verify_call_record_against_pool(
         is_adjudication=(pass_id == "C"),
     )
     exp_prompt_hash = sha256_bytes(exp_prompt.encode("utf-8"))
-    has_v1_hashes = all(rec.get(k) is not None for k in ("prompt_sha256", "ref_sha256", "candidate_sha256s"))
-    if not has_v2_hashes:
-        if rec.get("prompt_sha256") is not None and rec["prompt_sha256"] != exp_prompt_hash:
-            return False
-        if files_exist and rec.get("ref_sha256") is not None:
-            if rec["ref_sha256"] != _staged_sha256_cached(ref_path, staged_hash_cache, verify_tmp_p):
-                return False
-        if files_exist and rec.get("candidate_sha256s") is not None:
-            stored_ch = rec["candidate_sha256s"]
-            if len(stored_ch) != len(ordered_pairs) or any(
-                stored_ch.get(cb) != _staged_sha256_cached(Path(str(cand_by_id[rid]["image_path"])), staged_hash_cache, verify_tmp_p)
-                for cb, rid in ordered_pairs
-            ):
-                return False
 
-    if enforce_hashes and not (has_v2_hashes or has_v1_hashes):
-        return False
-    return True
+    # ALWAYS verify prompt_sha256 and instruction_sha256 whenever present (even on v2 records!)
+    if rec.get("instruction_sha256") is not None and rec.get("instruction_sha256") != exp_inst_hash:
+        return False, "instruction_sha256_mismatch", "invalid"
+    if rec.get("prompt_sha256") is not None and rec.get("prompt_sha256") != exp_prompt_hash:
+        return False, "prompt_sha256_mismatch", "invalid"
+
+    # Independently check every existing image file hash (NEVER skip ref hash because a candidate file is missing!)
+    if rec.get("ref_src_sha256") is not None and ref_exists:
+        if rec["ref_src_sha256"] != _file_sha256_cached(ref_path, src_hash_cache):
+            return False, "ref_src_sha256_mismatch", "invalid"
+    if rec.get("candidate_src_sha256s") is not None:
+        stored_csrc = list(rec["candidate_src_sha256s"])
+        if len(stored_csrc) != len(ordered_rids):
+            return False, "candidate_src_sha256s_len_mismatch", "invalid"
+        for idx_c, (rid, cp) in enumerate(zip(ordered_rids, cand_paths)):
+            if cp.is_file() and stored_csrc[idx_c] != _file_sha256_cached(cp, src_hash_cache):
+                return False, f"candidate_src_sha256_mismatch:{rid}", "invalid"
+
+    if rec.get("ref_sha256") is not None and ref_exists:
+        if rec["ref_sha256"] != _staged_sha256_cached(ref_path, staged_hash_cache, verify_tmp_p):
+            return False, "ref_staged_sha256_mismatch", "invalid"
+    if rec.get("candidate_sha256s") is not None:
+        stored_ch = rec["candidate_sha256s"]
+        if not isinstance(stored_ch, dict) or len(stored_ch) != len(ordered_pairs):
+            return False, "candidate_staged_sha256s_len_mismatch", "invalid"
+        for (cb, rid), cp in zip(ordered_pairs, cand_paths):
+            if cp.is_file() and stored_ch.get(cb) != _staged_sha256_cached(cp, staged_hash_cache, verify_tmp_p):
+                return False, f"candidate_staged_sha256_mismatch:{rid}", "invalid"
+
+    # Missing image files on disk make full fingerprint verification impossible -> block full PASS!
+    if require_fingerprints and missing_files:
+        return False, f"missing_source_image_files:{','.join(missing_files[:3])}", "unverifiable_missing_files"
+
+    has_v2_hashes = all(rec.get(k) is not None for k in ("instruction_sha256", "ref_src_sha256", "candidate_src_sha256s"))
+    has_v1_hashes = all(rec.get(k) is not None for k in ("prompt_sha256", "ref_sha256", "candidate_sha256s"))
+
+    if has_v2_hashes:
+        tier = "v2_source_verified"
+    elif has_v1_hashes:
+        tier = "legacy_v1_verified"
+    else:
+        tier = "unverified_missing_fingerprints"
+        if require_fingerprints or (not missing_files):
+            return False, "missing_complete_fingerprints", tier
+
+    return True, "ok", tier
+
+
+def verify_call_record_against_pool(
+    rec: Dict[str, Any],
+    pool_row: Dict[str, Any],
+    src_hash_cache: Dict[str, str],
+    staged_hash_cache: Dict[str, str],
+    verify_tmp_p: Path,
+    *,
+    require_fingerprints: bool = False,
+    enforce_expected_batch_order: Optional[bool] = None,
+) -> bool:
+    """Boolean wrapper around verify_call_record_against_pool_detailed."""
+    ok, _, _ = verify_call_record_against_pool_detailed(
+        rec,
+        pool_row,
+        src_hash_cache,
+        staged_hash_cache,
+        verify_tmp_p,
+        require_fingerprints=require_fingerprints,
+        enforce_expected_batch_order=enforce_expected_batch_order,
+    )
+    return ok
+
+
+def find_ab_disagreed_batches(
+    pools: Dict[str, Dict[str, Any]],
+    calls_by_q: Dict[str, Dict[str, Dict[int, Dict[str, Any]]]],
+    *,
+    include_already_adjudicated: bool = False,
+) -> List[Tuple[str, int]]:
+    """Return every (canonical_query_key, batch_idx) where Pass A and Pass B disagree on instruction/relevance/any failure."""
+    disagreed_pairs: List[Tuple[str, int]] = []
+    for qkey in sorted(pools.keys()):
+        batches_a = calls_by_q.get(qkey, {}).get("A", {})
+        batches_b = calls_by_q.get(qkey, {}).get("B", {})
+        batches_c = calls_by_q.get(qkey, {}).get("C", {})
+        for b_idx in sorted(set(batches_a.keys()) & set(batches_b.keys())):
+            if not include_already_adjudicated and b_idx in batches_c:
+                continue
+            rec_a = batches_a[b_idx]
+            rec_b = batches_b[b_idx]
+            out_a = rec_a["output"]
+            out_b = rec_b["output"]
+            needs_c = (out_a["instruction_status"] != out_b["instruction_status"])
+            if not needs_c:
+                ca_by_real = {
+                    rec_a["blind_to_real"][c["candidate_id_blind"]]: c for c in out_a["candidates"]
+                }
+                cb_by_real = {
+                    rec_b["blind_to_real"][c["candidate_id_blind"]]: c for c in out_b["candidates"]
+                }
+                for cid in set(ca_by_real.keys()) & set(cb_by_real.keys()):
+                    ca = ca_by_real[cid]
+                    cb = cb_by_real[cid]
+                    if ca["relevance"] != cb["relevance"]:
+                        needs_c = True
+                        break
+                    obs_a = {ob["failure_id"]: ob["status"] for ob in ca["observations"]}
+                    obs_b = {ob["failure_id"]: ob["status"] for ob in cb["observations"]}
+                    for fid in set(obs_a.keys()) | set(obs_b.keys()):
+                        sa = obs_a.get(fid)
+                        sb = obs_b.get(fid)
+                        if sa != sb and ("present" in (sa, sb) or "absent" in (sa, sb)):
+                            needs_c = True
+                            break
+                    if needs_c:
+                        break
+            if needs_c:
+                disagreed_pairs.append((qkey, b_idx))
+    return disagreed_pairs
 
 
 def reconcile_codex_judgments(
@@ -1004,11 +1235,13 @@ def reconcile_codex_judgments(
     calls_by_q: Dict[str, Dict[str, Dict[int, Dict[str, Any]]]] = defaultdict(lambda: defaultdict(dict))
     raw_calls: List[Dict[str, Any]] = []
     rejected_stale_or_mismatch = 0
+    tier_counts: Counter = Counter()
 
     def _load_compatible_calls(tmp_dir: Path) -> None:
         nonlocal rejected_stale_or_mismatch
         calls_by_q.clear()
         raw_calls.clear()
+        tier_counts.clear()
         rejected_stale_or_mismatch = 0
         if not calls_jsonl.is_file():
             return
@@ -1026,60 +1259,25 @@ def reconcile_codex_judgments(
             if p_row is None:
                 rejected_stale_or_mismatch += 1
                 continue
-            if not verify_call_record_against_pool(
+            ok_v, _, tier = verify_call_record_against_pool_detailed(
                 rec, p_row, src_hc, stg_hc, tmp_dir, require_fingerprints=require_fingerprints
-            ):
+            )
+            if not ok_v:
                 rejected_stale_or_mismatch += 1
                 continue
+            tier_counts[tier] += 1
             calls_by_q[qkey][rec["pass_id"]][int(rec.get("batch_idx", 0))] = rec
 
     with tempfile.TemporaryDirectory(prefix="codex_reconcile_verify_") as rec_tmp:
         rec_tmp_p = Path(rec_tmp)
         _load_compatible_calls(rec_tmp_p)
 
-        # Check A vs B disagreements per revision-compatible (query, batch_idx)
-        disagreed_pairs: List[Tuple[str, int]] = []
-        for qkey in sorted(pools.keys()):
-            batches_a = calls_by_q.get(qkey, {}).get("A", {})
-            batches_b = calls_by_q.get(qkey, {}).get("B", {})
-            batches_c = calls_by_q.get(qkey, {}).get("C", {})
-            for b_idx in sorted(set(batches_a.keys()) & set(batches_b.keys())):
-                if b_idx in batches_c:
-                    continue
-                rec_a = batches_a[b_idx]
-                rec_b = batches_b[b_idx]
-                out_a = rec_a["output"]
-                out_b = rec_b["output"]
-                needs_c = (out_a["instruction_status"] != out_b["instruction_status"])
-                if not needs_c:
-                    ca_by_real = {
-                        rec_a["blind_to_real"][c["candidate_id_blind"]]: c for c in out_a["candidates"]
-                    }
-                    cb_by_real = {
-                        rec_b["blind_to_real"][c["candidate_id_blind"]]: c for c in out_b["candidates"]
-                    }
-                    for cid in set(ca_by_real.keys()) & set(cb_by_real.keys()):
-                        ca = ca_by_real[cid]
-                        cb = cb_by_real[cid]
-                        if ca["relevance"] != cb["relevance"]:
-                            needs_c = True
-                            break
-                        obs_a = {ob["failure_id"]: ob["status"] for ob in ca["observations"]}
-                        obs_b = {ob["failure_id"]: ob["status"] for ob in cb["observations"]}
-                        for fid in set(obs_a.keys()) | set(obs_b.keys()):
-                            sa = obs_a.get(fid)
-                            sb = obs_b.get(fid)
-                            if sa != sb and ("present" in (sa, sb) or "absent" in (sa, sb)):
-                                needs_c = True
-                                break
-                        if needs_c:
-                            break
-                if needs_c:
-                    disagreed_pairs.append((qkey, b_idx))
-
+        disagreed_pairs = find_ab_disagreed_batches(pools, calls_by_q, include_already_adjudicated=False)
         if disagreed_pairs and run_pass_c_fn is not None:
             run_pass_c_fn(disagreed_pairs)
             _load_compatible_calls(rec_tmp_p)
+
+        missing_required_pass_c = find_ab_disagreed_batches(pools, calls_by_q, include_already_adjudicated=False)
 
     def _collect_pass_map(qkey: str, pid: str) -> Optional[Dict[str, Any]]:
         batches = calls_by_q.get(qkey, {}).get(pid, {})
@@ -1282,7 +1480,19 @@ def reconcile_codex_judgments(
         for row in reconciled_rows:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
 
-    # Compute Cohen's kappa on Pass A vs Pass B relevance
+    # Compute Cohen's kappa on Pass A vs Pass B relevance + per-failure agreement across all 20 observable F_ids
+    def _cohens_kappa_from_pairs(pairs: List[Tuple[str, str]]) -> Optional[float]:
+        n_p = len(pairs)
+        if n_p == 0:
+            return None
+        po = sum(1 for a, b in pairs if a == b) / n_p
+        ma: Counter = Counter(a for a, _ in pairs)
+        mb: Counter = Counter(b for _, b in pairs)
+        pe = sum((ma[k] / n_p) * (mb[k] / n_p) for k in set(ma) | set(mb))
+        if (1.0 - pe) <= 1e-12:
+            return None  # undefined when marginals are degenerate
+        return round((po - pe) / (1.0 - pe), 4)
+
     kappa = None
     if n_total_rel_pairs > 0:
         po = n_agree_rel / n_total_rel_pairs
@@ -1293,7 +1503,46 @@ def reconcile_codex_judgments(
             marginal_a[ra] += cnt
             marginal_b[rb] += cnt
         pe = sum((marginal_a[k] / n_total_rel_pairs) * (marginal_b[k] / n_total_rel_pairs) for k in set(marginal_a) | set(marginal_b))
-        kappa = round((po - pe) / (1.0 - pe), 4) if (1.0 - pe) > 1e-12 else 1.0
+        kappa = round((po - pe) / (1.0 - pe), 4) if (1.0 - pe) > 1e-12 else None
+
+    per_failure_ab: Dict[str, Any] = {}
+    for fid in JUDGE_OBSERVABLE_FIDS:
+        f_pairs: List[Tuple[str, str]] = []
+        n_pos_union = 0
+        n_pos_both = 0
+        n_unc_either = 0
+        n_trig_c = 0
+        for qkey, qinfo in sorted(pools.items()):
+            pa = _collect_pass_map(qkey, "A")
+            pb = _collect_pass_map(qkey, "B")
+            if not pa or not pb:
+                continue
+            for c_item in qinfo["candidates"]:
+                cid = str(c_item["image_id"])
+                if cid not in pa["candidates"] or cid not in pb["candidates"]:
+                    continue
+                sa = pa["candidates"][cid]["observations"].get(fid, {}).get("status", "not_flagged")
+                sb = pb["candidates"][cid]["observations"].get(fid, {}).get("status", "not_flagged")
+                f_pairs.append((sa, sb))
+                if sa == "present" or sb == "present":
+                    n_pos_union += 1
+                    if sa == "present" and sb == "present":
+                        n_pos_both += 1
+                if sa == "uncertain" or sb == "uncertain":
+                    n_unc_either += 1
+                if sa != sb and ("present" in (sa, sb) or "absent" in (sa, sb)):
+                    n_trig_c += 1
+        n_fp = len(f_pairs)
+        per_failure_ab[fid] = {
+            "n_pairs": n_fp,
+            "exact_agreement_rate": round(sum(1 for a, b in f_pairs if a == b) / n_fp, 4) if n_fp else None,
+            "positive_agreement_rate": round(n_pos_both / n_pos_union, 4) if n_pos_union else None,
+            "n_positive_both": n_pos_both,
+            "n_positive_union": n_pos_union,
+            "uncertain_either_rate": round(n_unc_either / n_fp, 4) if n_fp else None,
+            "pass_c_trigger_rate": round(n_trig_c / n_fp, 4) if n_fp else None,
+            "cohens_kappa": _cohens_kappa_from_pairs(f_pairs),
+        }
 
     summary = {
         "n_queries_total": len(pools),
@@ -1309,6 +1558,10 @@ def reconcile_codex_judgments(
         "raw_calls_ok": sum(1 for r in raw_calls if r.get("ok")),
         "raw_calls_err": sum(1 for r in raw_calls if not r.get("ok")),
         "rejected_stale_or_mismatch_calls": rejected_stale_or_mismatch,
+        "missing_required_pass_c_count": len(missing_required_pass_c),
+        "missing_required_pass_c_pairs": [f"{q}:{b}" for q, b in missing_required_pass_c[:20]],
+        "verification_tiers": dict(tier_counts),
+        "per_failure_ab_agreement": per_failure_ab,
     }
     return summary
 
@@ -1446,12 +1699,58 @@ def run_c_and_finalize_reconciliation(max_workers: int = 2) -> Dict[str, Any]:
     return prov
 
 
+def replay_and_compare_reconciled(
+    pools_jsonl: Path,
+    calls_jsonl: Path,
+    reconciled_jsonl: Path,
+    *,
+    require_fingerprints: bool = True,
+) -> Dict[str, Any]:
+    """Independently replay raw valid calls and compare every reconciled record against reconciled_jsonl."""
+    mismatches: List[str] = []
+    with tempfile.TemporaryDirectory(prefix="codex_replay_") as tmpd:
+        tmp_rec = Path(tmpd) / "replayed.jsonl"
+        summary = reconcile_codex_judgments(
+            pools_jsonl, calls_jsonl, tmp_rec, run_pass_c_fn=None, require_fingerprints=require_fingerprints
+        )
+        replayed = {
+            r["canonical_query_key"]: r
+            for r in (json.loads(l) for l in tmp_rec.read_text(encoding="utf-8").splitlines() if l.strip())
+        }
+    if not reconciled_jsonl.is_file():
+        return {"ok": False, "mismatches": [f"Missing {reconciled_jsonl}"], "summary": summary}
+    stored_lines = [l for l in reconciled_jsonl.read_text(encoding="utf-8").splitlines() if l.strip()]
+    stored: Dict[str, Any] = {}
+    for line in stored_lines:
+        row = json.loads(line)
+        ck = row.get("canonical_query_key")
+        if ck in stored:
+            mismatches.append(f"Duplicate stored reconciled key: {ck}")
+        stored[ck] = row
+
+    if set(stored.keys()) != set(replayed.keys()):
+        mismatches.append(
+            f"Reconciled key set mismatch vs replay: missing={len(set(replayed) - set(stored))} extra={len(set(stored) - set(replayed))}"
+        )
+    for ck in sorted(set(stored.keys()) & set(replayed.keys())):
+        if stored[ck] != replayed[ck]:
+            mismatches.append(f"Reconciled content mismatch vs raw replay for {ck}")
+            if len(mismatches) >= 20:
+                break
+    return {
+        "ok": len(mismatches) == 0 and summary.get("missing_required_pass_c_count", 0) == 0,
+        "mismatches": mismatches,
+        "summary": summary,
+    }
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--probe", action="store_true", help="Run 1-call 2-image visual sanity probe")
     ap.add_argument("--smoke", action="store_true", help="Run 6-query (12-call) Pass A+B smoke test + cache verify")
     ap.add_argument("--run-ab", action="store_true", help="Run Pass A+B across all 300 queries")
     ap.add_argument("--run-c-and-reconcile", action="store_true", help="Run Pass C adjudication + reconcile + provenance")
+    ap.add_argument("--replay", action="store_true", help="Independently replay raw calls and compare vs codex_reconciled.jsonl")
     ap.add_argument("--max-workers", type=int, default=2)
     args = ap.parse_args()
     if args.probe:
@@ -1462,6 +1761,15 @@ def main() -> None:
         print(json.dumps(run_ab_all_queries(max_workers=args.max_workers), indent=2))
     elif args.run_c_and_reconcile:
         print(json.dumps(run_c_and_finalize_reconciliation(max_workers=args.max_workers), indent=2))
+    elif args.replay:
+        pools_p = ARTIFACT_ROOT / "blind_query_pools.jsonl"
+        judge_dir = ARTIFACT_ROOT / "codex_judge"
+        res = replay_and_compare_reconciled(
+            pools_p, judge_dir / "codex_calls.jsonl", judge_dir / "codex_reconciled.jsonl", require_fingerprints=True
+        )
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        if not res["ok"]:
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":

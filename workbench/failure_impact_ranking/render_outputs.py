@@ -41,7 +41,7 @@ def _fmt_ci(lo: Optional[float], hi: Optional[float]) -> str:
 def _write_csv(path: Path, rows: List[Dict[str, Any]], fieldnames: List[str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fieldnames)
+        w = csv.DictWriter(fh, fieldnames=fieldnames, lineterminator="\n")
         w.writeheader()
         for r in rows:
             w.writerow({k: r.get(k) for k in fieldnames})
@@ -49,12 +49,14 @@ def _write_csv(path: Path, rows: List[Dict[str, Any]], fieldnames: List[str]) ->
 
 def _extract_examples_by_fid(
     canonical_queries: List[Dict[str, Any]],
+    qm_rows: List[Dict[str, Any]],
     codex_rec_path: Path,
     pools_path: Path,
     unblinding_path: Path,
 ) -> Dict[str, Dict[str, List[Dict[str, Any]]]]:
-    """Collect up to 2 real hit/miss/uncertain examples per F_id for evidence cards."""
+    """Collect up to 2 real hit/miss/uncertain examples per F_id with exact model, protocol, target-role, and hit/miss metadata."""
     q_by_ck = {q["canonical_query_key"]: q for q in canonical_queries}
+    qm_by_cq_model = {(r["canonical_query_key"], r["model_id"]): r for r in qm_rows if r["model_id"] != "v07_gme_2b_high256"}
     examples: Dict[str, Dict[str, List[Dict[str, Any]]]] = {
         fid: {"present_miss": [], "absent_or_hit": [], "uncertain": []} for fid in ALL_29_FIDS
     }
@@ -67,6 +69,14 @@ def _extract_examples_by_fid(
     }
     unblind = json.loads(unblinding_path.read_text(encoding="utf-8"))
     crecs = [json.loads(l) for l in codex_rec_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    # Prefer representative_prob (dense_v2) examples ahead of diagnostic_purposive (sparse_v1)
+    crecs.sort(key=lambda r: (0 if pools.get(r["canonical_query_key"], {}).get("sample_design") == "representative_prob" else 1, r["canonical_query_key"]))
+
+    cohort_by_ds = {
+        "edir": ("sprc", "conesep", "qure", "clip4cir", "v07_gme_2b"),
+        "pinpoint": ("sprc", "conesep", "qure", "clip4cir", "v07_gme_2b"),
+        "fashioniq": ("sprc", "qure", "clip4cir"),
+    }
 
     for crec in crecs:
         if crec.get("judge_status") != "assessed":
@@ -79,12 +89,15 @@ def _extract_examples_by_fid(
         ub = unblind.get(p["query_id_blind"], {})
         tgt_set = set(ub.get("official_target_ids", []))
         cand_prov = ub.get("candidate_provenance", {})
+        ds = q["dataset"]
+        cohort = cohort_by_ds.get(ds, ())
 
         for fid in JUDGE_OBSERVABLE_FIDS:
             if fid == "F19":
+                unc_rels = ("ambiguous", "insufficient_visual_evidence")
                 tgt_irrel_cids = [t for t in tgt_set if crec["candidates"].get(t, {}).get("relevance") == "irrelevant"]
                 nontgt_rel_cids = [cid for cid, ci in crec["candidates"].items() if cid not in tgt_set and ci.get("relevance") == "relevant"]
-                ambig_cids = [cid for cid, ci in crec["candidates"].items() if ci.get("relevance") == "ambiguous"]
+                ambig_cids = [cid for cid, ci in crec["candidates"].items() if ci.get("relevance") in unc_rels]
                 if tgt_irrel_cids or nontgt_rel_cids:
                     st = "present"
                     ev_cid = (nontgt_rel_cids or tgt_irrel_cids)[0]
@@ -94,41 +107,79 @@ def _extract_examples_by_fid(
                 elif ambig_cids:
                     st = "uncertain"
                     ev_cid = ambig_cids[0]
+                    rel_v = crec["candidates"][ev_cid].get("relevance", "ambiguous")
                     ob_ev = crec["candidates"][ev_cid]["observations"].get("F19", {}).get("evidence", "")
-                    ev_str = f"Candidate rated ambiguous. {ob_ev}".strip()
+                    ev_str = f"Candidate rated {rel_v}. {ob_ev}".strip()
                 else:
                     st = "absent"
                     ev_cid = next(iter(crec["candidates"].keys()), "")
                     ev_str = "All judged pool candidates agree with qrels."
+                ai_rel = crec["candidates"].get(ev_cid, {}).get("relevance", "NA")
+                item = {
+                    "dataset": ds,
+                    "query_id": q["query_id"],
+                    "sample_design": p["sample_design"],
+                    "model_id": "query_pool_audit",
+                    "protocol_version": q.get("protocol_version", ds),
+                    "instruction": q["instruction_text"],
+                    "ref_id": q["ref_id"],
+                    "ref_image_path": q["ref_image_path"],
+                    "candidate_id": ev_cid,
+                    "is_official_target": ev_cid in tgt_set,
+                    "official_hit_or_miss": "query_level_audit",
+                    "ai_relevance": ai_rel,
+                    "ai_status": st,
+                    "candidate_provenance": cand_prov.get(ev_cid, []),
+                    "strong_hit_rate": q["consensus"]["strong_hit_rate"],
+                    "evidence": ev_str,
+                }
+                if st == "present" and len(examples[fid]["present_miss"]) < 2:
+                    examples[fid]["present_miss"].append(item)
+                elif st == "uncertain" and len(examples[fid]["uncertain"]) < 2:
+                    examples[fid]["uncertain"].append(item)
+                elif st == "absent" and q["consensus"]["strong_hit_rate"] >= 0.5 and len(examples[fid]["absent_or_hit"]) < 2:
+                    examples[fid]["absent_or_hit"].append(item)
             else:
-                qfs = crec["query_failure_status"].get(fid, {})
-                st = qfs.get("strict_status", "not_flagged")
-                ev_str = ""
-                ev_cid = ""
-                for cid, cinfo in crec["candidates"].items():
+                for mk in cohort:
+                    qm = qm_by_cq_model.get((ck, mk))
+                    if not qm:
+                        continue
+                    cid = qm.get("top1_id")
+                    if cid not in crec["candidates"]:
+                        continue
+                    cinfo = crec["candidates"][cid]
                     ob = cinfo["observations"].get(fid)
-                    if ob and (ob["status"] == st or (st == "present" and ob["status"] == "present")):
-                        ev_str = ob["evidence"]
-                        ev_cid = cid
-                        break
-            item = {
-                "dataset": q["dataset"],
-                "query_id": q["query_id"],
-                "sample_design": p["sample_design"],
-                "instruction": q["instruction_text"],
-                "ref_id": q["ref_id"],
-                "ref_image_path": q["ref_image_path"],
-                "candidate_id": ev_cid,
-                "candidate_provenance": cand_prov.get(ev_cid, []),
-                "strong_hit_rate": q["consensus"]["strong_hit_rate"],
-                "evidence": ev_str,
-            }
-            if st == "present" and len(examples[fid]["present_miss"]) < 2:
-                examples[fid]["present_miss"].append(item)
-            elif st == "uncertain" and len(examples[fid]["uncertain"]) < 2:
-                examples[fid]["uncertain"].append(item)
-            elif st == "absent" and q["consensus"]["strong_hit_rate"] >= 0.5 and len(examples[fid]["absent_or_hit"]) < 2:
-                examples[fid]["absent_or_hit"].append(item)
+                    if not ob:
+                        continue
+                    st = ob.get("status", "not_flagged")
+                    is_hit = bool(qm.get("hit_at_1_raw"))
+                    item = {
+                        "dataset": ds,
+                        "query_id": q["query_id"],
+                        "sample_design": p["sample_design"],
+                        "model_id": mk,
+                        "protocol_version": qm.get("protocol_version", ""),
+                        "instruction": q["instruction_text"],
+                        "ref_id": q["ref_id"],
+                        "ref_image_path": q["ref_image_path"],
+                        "candidate_id": cid,
+                        "is_official_target": cid in tgt_set,
+                        "official_hit_or_miss": "hit" if is_hit else "miss",
+                        "ai_relevance": cinfo.get("relevance", "NA"),
+                        "ai_status": st,
+                        "candidate_provenance": cand_prov.get(cid, []),
+                        "strong_hit_rate": q["consensus"]["strong_hit_rate"],
+                        "evidence": ob.get("evidence", ""),
+                    }
+                    if st == "present" and (not is_hit) and len(examples[fid]["present_miss"]) < 2:
+                        if all(e["query_id"] != q["query_id"] for e in examples[fid]["present_miss"]):
+                            examples[fid]["present_miss"].append(item)
+                    elif st == "uncertain" and len(examples[fid]["uncertain"]) < 2:
+                        if all(e["query_id"] != q["query_id"] for e in examples[fid]["uncertain"]):
+                            examples[fid]["uncertain"].append(item)
+                    elif st in ("absent", "not_applicable") and is_hit and len(examples[fid]["absent_or_hit"]) < 2:
+                        if all(e["query_id"] != q["query_id"] for e in examples[fid]["absent_or_hit"]):
+                            examples[fid]["absent_or_hit"].append(item)
     return examples
 
 
@@ -272,8 +323,9 @@ def _render_charts(
             vi = 100.0 * float(t2_f19["ht_burden_inclusive"])
             lo = 100.0 * float(t2_f19["ht_burden_strict_ci_low"] or 0.0)
             hi = 100.0 * float(t2_f19["ht_burden_strict_ci_high"] or vs / 100.0)
-            slots = t2_f19.get("raw_error_and_manifested_slots", 0)
-            parts.append(f'<text x="{left_m-8}" y="{y+14}" font-size="10.5" text-anchor="end" fill="#7c2d12">F19 (queries={slots})</text>')
+            flagged_q = t2_f19.get("raw_flagged_queries", 0)
+            n_q_tot = t2_f19.get("N_assessed", 180)
+            parts.append(f'<text x="{left_m-8}" y="{y+14}" font-size="10.5" text-anchor="end" fill="#7c2d12">F19 (queries={flagged_q}/{n_q_tot})</text>')
             parts.append(f'<rect x="{left_m}" y="{y+10}" width="{max(0.5, vi*scale):.1f}" height="9" rx="2" fill="#fb923c" opacity="0.45"/>')
             parts.append(f'<rect x="{left_m}" y="{y+10}" width="{max(0.5, vei*scale):.1f}" height="9" rx="2" fill="#ea580c" opacity="0.88"/>')
             parts.append(f'<rect x="{left_m}" y="{y}" width="{max(0.5, vs*scale):.1f}" height="9.5" rx="2" fill="#9a3412"/>')
@@ -340,7 +392,7 @@ def _render_charts(
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{hw}" height="{hh}" style="background:#fff;font-family:system-ui,sans-serif">',
         '<defs><pattern id="naHatch2" width="5" height="5" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#f1f5f9"/><line x1="0" y1="0" x2="0" y2="5" stroke="#cbd5e1" stroke-width="1"/></pattern></defs>',
-        '<text x="14" y="24" font-size="13" font-weight="700" fill="#0f172a">Failure Co-Occurrence Jaccard Index (Shared Intersection; Hatched = Not Co-Assessed)</text>',
+        '<text x="14" y="24" font-size="13" font-weight="700" fill="#0f172a">Slot-Level Failure Co-Occurrence Jaccard (rep180 Cohort Wrong Slots; Hatched = Unresolved/NA)</text>',
     ]
     for i, fid in enumerate(ALL_29_FIDS):
         parts.append(f'<text x="{lm + i*cell_sz + cell_sz/2:.1f}" y="{tm-6}" font-size="8" text-anchor="middle" fill="#334155">{fid}</text>')
@@ -358,7 +410,11 @@ def _render_charts(
     (charts_dir / "cooccurrence_jaccard_heatmap.svg").write_text("\n".join(parts), encoding="utf-8")
 
 
-def render_all_deliverables(metrics_bundle: Dict[str, Any], rw_payload: Dict[str, Any]) -> None:
+def render_all_deliverables(
+    metrics_bundle: Dict[str, Any],
+    rw_payload: Dict[str, Any],
+    codex_reconciled_path: Optional[Path] = None,
+) -> None:
     DOCS_ROOT.mkdir(parents=True, exist_ok=True)
     tables_dir = DOCS_ROOT / "tables"
     charts_dir = DOCS_ROOT / "charts"
@@ -372,10 +428,13 @@ def render_all_deliverables(metrics_bundle: Dict[str, Any], rw_payload: Dict[str
     sampling_manifest = json.loads((ARTIFACT_ROOT / "sampling_manifest.json").read_text(encoding="utf-8"))
     strong_spec = json.loads((ARTIFACT_ROOT / "strong_cohort_spec.json").read_text(encoding="utf-8"))
     canonical_queries = read_jsonl_gz(ARTIFACT_ROOT / "canonical_queries.jsonl.gz")
+    qm_rows = read_jsonl_gz(ARTIFACT_ROOT / "canonical_query_model.jsonl.gz")
 
+    rec_p = codex_reconciled_path or (ARTIFACT_ROOT / "codex_judge/codex_reconciled.jsonl")
     examples_by_fid = _extract_examples_by_fid(
         canonical_queries,
-        ARTIFACT_ROOT / "codex_judge/codex_reconciled.jsonl",
+        qm_rows,
+        rec_p,
         ARTIFACT_ROOT / "blind_query_pools.jsonl",
         ARTIFACT_ROOT / "unblinding_key.json",
     )
@@ -400,19 +459,242 @@ def render_all_deliverables(metrics_bundle: Dict[str, Any], rw_payload: Dict[str
         "v4_evidence_status", "primary_track", "rank_status", "rank_band", "scope_summary",
         "N_total", "N_applicable", "N_assessed", "N_known", "N_not_flagged_sparse", "N_uncertain",
         "prevalence_rate", "error_and_manifested_count",
-        "observed_burden", "observed_burden_ci_low", "observed_burden_ci_high", "error_share",
+        "observed_burden", "observed_burden_ci_low", "observed_burden_ci_high", "error_share", "p_error_given_manifested",
         "track1_det_burden", "track2_ai_ht_burden_strict", "track2_ai_ht_burden_explicit_inclusive", "track2_ai_ht_burden_inclusive",
-        "track2_diag120_in_cohort_rate", "track3_specialized_metric",
-        "affected_models_count", "evaluated_models_count", "affected_datasets", "evaluated_datasets",
-        "strong_cohort_persistence", "unique_observed_within_assessed", "mean_other_unassessed_failures",
+        "track2_diag120_in_cohort_rate", "track2_diag120_slot_burden", "track3_specialized_metric",
+        "affected_models_count", "evaluated_models_count", "breadth_threshold",
+        "breadth_det_gt1pct", "breadth_det_gt0", "breadth_ai_cohort_gt1pct", "breadth_ai_cohort_gt0", "breadth_ai_all6_with_dcnet_gt1pct",
+        "affected_datasets", "evaluated_datasets",
+        "strong_cohort_persistence", "unique_confirmed_all_others_resolved", "unique_observed_within_assessed", "mean_other_unassessed_failures",
         "label_source", "judge_stability_note", "related_work_short", "gap_short",
         "feasibility_tier", "feasibility_summary", "caveat", "evidence_link",
     ]
     _write_csv(DOCS_ROOT / "failure_impact_ranking.csv", master_rows, master_fields)
+    t3_prov = {fid: v.get("evidence_provenance") for fid, v in metrics_bundle.get("track3_evidence", {}).items()}
     (DOCS_ROOT / "failure_impact_ranking.json").write_text(
-        json.dumps({"n_failures": len(master_rows), "rows": master_rows}, indent=2, ensure_ascii=False),
+        json.dumps(
+            {
+                "n_failures": len(master_rows),
+                "rows": master_rows,
+                "track2_19_model_failures": metrics_bundle.get("track2_19_table", []),
+                "track3_evidence_provenance": t3_prov,
+            },
+            indent=2,
+            ensure_ascii=False,
+        ),
         encoding="utf-8",
     )
+
+    # 1b. Dedicated Track 2 19-Model-Failure Table (includes F02 & F03 on identical 780-slot Hit@1_raw footing; excludes F19!)
+    t2_19_rows = metrics_bundle.get("track2_19_table", [])
+    if t2_19_rows:
+        _write_csv(tables_dir / "track2_19_model_failures.csv", t2_19_rows, list(t2_19_rows[0].keys()))
+
+    # 1c. Track 3 Evidence Provenance Table
+    t3_prov_rows = []
+    for fid, t3d in sorted(metrics_bundle.get("track3_evidence", {}).items()):
+        pr = t3d.get("evidence_provenance", {})
+        t3_prov_rows.append({
+            "F_id": fid,
+            "evidence_status": t3d.get("evidence_status"),
+            "evaluated_models": t3d.get("evaluated_models"),
+            "affected_models": t3d.get("affected_models"),
+            "N_total": t3d.get("N_total"),
+            "effect_value": t3d.get("effect_value"),
+            "metric": pr.get("metric"),
+            "split": pr.get("split"),
+            "protocol": pr.get("protocol"),
+            "aggregation": pr.get("aggregation"),
+            "source_files": "; ".join(pr.get("source_files", [])),
+            "json_paths": "; ".join(pr.get("json_paths", [])),
+            "summary_str": t3d.get("summary_str"),
+        })
+    _write_csv(
+        tables_dir / "track3_evidence_provenance.csv",
+        t3_prov_rows,
+        ["F_id", "evidence_status", "evaluated_models", "affected_models", "N_total", "effect_value", "metric", "split", "protocol", "aggregation", "source_files", "json_paths", "summary_str"],
+    )
+
+    # 1d. Per-Failure Pass A/B Agreement Table (including explicit RELEVANCE row separate from 19 model codes)
+    prov_sum = (metrics_bundle.get("codex_provenance") or {}).get("summary", {})
+    ab_map = prov_sum.get("per_failure_ab_agreement", {})
+    if ab_map:
+        ab_rows = []
+        if prov_sum.get("pass_ab_relevance_pairs"):
+            n_rp = int(prov_sum["pass_ab_relevance_pairs"])
+            n_ra = int(prov_sum.get("pass_ab_relevance_agree", 0))
+            ab_rows.append({
+                "F_id": "RELEVANCE_F19_BASIS",
+                "n_pairs": n_rp,
+                "exact_agreement_rate": prov_sum.get("pass_ab_relevance_agreement_rate"),
+                "positive_agreement_rate": None,
+                "n_positive_both": None,
+                "n_positive_union": None,
+                "uncertain_either_rate": None,
+                "pass_c_trigger_rate": round((n_rp - n_ra) / n_rp, 4) if n_rp else None,
+                "cohens_kappa": prov_sum.get("pass_ab_relevance_cohens_kappa"),
+            })
+        for fid in JUDGE_OBSERVABLE_FIDS:
+            if fid in ab_map:
+                ab_rows.append({"F_id": fid, **ab_map[fid]})
+        _write_csv(
+            tables_dir / "per_failure_ab_agreement.csv",
+            ab_rows,
+            ["F_id", "n_pairs", "exact_agreement_rate", "positive_agreement_rate", "n_positive_both", "n_positive_union", "uncertain_either_rate", "pass_c_trigger_rate", "cohens_kappa"],
+        )
+
+    # 1e. Dense Coverage & Exact Counts Table (all 19 AI model-retrieval failures + F19 query-level audit)
+    ai_rep_map = metrics_bundle.get("ai_rep_summary") or {}
+    t2_19_by_fid = {r["F_id"]: r for r in metrics_bundle.get("track2_19_table", [])}
+    master_by_fid = {r["F_id"]: r for r in master_rows}
+    if ai_rep_map:
+        cov_rows = []
+        for fid in JUDGE_OBSERVABLE_FIDS:
+            ar = ai_rep_map.get(fid)
+            if not ar:
+                continue
+            mr_row = master_by_fid.get(fid, {})
+            t2_row = t2_19_by_fid.get(fid, {})
+            n_ass = int(ar.get("N_assessed", 0))
+            n_pres = int(ar.get("n_present_slots", 0))
+            n_abs = int(ar.get("n_absent_slots", 0))
+            n_unc_all = int(ar.get("n_uncertain_label_slots", 0))
+            n_na = int(ar.get("n_not_applicable_slots", 0))
+            n_sp = int(ar.get("n_not_flagged_label_slots", ar.get("N_not_flagged_sparse", 0)))
+            n_ml = int(ar.get("n_missing_label_slots", ar.get("N_missing_label", 0)))
+            n_app_kno = int(ar.get("n_applicable_known_slots", n_pres + n_abs))
+            n_miss_tot = n_sp + n_ml
+            cov_rate = round((n_ass - n_miss_tot) / n_ass, 4) if n_ass > 0 else None
+
+            def _r4(v):
+                return round(float(v), 4) if v is not None else None
+
+            cov_rows.append({
+                "F_id": fid,
+                "unit_granularity": ar.get("unit_granularity"),
+                "annotation_mode": ar.get("annotation_mode"),
+                "label_source": ar.get("label_source"),
+                "N_queries_rep": 180,
+                "N_slots_assessed": n_ass,
+                "n_applicable_known": n_app_kno,
+                "n_present": n_pres,
+                "n_absent": n_abs,
+                "n_uncertain_all_slots": n_unc_all,
+                "n_uncertain_miss_slots": ar.get("N_uncertain"),
+                "n_not_applicable": n_na,
+                "n_not_flagged_sparse": n_sp,
+                "n_missing_label": n_ml,
+                "explicit_label_coverage": cov_rate,
+                "prevalence_strict": _r4(ar.get("ht_prevalence_strict")),
+                "prevalence_exp_incl": _r4(ar.get("ht_prevalence_explicit_inclusive")),
+                "prevalence_upper": _r4(ar.get("ht_prevalence_inclusive")),
+                "burden_strict": _r4(ar.get("ht_burden_strict")),
+                "burden_ci_low": _r4(ar.get("ht_burden_strict_ci_low")),
+                "burden_ci_high": _r4(ar.get("ht_burden_strict_ci_high")),
+                "burden_exp_incl": _r4(ar.get("ht_burden_explicit_inclusive")),
+                "burden_upper": _r4(ar.get("ht_burden_inclusive")),
+                "error_share": _r4(ar.get("ht_error_share")),
+                "p_error_given_manifested": _r4(ar.get("ht_p_error_given_manifested")),
+                "pp_raw_only_burden": _r4(ar.get("ht_burden_pp_raw_only")),
+                "pp_noref_only_burden": _r4(ar.get("ht_burden_pp_noref_only")),
+                "pp_noref_3ds_burden": _r4(ar.get("ht_burden_pp_noref")),
+                "strong_cohort_persistence": mr_row.get("ai_strong_cohort_persistence") or mr_row.get("strong_cohort_persistence"),
+                "breadth_ai_cohort_gt1pct": t2_row.get("breadth_ai_cohort_gt1pct"),
+                "breadth_ai_cohort_gt0": t2_row.get("breadth_ai_cohort_gt0"),
+            })
+        _write_csv(
+            tables_dir / "dense_coverage_and_counts.csv",
+            cov_rows,
+            [
+                "F_id", "unit_granularity", "annotation_mode", "label_source",
+                "N_queries_rep", "N_slots_assessed", "n_applicable_known",
+                "n_present", "n_absent", "n_uncertain_all_slots", "n_uncertain_miss_slots", "n_not_applicable",
+                "n_not_flagged_sparse", "n_missing_label", "explicit_label_coverage",
+                "prevalence_strict", "prevalence_exp_incl", "prevalence_upper",
+                "burden_strict", "burden_ci_low", "burden_ci_high", "burden_exp_incl", "burden_upper",
+                "error_share", "p_error_given_manifested",
+                "pp_raw_only_burden", "pp_noref_only_burden", "pp_noref_3ds_burden",
+                "strong_cohort_persistence", "breadth_ai_cohort_gt1pct", "breadth_ai_cohort_gt0",
+            ],
+        )
+
+    # 1f. Three-State Comparison Table (state1_published_20cb662 vs state2_logic_fixed_sparse vs current)
+    snap_root = ARTIFACT_ROOT / "snapshots"
+    s1_p = snap_root / "state1_published_20cb662" / "docs" / "failure_impact_ranking.json"
+    s2_p = snap_root / "state2_logic_fixed_sparse" / "docs" / "failure_impact_ranking.json"
+    if s1_p.is_file() and s2_p.is_file():
+        s1_rows = {r["F_id"]: r for r in json.loads(s1_p.read_text(encoding="utf-8")).get("rows", [])}
+        s2_rows = {r["F_id"]: r for r in json.loads(s2_p.read_text(encoding="utf-8")).get("rows", [])}
+        s2_t2_p = snap_root / "state2_logic_fixed_sparse" / "docs" / "tables" / "track2_19_model_failures.csv"
+        s2_t2_map = (
+            {r["F_id"]: r for r in csv.DictReader(s2_t2_p.open("r", encoding="utf-8"))}
+            if s2_t2_p.is_file()
+            else {}
+        )
+        cur_mode = (metrics_bundle.get("codex_provenance") or {}).get("annotation_mode", "sparse_v1")
+        cmp_rows = []
+        for fid in ALL_29_FIDS:
+            r1 = s1_rows.get(fid, {})
+            r2 = s2_rows.get(fid, {})
+            r3 = master_by_fid.get(fid, {})
+            t2_s2 = s2_t2_map.get(fid, {})
+            t2_s3 = t2_19_by_fid.get(fid, {})
+
+            def _diff(a, b):
+                if a is None or b is None or a == "" or b == "":
+                    return None
+                return round(float(b) - float(a), 4)
+
+            b1 = r1.get("track2_ai_ht_burden_strict") if r1.get("track2_ai_ht_burden_strict") is not None else r1.get("observed_burden")
+            b2 = r2.get("track2_ai_ht_burden_strict") if r2.get("track2_ai_ht_burden_strict") is not None else r2.get("observed_burden")
+            b3 = r3.get("track2_ai_ht_burden_strict") if r3.get("track2_ai_ht_burden_strict") is not None else r3.get("observed_burden")
+            ar_3 = ai_rep_map.get(fid, {})
+            pp_raw_3 = round(float(ar_3["ht_burden_pp_raw_only"]), 4) if ar_3.get("ht_burden_pp_raw_only") is not None else t2_s3.get("ht_burden_pp_raw_only")
+            pp_nr_3 = round(float(ar_3["ht_burden_pp_noref_only"]), 4) if ar_3.get("ht_burden_pp_noref_only") is not None else t2_s3.get("ht_burden_pp_noref_only")
+            # For F02/F03, use Track 2 AI sparse slot count (matching s1/s2 Track 2 AI burden & upper bound);
+            # for all other Track 2 rows use r2["N_not_flagged_sparse"] (exact same miss-slot unit as r1!)
+            s2_sp_cnt = (
+                int(t2_s2["n_not_flagged_sparse"])
+                if (fid in ("F02", "F03") and t2_s2.get("n_not_flagged_sparse") not in (None, ""))
+                else r2.get("N_not_flagged_sparse")
+            )
+            s1_sp_cnt = s2_sp_cnt if (fid in ("F02", "F03") and r1.get("track2_ai_ht_burden_strict") is not None) else r1.get("N_not_flagged_sparse")
+            s3_sp_cnt = t2_s3.get("n_not_flagged_sparse") if (fid in ("F02", "F03") and t2_s3) else r3.get("N_not_flagged_sparse")
+            cmp_rows.append({
+                "F_id": fid,
+                "primary_track": r3.get("primary_track"),
+                "state3_mode": cur_mode,
+                "s1_burden": b1,
+                "s1_inclusive_upper": r1.get("track2_ai_ht_burden_inclusive"),
+                "s1_not_flagged_sparse": s1_sp_cnt,
+                "s1_rank_band": r1.get("rank_band"),
+                "s2_burden": b2,
+                "s2_inclusive_upper": r2.get("track2_ai_ht_burden_inclusive"),
+                "s2_not_flagged_sparse": s2_sp_cnt,
+                "s2_t2_19_rank": t2_s2.get("t2_point_rank_strict"),
+                "s3_burden": b3,
+                "s3_exp_incl": r3.get("track2_ai_ht_burden_explicit_inclusive"),
+                "s3_inclusive_upper": r3.get("track2_ai_ht_burden_inclusive"),
+                "s3_not_flagged_sparse": s3_sp_cnt,
+                "s3_t2_19_rank": t2_s3.get("t2_point_rank_strict"),
+                "delta_code_fix_s2_minus_s1": _diff(b1, b2),
+                "delta_dense_s3_minus_s2": _diff(b2, b3),
+                "s3_pp_raw_only": pp_raw_3,
+                "s3_pp_noref_only": pp_nr_3,
+                "delta_protocol_pp_noref_minus_raw": _diff(pp_raw_3, pp_nr_3),
+            })
+        _write_csv(
+            tables_dir / "three_state_comparison.csv",
+            cmp_rows,
+            [
+                "F_id", "primary_track", "state3_mode",
+                "s1_burden", "s1_inclusive_upper", "s1_not_flagged_sparse", "s1_rank_band",
+                "s2_burden", "s2_inclusive_upper", "s2_not_flagged_sparse", "s2_t2_19_rank",
+                "s3_burden", "s3_exp_incl", "s3_inclusive_upper", "s3_not_flagged_sparse", "s3_t2_19_rank",
+                "delta_code_fix_s2_minus_s1", "delta_dense_s3_minus_s2",
+                "s3_pp_raw_only", "s3_pp_noref_only", "delta_protocol_pp_noref_minus_raw",
+            ],
+        )
 
     # 2. Subgroup & Auxiliary CSV Tables (include BOTH deterministic & AI model×dataset cells!)
     det_cells = metrics_bundle["det_cell_rows"]
@@ -423,10 +705,12 @@ def render_all_deliverables(metrics_bundle: Dict[str, Any], rw_payload: Dict[str
         all_subgroup_cells,
         [
             "dataset", "protocol_version", "model_id", "family", "in_strong_cohort", "F_id",
-            "label_source", "N_total", "N_applicable", "N_assessed", "N_known", "N_not_flagged_sparse", "N_uncertain", "N_missing_candidate",
-            "coverage", "manifested_count", "prevalence_on_applicable", "prevalence_on_total",
-            "error_total", "error_and_manifested_count", "observed_burden", "observed_burden_inclusive",
-            "observed_burden_ci_low", "observed_burden_ci_high", "error_share",
+            "label_source", "N_total", "N_applicable", "N_assessed", "N_known", "N_not_flagged_sparse", "N_uncertain", "N_missing_label", "N_missing_candidate",
+            "n_present", "n_absent", "n_not_applicable", "n_applicable_known",
+            "coverage", "manifested_count", "prevalence_on_applicable", "prevalence_on_applicable_known",
+            "prevalence_explicit_inclusive", "prevalence_inclusive", "prevalence_on_total",
+            "error_total", "error_and_manifested_count", "observed_burden", "observed_burden_explicit_inclusive", "observed_burden_inclusive",
+            "observed_burden_ci_low", "observed_burden_ci_high", "error_share", "p_error_given_manifested",
             "metric_name", "metric_inside_manifested", "metric_outside_manifested",
         ],
     )
@@ -480,23 +764,44 @@ def render_all_deliverables(metrics_bundle: Dict[str, Any], rw_payload: Dict[str
         ["label_source", "dataset", "protocol_version", "family", "F_id", "n_models", "mean_observed_burden", "mean_prevalence"],
     )
 
-    # Co-occurrence & unique_observed_within_assessed
+    # Co-occurrence (Slot-level primary + Query-pool separate) & unique_observed_within_assessed
     co_rows: List[Dict[str, Any]] = []
     co_mat = metrics_bundle.get("cooccur_matrix", {})
     for fa in ALL_29_FIDS:
         for fb in ALL_29_FIDS:
             c = co_mat.get(fa, {}).get(fb, {})
             co_rows.append({
+                "unit": c.get("unit", "rep180_cohort_wrong_slot"),
+                "weighting": c.get("weighting", "unweighted_and_ht_macro"),
                 "F_a": fa,
                 "F_b": fb,
                 "n_both_assessed": c.get("n_both_assessed"),
                 "n_cooccur": c.get("n_cooccur"),
+                "n_either_pos": c.get("n_either_pos"),
+                "n_unresolved_or_na": c.get("n_unresolved_or_na"),
                 "jaccard": c.get("jaccard"),
+                "weighted_jaccard": c.get("weighted_jaccard"),
             })
-    _write_csv(tables_dir / "cooccurrence_matrix.csv", co_rows, ["F_a", "F_b", "n_both_assessed", "n_cooccur", "jaccard"])
+    _write_csv(
+        tables_dir / "cooccurrence_matrix.csv",
+        co_rows,
+        ["unit", "weighting", "F_a", "F_b", "n_both_assessed", "n_cooccur", "n_either_pos", "n_unresolved_or_na", "jaccard", "weighted_jaccard"],
+    )
+
+    co_qp_rows = metrics_bundle.get("cooccur_query_pool_rows", [])
+    if co_qp_rows:
+        _write_csv(
+            tables_dir / "cooccurrence_query_pool.csv",
+            co_qp_rows,
+            ["sample_design", "unit", "F_a", "F_b", "n_both_assessed", "n_cooccur", "n_either_pos", "n_unresolved_or_na", "jaccard"],
+        )
 
     uniq_rows = [metrics_bundle["unique_within_assessed"][fid] for fid in ALL_29_FIDS if fid in metrics_bundle.get("unique_within_assessed", {})]
-    _write_csv(tables_dir / "unique_observed_within_assessed.csv", uniq_rows, ["F_id", "n_present_in_300", "unique_observed_within_assessed", "mean_other_unassessed_failures"])
+    _write_csv(
+        tables_dir / "unique_observed_within_assessed.csv",
+        uniq_rows,
+        ["F_id", "unit", "n_positive_slots", "n_present_in_300", "unique_confirmed_all_others_resolved", "unique_observed_within_assessed", "mean_other_unassessed_failures"],
+    )
 
     # Official vs AI diagnostic
     ov_rows = []
@@ -532,12 +837,14 @@ def render_all_deliverables(metrics_bundle: Dict[str, Any], rw_payload: Dict[str
                 "t2_ai_explicit_inclusive": round(t2["ht_burden_explicit_inclusive"], 4) if t2 and t2.get("ht_burden_explicit_inclusive") is not None else None,
                 "t2_ai_inclusive": round(t2["ht_burden_inclusive"], 4) if t2 and t2["ht_burden_inclusive"] is not None else None,
                 "t2_ai_pop_weighted": round(t2["ht_burden_pop_weighted"], 4) if t2 and t2.get("ht_burden_pop_weighted") is not None else None,
+                "t2_ai_pp_raw_only": round(t2["ht_burden_pp_raw_only"], 4) if t2 and t2.get("ht_burden_pp_raw_only") is not None else None,
+                "t2_ai_pp_noref_only": round(t2["ht_burden_pp_noref_only"], 4) if t2 and t2.get("ht_burden_pp_noref_only") is not None else None,
                 "t2_ai_pp_noref": round(t2["ht_burden_pp_noref"], 4) if t2 and t2.get("ht_burden_pp_noref") is not None else None,
                 "t2_ai_fiq_hit10": round(t2["ht_burden_fiq_hit10"], 4) if t2 and t2.get("ht_burden_fiq_hit10") is not None else None,
-                "t2_rank_strict": metrics_bundle["track2_bands_strict"].get(fid, {}).get("point_rank"),
-                "t2_rank_exp_incl": metrics_bundle.get("track2_bands_exp_inc", {}).get(fid, {}).get("point_rank"),
+                "t2_rank_strict": metrics_bundle["track2_bands_strict"].get(fid, {}).get("point_rank") if t2 and (t2.get("ht_burden_strict") or 0.0) > 0 else None,
+                "t2_rank_sampling_band": metrics_bundle["track2_bands_strict"].get(fid, {}).get("rank_band"),
+                "t2_rank_exp_incl": metrics_bundle.get("track2_bands_exp_inc", {}).get(fid, {}).get("point_rank") if t2 and (t2.get("ht_burden_explicit_inclusive") or 0.0) > 0 else None,
                 "t2_rank_ident_band": metrics_bundle.get("track2_bands_ident", {}).get(fid, {}).get("rank_band"),
-                "t2_rank_inclusive": metrics_bundle["track2_bands_inc"].get(fid, {}).get("point_rank"),
             })
     _write_csv(
         tables_dir / "sensitivity_and_bounds.csv",
@@ -545,8 +852,8 @@ def render_all_deliverables(metrics_bundle: Dict[str, Any], rw_payload: Dict[str
         [
             "F_id", "t1_macro_ds_fam", "t1_equal_model", "t1_strong_cohort",
             "t2_ai_stable_only", "t2_ai_strict", "t2_ai_explicit_inclusive", "t2_ai_inclusive",
-            "t2_ai_pop_weighted", "t2_ai_pp_noref", "t2_ai_fiq_hit10",
-            "t2_rank_strict", "t2_rank_exp_incl", "t2_rank_ident_band", "t2_rank_inclusive",
+            "t2_ai_pop_weighted", "t2_ai_pp_raw_only", "t2_ai_pp_noref_only", "t2_ai_pp_noref", "t2_ai_fiq_hit10",
+            "t2_rank_strict", "t2_rank_sampling_band", "t2_rank_exp_incl", "t2_rank_ident_band",
         ],
     )
 
@@ -575,10 +882,10 @@ def render_all_deliverables(metrics_bundle: Dict[str, Any], rw_payload: Dict[str
             f"- `N_total`: `{r['N_total']}` | `N_applicable`: `{r['N_applicable']}` | `N_assessed`: `{r['N_assessed']}` | `N_known`: `{r['N_known']}` | `N_not_flagged_sparse`: `{r['N_not_flagged_sparse']}` | `N_uncertain`: `{r['N_uncertain']}`",
             f"- **Tỷ lệ phổ biến (trên mẫu số tương ứng):** `{_fmt_pct(r['prevalence_rate'])}`",
             f"- **Observed Burden & 95% CI:** `{_fmt_pct(r['observed_burden'])}` `{_fmt_ci(r['observed_burden_ci_low'], r['observed_burden_ci_high'])}` *(đồng xuất hiện sai & biểu hiện, KHÔNG phải mức thu hồi nhân quả)*",
-            f"- **Tỷ lệ trên tổng ca sai (`error_share`):** `{_fmt_pct(r['error_share'])}` (`n_err_and_man = {r['error_and_manifested_count']}`)",
+            f"- **Tỷ lệ trên tổng ca sai (`error_share`):** `{_fmt_pct(r['error_share'])}` (`n_err_and_man = {r['error_and_manifested_count'] if r['error_and_manifested_count'] is not None else 'NA'}`)",
             f"- **Độ rộng:** `{r['affected_models_count']}/{r['evaluated_models_count']}` models | Datasets: `{r['evaluated_datasets']}`",
             f"- **Độ dai dẳng ở cohort mạnh:** {r['strong_cohort_persistence']}",
-            f"- **Chồng lấp:** `unique_observed_within_assessed = {r['unique_observed_within_assessed']}` (TB `{r['mean_other_unassessed_failures']}` failure khác chưa được đánh giá cùng trên ca đó)",
+            f"- **Chồng lấp:** `unique_observed_within_assessed = {r['unique_observed_within_assessed'] if r['unique_observed_within_assessed'] is not None else 'NA'}` (TB `{r['mean_other_unassessed_failures'] if r['mean_other_unassessed_failures'] is not None else 'NA'}` failure khác chưa được đánh giá cùng trên ca đó)",
             f"- **Track 1 (Deterministic full-corpus):** `{_fmt_pct(r['track1_det_burden'])}` | **Track 2 AI HT (strict / exp-incl / miss-upper):** `{_fmt_pct(r['track2_ai_ht_burden_strict'])}` / `{_fmt_pct(r.get('track2_ai_ht_burden_explicit_inclusive'))}` / `{_fmt_pct(r['track2_ai_ht_burden_inclusive'])}` | **Diag-120 in-cohort:** `{_fmt_pct(r['track2_diag120_in_cohort_rate'])}`",
             f"- **Track 3 (Controlled cohort / non-binary):** {r['track3_specialized_metric'] or 'NA'}",
             "",
@@ -590,7 +897,8 @@ def render_all_deliverables(metrics_bundle: Dict[str, Any], rw_payload: Dict[str
                     lines.append(f"### {grp_label}")
                     for ex in exs[grp_key]:
                         lines.append(
-                            f"- **[{ex['dataset']}:{ex['query_id']}]** (`{ex['sample_design']}`, strong_hit_rate=`{ex['strong_hit_rate']}`): "
+                            f"- **[{ex['dataset']}:{ex['query_id']}]** (`{ex['sample_design']}`, model=`{ex['model_id']}`, protocol=`{ex['protocol_version']}`, "
+                            f"official=`{ex['official_hit_or_miss']}`, is_target=`{ex['is_official_target']}`, ai_rel=`{ex['ai_relevance']}`, ai_status=`{ex['ai_status']}`): "
                             f"\"{ex['instruction']}\" | Ref: `{ex['ref_id']}` (`{ex['ref_image_path']}`) | Cand: `{ex['candidate_id']}` ({', '.join(ex['candidate_provenance'])}) — *Codex evidence:* {ex['evidence']}"
                         )
         else:
@@ -640,6 +948,7 @@ def _render_static_html(
     }
     embedded = {
         "master": master_rows,
+        "track2_19": metrics_bundle.get("track2_19_table", []),
         "det_cells": det_cells,
         "cooccur": co_rows,
         "unique": uniq_rows,
@@ -708,6 +1017,7 @@ def _render_static_html(
 
   <div class="tabs">
     <button class="tab-btn active" onclick="showTab('overview', this)">1. Tổng quan 29 Failure</button>
+    <button class="tab-btn" onclick="showTab('t2_19', this)">1b. Track 2 (19 mã Model)</button>
     <button class="tab-btn" onclick="showTab('fullcols', this)">2. Đầy đủ 6 tiêu chí &amp; Bounds</button>
     <button class="tab-btn" onclick="showTab('subgroups', this)">3. Chi tiết Dataset / Model / Family</button>
     <button class="tab-btn" onclick="showTab('cooccur', this)">4. Chồng lấp &amp; Co-occurrence</button>
@@ -764,6 +1074,21 @@ def _render_static_html(
             <th onclick="sortMaster('affected_models_count')">Độ rộng (Models / DS)</th>
             <th onclick="sortMaster('feasibility_tier')">Khả thi</th>
             <th>Evidence Card</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="tab-t2_19" class="panel">
+    <p style="font-size:0.86rem;color:var(--muted);">Bảng so sánh chung đúng 19 model-retrieval failures trên cùng cohort Track 2 (<code>Hit@1_raw</code>, 780 slots), bao gồm cả <code>F02</code> và <code>F03</code> để so sánh ngang hàng; tách riêng <code>F19</code> (query-level annotation audit). Không dùng cận trên thiếu nhãn để xếp thứ tự ưu tiên.</p>
+    <div class="scroll-x">
+      <table id="tbl-t2-19">
+        <thead>
+          <tr>
+            <th>F_id</th><th>Tên</th><th>Strict Rank (Samp / Ident)</th><th class="num">Prevalence</th><th class="num">Burden Strict [95% CI]</th>
+            <th class="num">Exp-Incl</th><th class="num">Miss-Upper</th><th class="num">P(E|M)</th><th class="num">PP Raw → NoRef</th><th>Breadth (AI Cohort &gt;1% / &gt;0)</th>
           </tr>
         </thead>
         <tbody></tbody>
@@ -968,9 +1293,20 @@ const fidSel = document.getElementById('sg-fid');
 [...new Set(DATA.det_cells.map(r => r.F_id))].sort().forEach(f => {{
   const o = document.createElement('option'); o.value = f; o.textContent = f; fidSel.appendChild(o);
 }});
+document.querySelector('#tbl-t2-19 tbody').innerHTML = (DATA.track2_19 || []).map(r => `<tr>
+  <td><strong>${{r.F_id}}</strong></td><td>${{r.title}}</td>
+  <td>${{r.t2_point_rank_strict ? '#' + r.t2_point_rank_strict + ' (' + r.t2_sampling_rank_band + ' / ' + r.t2_missingness_ident_band + ')' : 'zero_strict (ident ' + r.t2_missingness_ident_band + ')'}}</td>
+  <td class="num">${{pct(r.ht_prevalence_strict)}}</td>
+  <td class="num"><strong>${{pct(r.ht_burden_strict)}}</strong>${{ci(r.ht_burden_strict_ci_low, r.ht_burden_strict_ci_high)}}</td>
+  <td class="num">${{pct(r.ht_burden_exp_incl)}}</td>
+  <td class="num">${{pct(r.ht_burden_miss_upper)}}</td>
+  <td class="num">${{pct(r.ht_p_error_given_manifested)}}</td>
+  <td class="num">${{pct(r.ht_burden_pp_raw_only)}} → ${{pct(r.ht_burden_pp_noref_only)}}</td>
+  <td><code>${{r.breadth_ai_cohort_gt1pct ?? 'NA'}}</code> / <code>${{r.breadth_ai_cohort_gt0 ?? 'NA'}}</code></td>
+</tr>`).join('');
 document.querySelector('#tbl-unique tbody').innerHTML = DATA.unique.map(r => `<tr>
-  <td><strong>${{r.F_id}}</strong></td><td class="num">${{r.n_present_in_300}}</td>
-  <td class="num">${{r.unique_observed_within_assessed}}</td><td class="num">${{r.mean_other_unassessed_failures ?? 'NA'}}</td>
+  <td><strong>${{r.F_id}}</strong></td><td class="num">${{r.n_positive_slots ?? r.n_present_in_300 ?? 'NA'}}</td>
+  <td class="num">${{r.unique_observed_within_assessed ?? 'NA'}} (confirmed: ${{r.unique_confirmed_all_others_resolved ?? 'NA'}})</td><td class="num">${{r.mean_other_unassessed_failures ?? 'NA'}}</td>
 </tr>`).join('');
 document.querySelector('#tbl-rw tbody').innerHTML = DATA.related_work.map(r => `<tr>
   <td><strong>${{r.F_id}}</strong></td><td>${{r.title}}</td><td><code>${{r.addresses_phenomenon_directly_or_aggregate_only}}</code></td>
@@ -1009,8 +1345,22 @@ def _render_report_vi(
         f"- **Model / Reasoning yêu cầu:** `{prov.get('judge_requested', 'codex 6.1-sol-high')}` (`model_slug={prov.get('model_slug_requested')}`, `reasoning_effort={prov.get('reasoning_effort_requested')}`)",
         f"- **CLI runner:** `{prov.get('codex_cli_version', 'NA')}`",
         f"- **Command template (đã khử secrets):** `{prov.get('command_template_redacted', 'NA')}`",
-        f"- **Actual model ID quan sát được:** `{prov.get('actual_model_id_observed')}` — *{prov.get('model_verification_note', 'Chỉ xác minh cấu hình yêu cầu nếu CLI không in model phục vụ')}*",
-        f"- **Thống kê lượt chấm:** Tổng `{prov.get('summary', {}).get('n_queries_assessed', 0)}/{sampling_manifest['total_unique_queries']}` query, đồng thuận Pass A↔B relevance = `{prov.get('summary', {}).get('pass_ab_relevance_agreement_rate')}` (Cohen's κ = `{prov.get('summary', {}).get('pass_ab_relevance_cohens_kappa')}`), số lượt trọng tài Pass C = `{prov.get('summary', {}).get('n_pass_c_adjudicated')}`.",
+        f"- **Actual model ID quan sát được:** `{prov.get('actual_model_id_observed') if prov.get('actual_model_id_observed') is not None else 'null'}` — *{prov.get('model_verification_note', 'Chỉ xác minh cấu hình yêu cầu nếu CLI không in model phục vụ')}*",
+        f"- **Thống kê lượt chấm:** "
+        + (
+            f"Mẫu đại diện `dense_v2` = `{prov.get('summary', {}).get('n_queries_assessed', 0)}/{sampling_manifest['representative_prob_count']}` query "
+            f"(`{prov.get('summary', {}).get('raw_calls_ok', 0)}/{prov.get('summary', {}).get('raw_calls_total', 0)}` cuộc gọi hợp lệ, "
+            f"Pass C = `{prov.get('summary', {}).get('n_batches_disagreed_ab', 0)}` batch / `{prov.get('summary', {}).get('n_pass_c_adjudicated_queries', 0)}` query, "
+            f"thiếu ô = `{prov.get('summary', {}).get('total_missing_cells', 0)}`); "
+            f"mẫu chẩn đoán tách riêng `sparse_v1` = `{prov.get('combined_annotation_policy', {}).get('n_diagnostic_sparse', sampling_manifest['diagnostic_purposive_count'])}/{sampling_manifest['diagnostic_purposive_count']}` query; "
+            f"đồng thuận Pass A↔B relevance = `{prov.get('summary', {}).get('pass_ab_relevance_agreement_rate')}` (Cohen's κ = `{prov.get('summary', {}).get('pass_ab_relevance_cohens_kappa')}`). "
+            f"Xem chi tiết độ ổn định từng mã tại [`tables/per_failure_ab_agreement.csv`](tables/per_failure_ab_agreement.csv), "
+            f"độ phủ tại [`tables/dense_coverage_and_counts.csv`](tables/dense_coverage_and_counts.csv), "
+            f"so sánh 3 trạng thái tại [`tables/three_state_comparison.csv`](tables/three_state_comparison.csv), "
+            f"và báo cáo sửa lỗi + kiểm toán tại [`BUGFIX_AND_DENSE_AUDIT_20cb662.vi.md`](BUGFIX_AND_DENSE_AUDIT_20cb662.vi.md)."
+            if prov.get("annotation_mode") == "dense_v2"
+            else f"Tổng `{prov.get('summary', {}).get('n_queries_assessed', 0)}/{sampling_manifest['total_unique_queries']}` query, đồng thuận Pass A↔B relevance = `{prov.get('summary', {}).get('pass_ab_relevance_agreement_rate')}` (Cohen's κ = `{prov.get('summary', {}).get('pass_ab_relevance_cohens_kappa')}`), số lượt trọng tài Pass C = `{prov.get('summary', {}).get('n_pass_c_adjudicated')}`."
+        ),
         "",
         "## 2. Thiết kế lấy mẫu & Tách bạch 3 Track so sánh",
         f"- **Mẫu xác suất đại diện (`n={sampling_manifest['representative_prob_count']}`):** Phân tầng cân bằng EDIR (`60`), PinPoint (`60`), FashionIQ (`60`), bao gồm cả ca đúng và ca sai; ước lượng toàn tập dùng Horvitz-Thompson ($w_i = N_h/n_h$) với stratified cluster bootstrap 95% CI (`B=2,000`).",
@@ -1054,30 +1404,64 @@ def _render_report_vi(
         "",
         "## 3c. Độ nhạy Trọng số & Giới hạn Strict vs Inclusive",
         "",
-        "| F_id | T1 Macro DS×Fam | T1 Equal-Model | T1 Strong-Only | T2 AI Stable-Only | T2 AI Strict | T2 AI Exp-Incl | T2 AI Miss-Upper | T2 AI Pop-Wt | T2 AI PP-NoRef | T2 AI FIQ-H10 | Rank (Strict / Ident / Miss-UB) |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+        "| F_id | T1 Macro DS×Fam | T1 Equal-Model | T1 Strong-Only | T2 AI Stable-Only | T2 AI Strict | T2 AI Exp-Incl | T2 AI Miss-Upper | T2 AI Pop-Wt | T2 PP-Raw | T2 PP-NoRef | T2 3DS-NoRef | T2 FIQ-H10 | Rank (Strict / Samp / Ident) |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
     ])
     t2_rep = metrics_bundle.get("ai_rep_summary", {})
     b_st = metrics_bundle.get("track2_bands_strict", {})
     b_id = metrics_bundle.get("track2_bands_ident", {})
-    b_in = metrics_bundle.get("track2_bands_inc", {})
     for r in master_rows:
         fid = r["F_id"]
         t1 = t1_sum.get(fid)
         t2 = t2_rep.get(fid)
         if not (t1 or t2):
             continue
-        rk_s = b_st.get(fid, {}).get("point_rank", "Audit" if fid == "F19" else "NA")
-        rk_id = b_id.get(fid, {}).get("rank_band", "Audit" if fid == "F19" else "NA")
-        rk_i = b_in.get(fid, {}).get("point_rank", "Audit" if fid == "F19" else "NA")
+        if fid == "F19":
+            rk_str = "Audit (query-level)"
+        elif t2 and (t2.get("ht_burden_strict") or 0.0) > 0:
+            rk_s = b_st.get(fid, {}).get("point_rank", "NA")
+            rk_sb = b_st.get(fid, {}).get("rank_band", "NA")
+            rk_id = b_id.get(fid, {}).get("rank_band", "NA")
+            rk_str = f"#{rk_s} / {rk_sb} / {rk_id}"
+        elif t2:
+            rk_id = b_id.get(fid, {}).get("rank_band", "NA")
+            rk_str = f"zero_strict / NA / {rk_id}"
+        else:
+            rk_str = "T1-only"
         lines.append(
             f"| `{fid}` | {_fmt_pct(t1['score']) if t1 else 'NA'} | {_fmt_pct(t1['equal_model_mean']) if t1 else 'NA'} | "
             f"{_fmt_pct(t1['strong_cohort_mean']) if t1 else 'NA'} | "
             f"{_fmt_pct(t2['ht_burden_stable_only']) if t2 else 'NA'} | {_fmt_pct(t2['ht_burden_strict']) if t2 else 'NA'} | "
             f"{_fmt_pct(t2.get('ht_burden_explicit_inclusive')) if t2 else 'NA'} | "
             f"{_fmt_pct(t2['ht_burden_inclusive']) if t2 else 'NA'} | {_fmt_pct(t2.get('ht_burden_pop_weighted')) if t2 else 'NA'} | "
-            f"{_fmt_pct(t2.get('ht_burden_pp_noref')) if t2 else 'NA'} | {_fmt_pct(t2.get('ht_burden_fiq_hit10')) if t2 else 'NA'} | `#{rk_s} / {rk_id} / #{rk_i}` |"
+            f"{_fmt_pct(t2.get('ht_burden_pp_raw_only')) if t2 else 'NA'} | {_fmt_pct(t2.get('ht_burden_pp_noref_only')) if t2 else 'NA'} | "
+            f"{_fmt_pct(t2.get('ht_burden_pp_noref')) if t2 else 'NA'} | {_fmt_pct(t2.get('ht_burden_fiq_hit10')) if t2 else 'NA'} | `{rk_str}` |"
         )
+
+    t2_19 = metrics_bundle.get("track2_19_table", [])
+    if t2_19:
+        lines.extend([
+            "",
+            "## 3d. Bảng Track 2 riêng 19 Model-Retrieval Failures (bao gồm F02, F03; tách F19)",
+            "*Đơn vị đồng nhất: 780 cohort `(query, model)` slots trên `rep180` (`Hit@1_raw`). Các mục bằng 0 strict & thiếu nhãn hiển thị `zero_strict` thay vì thứ hạng ưu tiên.*",
+            "",
+            "| F_id | Tên | Strict Rank (Samp / Ident) | Mode | Present / Absent / N/A / Unc / Sparse | Prevalence | Burden Strict [95% CI] | Exp-Incl | Miss-Upper | P(E|M) | PP Raw → NoRef | Breadth AI Cohort (>1% / >0) |",
+            "|---|---|---|---|---|---:|---|---:|---:|---:|---|---|",
+        ])
+        for x in t2_19:
+            rk_txt = (
+                f"#{x['t2_point_rank_strict']} ({x['t2_sampling_rank_band']} / {x['t2_missingness_ident_band']})"
+                if x["t2_point_rank_strict"] is not None
+                else f"zero_strict (ident {x['t2_missingness_ident_band']})"
+            )
+            counts_s = f"{x['n_present']}/{x['n_absent']}/{x['n_not_applicable']}/{x['n_uncertain']}/{x['n_not_flagged_sparse']}"
+            lines.append(
+                f"| `{x['F_id']}` | {x['title']} | `{rk_txt}` | `{x['annotation_mode']}` | `{counts_s}` | "
+                f"{_fmt_pct(x['ht_prevalence_strict'])} | **{_fmt_pct(x['ht_burden_strict'])}** {_fmt_ci(x['ht_burden_strict_ci_low'], x['ht_burden_strict_ci_high'])} | "
+                f"{_fmt_pct(x['ht_burden_exp_incl'])} | {_fmt_pct(x['ht_burden_miss_upper'])} | {_fmt_pct(x['ht_p_error_given_manifested'])} | "
+                f"{_fmt_pct(x['ht_burden_pp_raw_only'])} → {_fmt_pct(x['ht_burden_pp_noref_only'])} | "
+                f"`{x['breadth_ai_cohort_gt1pct']}` / `{x['breadth_ai_cohort_gt0']}` |"
+            )
 
     lines.extend([
         "",
@@ -1101,11 +1485,22 @@ def _render_report_vi(
     for r in master_rows:
         fid = r["F_id"]
         rw = rw_by_fid[fid]
+        uniq_disp = r["unique_observed_within_assessed"] if r["unique_observed_within_assessed"] is not None else "NA"
+        if r["primary_track"] == "track_1_deterministic_full_corpus":
+            t2_extra = (
+                f" | Track 2 AI (strict/exp-incl/miss-upper): `{_fmt_pct(r['track2_ai_ht_burden_strict'])}` / "
+                f"`{_fmt_pct(r.get('track2_ai_ht_burden_explicit_inclusive'))}` / `{_fmt_pct(r['track2_ai_ht_burden_inclusive'])}`"
+                if r.get("track2_ai_ht_burden_strict") is not None
+                else ""
+            )
+            burden_frag = f"`observed_burden (Track 1 det) = {_fmt_pct(r['observed_burden'])} {_fmt_ci(r['observed_burden_ci_low'], r['observed_burden_ci_high'])}`{t2_extra}"
+        else:
+            burden_frag = f"`observed_burden = {_fmt_pct(r['observed_burden'])} {_fmt_ci(r['observed_burden_ci_low'], r['observed_burden_ci_high'])}` (`exp-incl = {_fmt_pct(r.get('track2_ai_ht_burden_explicit_inclusive'))}`, `miss-upper = {_fmt_pct(r['track2_ai_ht_burden_inclusive'])}`)"
         lines.extend([
             f"### {fid} — {r['title']} ([Evidence Card]({r['evidence_link']}))",
             f"- **Định nghĩa quan sát & đơn vị:** {r['observable_description']} *(Loại: `{r['issue_type']}`, Đơn vị: `{r['measurement_unit']}`)*.",
-            f"- **Phổ biến & Liên quan ca sai:** `N_app/N_tot = {r['N_applicable']}/{r['N_total']}` (`N_kno/N_sp/N_unc = {r['N_known']}/{r['N_not_flagged_sparse']}/{r['N_uncertain']}`), `prevalence = {_fmt_pct(r['prevalence_rate'])}`, `observed_burden = {_fmt_pct(r['observed_burden'])} {_fmt_ci(r['observed_burden_ci_low'], r['observed_burden_ci_high'])}` (`exp-incl = {_fmt_pct(r.get('track2_ai_ht_burden_explicit_inclusive'))}`, `miss-upper = {_fmt_pct(r['track2_ai_ht_burden_inclusive'])}`), `error_share = {_fmt_pct(r['error_share'])}` (Track 3: `{r['track3_specialized_metric'] or 'NA'}`; Diag-120: `{_fmt_pct(r['track2_diag120_in_cohort_rate'])}`).",
-            f"- **Độ dai dẳng & Độ rộng:** {r['strong_cohort_persistence']} | `{r['affected_models_count']}/{r['evaluated_models_count']}` models trên `{r['evaluated_datasets']}` | `unique_within_assessed = {r['unique_observed_within_assessed']}`.",
+            f"- **Phổ biến & Liên quan ca sai:** `N_app/N_tot = {r['N_applicable']}/{r['N_total']}` (`N_kno/N_sp/N_unc = {r['N_known']}/{r['N_not_flagged_sparse']}/{r['N_uncertain']}`), `prevalence = {_fmt_pct(r['prevalence_rate'])}`, {burden_frag}, `error_share = {_fmt_pct(r['error_share'])}` (Track 3: `{r['track3_specialized_metric'] or 'NA'}`; Diag-120: `{_fmt_pct(r['track2_diag120_in_cohort_rate'])}`).",
+            f"- **Độ dai dẳng & Độ rộng:** {r['strong_cohort_persistence']} | `{r['affected_models_count']}/{r['evaluated_models_count']}` models trên `{r['evaluated_datasets']}` | `unique_within_assessed = {uniq_disp}`.",
             f"- **Khoảng trống & Khả thi (`{r['feasibility_tier']}`):** {rw['supported_gaps']} *Khả thi:* {rw['feasibility_measured_facts']}",
             "",
         ])
