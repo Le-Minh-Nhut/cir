@@ -1302,19 +1302,28 @@ def test_a1_manifestation_separated_from_error_hit_present_and_resolved_negative
     c_sprc = cells[("edir", "sprc", "F04")]
     assert c_sprc["manifested_count"] == 1
     assert c_sprc["error_and_manifested_count"] == 0
-    assert abs(c_sprc["prevalence_on_applicable"] - 250.0 / 1003.0) < 1e-4
+    assert abs(c_sprc["prevalence_on_total"] - 250.0 / 1003.0) < 1e-4
+    assert abs(c_sprc["prevalence_on_applicable_known"] - 1.0) < 1e-6
+    assert abs(c_sprc["prevalence_on_applicable"] - 1.0) < 1e-6
     assert c_sprc["observed_burden"] == 0.0
     assert c_sprc["metric_inside_manifested"] == 1.0
     assert c_sprc["metric_outside_manifested"] is None
     assert c_sprc["p_error_given_manifested"] == 0.0
 
-    # conesep on EDIR F04: q2 is MISS + explicit absent -> metric_outside_manifested == 0.0!
+    # conesep on EDIR F04: q1 (w=250) present, q2 (w=753) explicit absent ->
+    # metric_outside_manifested == 0.0 AND HT-weighted prevalence_on_applicable_known == 250/1003 (NOT raw 0.5!)
     c_cone = cells[("edir", "conesep", "F04")]
     assert c_cone["manifested_count"] == 1
     assert c_cone["metric_inside_manifested"] == 1.0
     assert c_cone["metric_outside_manifested"] == 0.0
     assert c_cone["n_applicable_known"] == 2
-    assert abs(c_cone["prevalence_on_applicable_known"] - 0.5) < 1e-6
+    assert abs(c_cone["prevalence_on_applicable_known"] - (250.0 / 1003.0)) < 1e-6
+    assert abs(c_cone["prevalence_on_applicable"] - (250.0 / 1003.0)) < 1e-6
+
+    # R2: Cohort-wide ht_prevalence_on_applicable_known uses HT slot weights:
+    # q1 (w=250, 5/5 present) vs q2 (w=753, 4/5 absent, 1/5 unresolved) -> 250 / (250 + 753 * 4/5) = 29.3290% (NOT raw 5/9 = 55.56%!)
+    expected_ht_app = 250.0 / (250.0 + 753.0 * (4.0 / 5.0))
+    assert abs(bundle["ai_rep_summary"]["F04"]["ht_prevalence_on_applicable_known"] - expected_ht_app) < 1e-6
 
     # F24 has 0 manifested slots -> raw_p_error_given_manifested & ht_p_error_given_manifested MUST be None (never 0/1!)
     assert bundle["ai_rep_summary"]["F24"]["raw_p_error_given_manifested"] is None
@@ -1939,6 +1948,7 @@ def test_independent_recomputation_from_raw_slots():
         w_prev_s = 0.0
         w_prev_ei = 0.0
         w_prev_up = 0.0
+        w_app_kno = 0.0
         w_bur_s = 0.0
         w_bur_ei = 0.0
         w_bur_up = 0.0
@@ -1957,7 +1967,7 @@ def test_independent_recomputation_from_raw_slots():
             cohort = cohort_by_ds[ds]
             crec = rec_by_ck[ck]
             w_mac = float(p["weight"]) / ds_pop_n[ds]
-            q_ps, q_pei, q_pup, q_bs, q_bei, q_bup, q_wrg = [], [], [], [], [], [], []
+            q_ps, q_pei, q_pup, q_ak, q_bs, q_bei, q_bup, q_wrg = [], [], [], [], [], [], [], []
             q_bnr = []
             for mk in cohort:
                 qm = qm_map[(ck, mk)]
@@ -1982,6 +1992,7 @@ def test_independent_recomputation_from_raw_slots():
                 ps = 1.0 if st == "present" else 0.0
                 pei = 1.0 if (st in ("present", "uncertain") or inc_st == "present") else 0.0
                 pup = 0.0 if st in ("absent", "not_applicable") else 1.0
+                ak = 1.0 if st in ("present", "absent") else 0.0
                 bs = ps if wrg else 0.0
                 bei = pei if wrg else 0.0
                 bup = pup if wrg else 0.0
@@ -1994,6 +2005,7 @@ def test_independent_recomputation_from_raw_slots():
                 q_ps.append(ps)
                 q_pei.append(pei)
                 q_pup.append(pup)
+                q_ak.append(ak)
                 q_bs.append(bs)
                 q_bei.append(bei)
                 q_bup.append(bup)
@@ -2010,6 +2022,7 @@ def test_independent_recomputation_from_raw_slots():
             w_prev_s += w_mac * (sum(q_ps) / n_m)
             w_prev_ei += w_mac * (sum(q_pei) / n_m)
             w_prev_up += w_mac * (sum(q_pup) / n_m)
+            w_app_kno += w_mac * (sum(q_ak) / n_m)
             w_bur_s += w_mac * (sum(q_bs) / n_m)
             w_bur_ei += w_mac * (sum(q_bei) / n_m)
             w_bur_up += w_mac * (sum(q_bup) / n_m)
@@ -2044,6 +2057,10 @@ def test_independent_recomputation_from_raw_slots():
         assert abs(float(t2["ht_prevalence_strict"]) - prev_s) < 2e-4, fid
         assert abs(float(t2["ht_prevalence_exp_incl"]) - prev_ei) < 2e-4, fid
         assert abs(float(t2["ht_prevalence_upper"]) - prev_up) < 2e-4, fid
+        if w_app_kno > 1e-12:
+            assert abs(float(t2["ht_prevalence_on_applicable_known"]) - (w_prev_s / w_app_kno)) < 2e-4, fid
+        else:
+            assert t2["ht_prevalence_on_applicable_known"] in ("", None), fid
         assert abs(float(t2["ht_burden_strict"]) - bur_s) < 2e-4, fid
         assert abs(float(t2["ht_burden_exp_incl"]) - bur_ei) < 2e-4, fid
         assert abs(float(t2["ht_burden_miss_upper"]) - bur_up) < 2e-4, fid
@@ -2141,3 +2158,155 @@ def test_dashboard_dom_real_chromium():
 
     assert not page_errors, f"JS page errors: {page_errors}"
     assert not console_errors, f"JS console errors: {console_errors}"
+
+
+def test_r1_not_applicable_negative_control_denominator_and_common_applicable_cooccur(tmp_path: Path, monkeypatch):
+    """R1: not_applicable MUST be 0 for population burden, EXCLUDED from metric_outside_manifested & N_applicable,
+    and yield n_both_applicable=0 / jaccard_common_applicable=None in co-occurrence."""
+    import gzip
+    import workbench.failure_impact_ranking.metrics_and_ranking as mr
+
+    qms = _write_synthetic_metrics_fixture(tmp_path)
+    for r in qms:
+        if r["dataset"] == "edir":
+            r["top1_id"] = "edir_cand_0"
+            r["hit_at_1_raw"] = 0
+    with gzip.open(tmp_path / "canonical_query_model.jsonl.gz", "wt", encoding="utf-8") as fh:
+        for row in qms:
+            fh.write(json.dumps(row) + "\n")
+
+    pools = [
+        {"canonical_query_key": "ed|q1", "query_id_blind": "q_0001", "dataset": "edir", "stratum_id": "s0", "query_id": "ed1", "group_id": "g_ed1", "sample_design": "representative_prob", "weight": 1003.0, "candidates": [{"image_id": "edir_cand_0"}]},
+        {"canonical_query_key": "pp|q1", "query_id_blind": "q_0002", "dataset": "pinpoint", "stratum_id": "s0", "query_id": "pp1", "group_id": "g_pp1", "sample_design": "representative_prob", "weight": 1337.0, "candidates": [{"image_id": "pinpoint_cand_0"}]},
+        {"canonical_query_key": "fiq|q1", "query_id_blind": "q_0003", "dataset": "fashioniq", "stratum_id": "s0", "query_id": "fiq1", "group_id": "g_fiq1", "sample_design": "representative_prob", "weight": 6016.0, "candidates": [{"image_id": "fashioniq_cand_0"}]},
+    ]
+    (tmp_path / "blind_query_pools.jsonl").write_text("\n".join(json.dumps(p) for p in pools) + "\n", encoding="utf-8")
+    (tmp_path / "unblinding_key.json").write_text(json.dumps({
+        "q_0001": {"canonical_query_key": "ed|q1", "official_target_ids": ["ed_tgt"]},
+        "q_0002": {"canonical_query_key": "pp|q1", "official_target_ids": ["pp_tgt"]},
+        "q_0003": {"canonical_query_key": "fiq|q1", "official_target_ids": ["fiq_tgt"]},
+    }), encoding="utf-8")
+
+    # F23 is not_applicable on every slot; F03 is present on EDIR and absent on PP/FIQ
+    def _obs_f(f03_st: str):
+        return {
+            "F03": {"status": f03_st, "inclusive_status": f03_st, "reconciliation": "stable_agree"},
+            "F23": {"status": "not_applicable", "inclusive_status": "not_applicable", "reconciliation": "stable_agree"},
+        }
+
+    reconciled = [
+        {"canonical_query_key": "ed|q1", "annotation_mode": "dense_v2", "judge_status": "assessed", "query_failure_status": {}, "candidates": {"edir_cand_0": {"relevance": "irrelevant", "observations": _obs_f("present")}}},
+        {"canonical_query_key": "pp|q1", "annotation_mode": "dense_v2", "judge_status": "assessed", "query_failure_status": {}, "candidates": {"pinpoint_cand_0": {"relevance": "irrelevant", "observations": _obs_f("absent")}}},
+        {"canonical_query_key": "fiq|q1", "annotation_mode": "dense_v2", "judge_status": "assessed", "query_failure_status": {}, "candidates": {"fashioniq_cand_0": {"relevance": "irrelevant", "observations": _obs_f("absent")}}},
+    ]
+    rec_p = tmp_path / "dense_reconciled.jsonl"
+    rec_p.write_text("\n".join(json.dumps(r) for r in reconciled) + "\n", encoding="utf-8")
+    prov_p = tmp_path / "dense_prov.json"
+    prov_p.write_text(json.dumps({"annotation_mode": "dense_v2", "summary": {"n_queries_assessed": 3}}), encoding="utf-8")
+
+    monkeypatch.setattr(mr, "ARTIFACT_ROOT", tmp_path)
+    bundle = mr.compute_all_metrics_and_ranking(codex_reconciled_path=rec_p, codex_provenance_path=prov_p)
+    master = {r["F_id"]: r for r in bundle["master_rows"]}
+    cells = {(c["dataset"], c["model_id"], c["F_id"]): c for c in bundle["ai_per_model_cells"]}
+
+    # F23: population burden = 0.0 (valid!), but N_applicable = 0 (NOT 13!), metric_outside_manifested = None, prevalence_on_applicable = None
+    assert master["F23"]["observed_burden"] == 0.0
+    assert master["F23"]["N_applicable"] == 0
+    assert master["F23"]["N_assessed"] == 13
+    c_f23 = cells[("edir", "sprc", "F23")]
+    assert c_f23["N_applicable"] == 0
+    assert c_f23["metric_outside_manifested"] is None
+    assert c_f23["prevalence_on_applicable"] is None
+    assert c_f23["prevalence_on_total"] == 0.0
+
+    # Co-occurrence F03-F23: population wrong-slot jaccard = 0.0, common-applicable support = 0 -> NA
+    co_03_23 = bundle["cooccur_matrix"]["F03"]["F23"]
+    assert co_03_23["n_both_assessed"] == 13
+    assert co_03_23["jaccard"] == 0.0
+    assert co_03_23["n_both_applicable"] == 0
+    assert co_03_23["jaccard_common_applicable"] is None
+
+
+def test_r3_f16_csls_nontransductive_and_r4_f15_invariant_effect_and_conditional_gme():
+    """R3 & R4: F16 parses csls_nontransductive (including per-category FIQ) and splits by protocol without bogus 0/17;
+    F15 keeps effect_value invariant (never overwritten by GME absolute mAP@10) and checks GME scaling condition."""
+    from workbench.failure_impact_ranking.metrics_and_ranking import (
+        _load_v4_evidence_exports,
+        _summarize_track3_v4_evidence,
+    )
+    from workbench.failure_impact_ranking.related_work import _RW_SPECS
+
+    v4_real = _load_v4_evidence_exports()
+    t3 = _summarize_track3_v4_evidence(v4_real)
+
+    # R3 (F16): real specialist results parsed for EDIR, PinPoint, and all 16 FashionIQ (including 2 per-cat ckpts)
+    f16 = t3["F16"]
+    assert f16["evaluated_models"] == 17
+    assert f16["affected_models"] is None  # Protocol-split; no single pooled X/17 count
+    assert "csls_k10" not in " ".join(f16["evidence_provenance"]["json_paths"])
+    assert "csls_nontransductive" in " ".join(f16["evidence_provenance"]["json_paths"])
+    assert "spec FIQ" in f16["summary_str"] and "n=16" in f16["summary_str"] and "14/16" in f16["summary_str"]
+    assert "spec PP raw" in f16["summary_str"] and "12/16" in f16["summary_str"] and "13/16" in f16["summary_str"]
+    assert "spec EDIR" in f16["summary_str"] and "8/16" in f16["summary_str"]
+    assert "-0.97pp" in f16["summary_str"]
+    assert "-0.15pp" not in _RW_SPECS["F16"]["supported_gaps"]
+    assert "-0.97pp" in _RW_SPECS["F16"]["supported_gaps"]
+
+    # R4 (F15): effect_value is negative specialist scaling ΔR@1 (NEVER overwritten by GME absolute +0.2249!)
+    f15 = t3["F15"]
+    assert f15["effect_value"] < -0.30
+    assert abs(f15["effect_value"] - 0.2249) > 0.5
+    assert f15["evaluated_models"] == 17 and f15["affected_models"] == 17
+
+    # Adding/removing v3_gme_pinpoint_full_summary MUST NOT flip F15 effect_value!
+    v4_no_gme = {k: v for k, v in v4_real.items() if k != "v3_gme_pinpoint_full_summary.json"}
+    t3_no_gme = _summarize_track3_v4_evidence(v4_no_gme)
+    assert t3_no_gme["F15"]["effect_value"] == f15["effect_value"]
+
+    # Mutate GME 109.6k >= 8.6k (no scaling drop) -> GME MUST NOT be counted as affected!
+    v4_gme_nodrop = json.loads(json.dumps({k: v for k, v in v4_real.items() if k != "_source_meta"}))
+    v4_gme_nodrop["v3_gme_pinpoint_full_summary.json"]["gallery_metrics_corpus_full"]["multimodal"]["noref_mAP@10"]["mean"] = 0.50
+    v4_gme_nodrop["v3_gme_pinpoint_full_summary.json"]["gallery_metrics_corpus_full"]["multimodal"]["noref_R@1"]["mean"] = 0.60
+    t3_nodrop = _summarize_track3_v4_evidence(v4_gme_nodrop)
+    assert t3_nodrop["F15"]["evaluated_models"] == 17
+    assert t3_nodrop["F15"]["affected_models"] == 16  # Only 16 specialists dropped, NOT GME!
+
+
+def test_r6_three_state_unit_consistency_and_overlap_table():
+    """R6 & Section 3: verify three_state_comparison.csv uses uniform <=569 miss-slot unit (F02=396, F03=479)
+    and track2_19_overlap_analysis.csv satisfies exact slot-level containment & residual sums."""
+    import csv as _csv
+    from workbench.failure_impact_ranking import DOCS_ROOT
+
+    t3s_p = DOCS_ROOT / "tables" / "three_state_comparison.csv"
+    ov_p = DOCS_ROOT / "tables" / "track2_19_overlap_analysis.csv"
+    if not (t3s_p.is_file() and ov_p.is_file()):
+        pytest.skip("Rendered tables not present")
+
+    t3s = {r["F_id"]: r for r in _csv.DictReader(t3s_p.open("r", encoding="utf-8"))}
+    assert int(t3s["F02"]["s1_not_flagged_sparse"]) == 396
+    assert int(t3s["F02"]["s2_not_flagged_sparse"]) == 396
+    assert int(t3s["F03"]["s1_not_flagged_sparse"]) == 479
+    assert int(t3s["F03"]["s2_not_flagged_sparse"]) == 479
+    for fid, row in t3s.items():
+        if row["s1_not_flagged_sparse"] not in ("", None):
+            assert int(row["s1_not_flagged_sparse"]) <= 569, fid
+        if row["s2_not_flagged_sparse"] not in ("", None):
+            assert int(row["s2_not_flagged_sparse"]) <= 569, fid
+
+    ov = {r["F_id"]: r for r in _csv.DictReader(ov_p.open("r", encoding="utf-8"))}
+    assert len(ov) == 19
+    # F02 subset of F03 (161/161), F06 subset of F04 (75/75), F21 -> F03 (114/127), F03 excl F02 = 8.26%
+    assert ov["F02"]["top_cooccurring_failure"] == "F03" and int(ov["F02"]["top_cooccur_wrong_slots"]) == 161
+    assert float(ov["F02"]["residual_observed_burden_excl_top"]) == 0.0
+    assert ov["F06"]["top_cooccurring_failure"] == "F04" and int(ov["F06"]["top_cooccur_wrong_slots"]) == 75
+    assert float(ov["F06"]["residual_observed_burden_excl_top"]) == 0.0
+    assert ov["F21"]["top_cooccurring_failure"] == "F03" and int(ov["F21"]["top_cooccur_wrong_slots"]) == 114
+    assert ov["F03"]["top_cooccurring_failure"] == "F02" and int(ov["F03"]["top_cooccur_wrong_slots"]) == 161
+    assert abs(float(ov["F03"]["residual_observed_burden_excl_top"]) - 0.0826) < 2e-4
+    # Marginal == Shared + Residual (within rounding tolerance) for all 19 rows
+    for fid, r in ov.items():
+        m_b = float(r["marginal_observed_burden"])
+        sh_b = float(r["shared_observed_burden"])
+        rs_b = float(r["residual_observed_burden_excl_top"])
+        assert abs(m_b - (sh_b + rs_b)) <= 2e-4, fid

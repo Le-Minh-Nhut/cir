@@ -107,7 +107,7 @@ def run_verification(
                                 if str(jv) != str(cv):
                                     errors.append(f"CSV/JSON parity mismatch {fid_c}.{col}: json={jv!r} vs csv={cv!r}")
 
-    # Verify Track 3 evidence source file SHA256 hashes if present in failure_impact_ranking.json
+    # Verify Track 3 evidence source file SHA256 hashes & F16 schema extraction sanity
     if master_json_p.is_file():
         mdata_full = json.loads(master_json_p.read_text(encoding="utf-8"))
         t3_prov = mdata_full.get("track3_evidence_provenance") or {}
@@ -116,6 +116,9 @@ def run_verification(
                 continue
             shas = prov_info.get("source_sha256s") or {}
             files_list = prov_info.get("source_files") or []
+            jpaths = prov_info.get("json_paths") or []
+            if fid_p == "F16" and any("csls_k10" in str(jp) for jp in jpaths):
+                errors.append("F16 provenance still references nonexistent csls_k10 key")
             for fp_s in files_list:
                 fp = Path(str(fp_s))
                 if not fp.is_file():
@@ -125,6 +128,24 @@ def run_verification(
                     got_sha = hashlib.sha256(fp.read_bytes()).hexdigest()
                     if got_sha != exp_sha:
                         errors.append(f"Track 3 evidence file modified after export ({fid_p}): {fp} sha256 mismatch")
+
+        # Lightweight parity check: tables/track2_19_model_failures.csv vs failure_impact_ranking.json
+        t2_json_rows = mdata_full.get("track2_19_model_failures") or []
+        t2_csv_p = doc_root / "tables/track2_19_model_failures.csv"
+        if t2_json_rows and t2_csv_p.is_file():
+            with t2_csv_p.open("r", encoding="utf-8") as fh:
+                t2_csv_rows = list(csv.DictReader(fh))
+            if [r.get("F_id") for r in t2_csv_rows] != [r.get("F_id") for r in t2_json_rows]:
+                errors.append("track2_19_model_failures.csv row order/F_id mismatch vs JSON")
+            else:
+                for jr, cr in zip(t2_json_rows, t2_csv_rows):
+                    for col in ("ht_burden_strict", "ht_burden_exp_incl", "ht_burden_miss_upper", "ht_prevalence_on_applicable_known"):
+                        jv, cv = jr.get(col), cr.get(col)
+                        if jv is None:
+                            if cv not in ("", None):
+                                errors.append(f"track2_19 parity mismatch {jr['F_id']}.{col}: json=None vs csv={cv!r}")
+                        elif cv in ("", None) or abs(float(jv) - float(cv)) > 1e-6:
+                            errors.append(f"track2_19 parity mismatch {jr['F_id']}.{col}: json={jv} vs csv={cv!r}")
 
     rate_cols = (
         "prevalence_rate", "observed_burden", "observed_burden_ci_low", "observed_burden_ci_high",
@@ -142,7 +163,13 @@ def run_verification(
         if not isinstance(nml, int):
             nml = 0
         if all(isinstance(x, int) for x in (nt, na, nas, nk, nsp, nu)):
-            if not (0 <= nk and 0 <= nsp and 0 <= nu and 0 <= nml and nas <= na <= nt):
+            # Track 1/Track 3 pre-filter applicable cases before assessment (nas <= na <= nt);
+            # Track 2 dense screens applicability post-assessment inside the sample (0 <= na <= nas <= nt).
+            is_t2_model_screen = (
+                r.get("primary_track") == "track_2_ai_representative_weighted" and fid != "F19"
+            )
+            hier_ok = (0 <= na <= nas <= nt) if is_t2_model_screen else (nas <= na <= nt)
+            if not (0 <= nk and 0 <= nsp and 0 <= nu and 0 <= nml and hier_ok):
                 errors.append(f"{fid} denominator hierarchy violated: tot={nt} app={na} ass={nas} kno={nk} sp={nsp} unc={nu} miss={nml}")
             if nk + nsp + nu + nml != nas:
                 errors.append(f"{fid} N_known + N_not_flagged_sparse + N_uncertain + N_missing_label != N_assessed ({nk}+{nsp}+{nu}+{nml}!={nas})")

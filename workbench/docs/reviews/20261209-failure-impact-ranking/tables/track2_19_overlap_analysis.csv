@@ -1,0 +1,20 @@
+F_id,title,marginal_observed_burden,n_wrong_manifested_slots,top_cooccurring_failure,top_cooccur_wrong_slots,directed_overlap_unweighted,directed_overlap_weighted,shared_observed_burden,residual_observed_burden_excl_top,second_cooccurring_failure,second_cooccur_wrong_slots,second_directed_overlap_weighted,unique_observed_slots_within_19,unique_observed_burden_within_19,unique_confirmed_slots_within_19,n_unresolved_top_cooccur_on_fi,n_unresolved_any_other18_on_fi,exact_ref_copy_wrong_slots,exact_ref_copy_share_of_fi
+F03,Modality Imbalance,0.2886,236,F02,161,0.6822,0.7138,0.206,0.0826,F21,114,0.5021,8,0.0096,7,0,17,145,0.6144
+F04,Multi-Constraint Interference,0.2428,182,F06,75,0.4121,0.4104,0.0996,0.1431,F03,83,0.4098,17,0.0253,14,11,25,55,0.3022
+F02,Reference-Copy,0.206,161,F03,161,1.0,1.0,0.206,0.0,F21,99,0.6262,0,0.0,0,0,10,145,0.9006
+F10,Fine-Grained Blindness,0.1608,123,F03,77,0.626,0.6379,0.1026,0.0582,F02,64,0.5483,3,0.0031,1,0,14,64,0.5203
+F21,Photo-Presentation Gravity,0.1603,127,F03,114,0.8976,0.9041,0.1449,0.0154,F02,99,0.8049,0,0.0,0,0,7,95,0.748
+F07,Pseudo-Relative Reasoning,0.1137,79,F03,59,0.7468,0.7688,0.0874,0.0263,F02,51,0.6872,0,0.0,0,1,4,46,0.5823
+F06,Caption Primacy Bias,0.0996,75,F04,75,1.0,1.0,0.0996,0.0,F03,31,0.3689,0,0.0,0,0,8,14,0.1867
+F13,Pragmatic Intent Blindness,0.0914,75,F03,68,0.9067,0.9121,0.0834,0.008,F02,63,0.85,3,0.003,2,2,11,63,0.84
+F08,Geometric Blindness,0.0914,77,F03,50,0.6494,0.6155,0.0562,0.0351,F04,31,0.4477,1,0.0013,1,1,4,19,0.2468
+F01,Negation Inversion,0.0543,46,F03,29,0.6304,0.6407,0.0348,0.0195,F04,29,0.6101,2,0.0022,1,1,2,15,0.3261
+F12,Cross-Category Lock,0.0438,39,F03,39,1.0,1.0,0.0438,0.0,F13,29,0.7632,0,0.0,0,0,6,25,0.641
+F20,Open-Ended Difference,0.0437,33,F03,29,0.8788,0.8973,0.0392,0.0045,F02,25,0.7945,0,0.0,0,0,0,25,0.7576
+F09,Cardinality Blindness,0.0275,19,F04,13,0.6842,0.7505,0.0206,0.0069,F03,8,0.333,0,0.0,0,0,5,2,0.1053
+F05,Attribute Misbinding,0.0098,7,F04,4,0.5714,0.6045,0.0059,0.0039,F10,4,0.6045,2,0.0022,2,0,1,1,0.1429
+F22,Co-Occurring Object Leakage,0.009,8,F03,8,1.0,1.0,0.009,0.0,F01,5,0.5633,0,0.0,0,0,0,2,0.25
+F26,Gender-Identity Drop,0.0084,6,F13,2,0.3333,0.2805,0.0023,0.006,F03,1,0.1469,4,0.006,2,2,2,0,0.0
+F24,Limb Pose Blindness,0.0051,5,F03,5,1.0,1.0,0.0051,0.0,F04,5,1.0,0,0.0,0,0,0,0,0.0
+F25,Homophone Hijack,0.0046,4,F04,4,1.0,1.0,0.0046,0.0,F01,3,0.75,0,0.0,0,0,1,0,0.0
+F23,Gaze Direction Blindness,0.0,0,,0,,,0.0,0.0,,0,,0,0.0,0,0,0,0,

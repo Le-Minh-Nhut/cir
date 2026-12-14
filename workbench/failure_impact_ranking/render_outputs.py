@@ -477,6 +477,7 @@ def render_all_deliverables(
                 "n_failures": len(master_rows),
                 "rows": master_rows,
                 "track2_19_model_failures": metrics_bundle.get("track2_19_table", []),
+                "track2_19_overlap_analysis": metrics_bundle.get("track2_19_overlap_analysis", []),
                 "track3_evidence_provenance": t3_prov,
             },
             indent=2,
@@ -489,6 +490,11 @@ def render_all_deliverables(
     t2_19_rows = metrics_bundle.get("track2_19_table", [])
     if t2_19_rows:
         _write_csv(tables_dir / "track2_19_model_failures.csv", t2_19_rows, list(t2_19_rows[0].keys()))
+
+    # 1b2. Directed Failure Overlap Analysis Table (19 Track 2 Model Failures: Marginal / Shared / Residual / Unique)
+    t2_ov_rows = metrics_bundle.get("track2_19_overlap_analysis", [])
+    if t2_ov_rows:
+        _write_csv(tables_dir / "track2_19_overlap_analysis.csv", t2_ov_rows, list(t2_ov_rows[0].keys()))
 
     # 1c. Track 3 Evidence Provenance Table
     t3_prov_rows = []
@@ -631,6 +637,37 @@ def render_all_deliverables(
             if s2_t2_p.is_file()
             else {}
         )
+        # Sum miss-slot N_not_flagged_sparse directly from each snapshot's OWN per_model_metrics.csv
+        # over the exact 13 primary Track 2 cohort cells (ensures identical 569-miss-slot unit for F02/F03
+        # without ever borrowing State 2 into State 1 or mixing 780-all-slot counts!).
+        t2_cohort_cells = {
+            ("edir", "edir_test_28645_raw", m) for m in ("sprc", "conesep", "qure", "clip4cir", "v07_gme_2b")
+        } | {
+            ("pinpoint", "pinpoint_corpus_full_raw", m) for m in ("sprc", "conesep", "qure", "clip4cir", "v07_gme_2b")
+        } | {
+            ("fashioniq", "fashioniq_original_split", m) for m in ("sprc", "qure", "clip4cir")
+        }
+
+        def _miss_sparse_from_pm_csv(pm_path: Path) -> Dict[str, int]:
+            if not pm_path.is_file():
+                return {}
+            sums: Dict[str, int] = defaultdict(int)
+            seen_cnt: Dict[str, int] = defaultdict(int)
+            with pm_path.open("r", encoding="utf-8") as fh:
+                for row in csv.DictReader(fh):
+                    if row.get("label_source") != LABEL_SOURCE_CODEX:
+                        continue
+                    key = (row.get("dataset"), row.get("protocol_version"), row.get("model_id"))
+                    if key in t2_cohort_cells:
+                        fid_k = str(row.get("F_id", ""))
+                        val_s = row.get("N_not_flagged_sparse")
+                        if val_s not in (None, ""):
+                            sums[fid_k] += int(val_s)
+                            seen_cnt[fid_k] += 1
+            return {k: v for k, v in sums.items() if seen_cnt[k] == len(t2_cohort_cells)}
+
+        s1_miss_sparse_map = _miss_sparse_from_pm_csv(snap_root / "state1_published_20cb662" / "docs" / "tables" / "per_model_metrics.csv")
+        s2_miss_sparse_map = _miss_sparse_from_pm_csv(snap_root / "state2_logic_fixed_sparse" / "docs" / "tables" / "per_model_metrics.csv")
         cur_mode = (metrics_bundle.get("codex_provenance") or {}).get("annotation_mode", "sparse_v1")
         cmp_rows = []
         for fid in ALL_29_FIDS:
@@ -651,15 +688,10 @@ def render_all_deliverables(
             ar_3 = ai_rep_map.get(fid, {})
             pp_raw_3 = round(float(ar_3["ht_burden_pp_raw_only"]), 4) if ar_3.get("ht_burden_pp_raw_only") is not None else t2_s3.get("ht_burden_pp_raw_only")
             pp_nr_3 = round(float(ar_3["ht_burden_pp_noref_only"]), 4) if ar_3.get("ht_burden_pp_noref_only") is not None else t2_s3.get("ht_burden_pp_noref_only")
-            # For F02/F03, use Track 2 AI sparse slot count (matching s1/s2 Track 2 AI burden & upper bound);
-            # for all other Track 2 rows use r2["N_not_flagged_sparse"] (exact same miss-slot unit as r1!)
-            s2_sp_cnt = (
-                int(t2_s2["n_not_flagged_sparse"])
-                if (fid in ("F02", "F03") and t2_s2.get("n_not_flagged_sparse") not in (None, ""))
-                else r2.get("N_not_flagged_sparse")
-            )
-            s1_sp_cnt = s2_sp_cnt if (fid in ("F02", "F03") and r1.get("track2_ai_ht_burden_strict") is not None) else r1.get("N_not_flagged_sparse")
-            s3_sp_cnt = t2_s3.get("n_not_flagged_sparse") if (fid in ("F02", "F03") and t2_s3) else r3.get("N_not_flagged_sparse")
+            # Uniform 569-miss-slot unit for ALL 19 model failures (including F02/F03 directly from each state's own snapshot!)
+            s1_sp_cnt = s1_miss_sparse_map.get(fid) if fid in ("F02", "F03") else r1.get("N_not_flagged_sparse")
+            s2_sp_cnt = s2_miss_sparse_map.get(fid) if fid in ("F02", "F03") else r2.get("N_not_flagged_sparse")
+            s3_sp_cnt = ar_3.get("N_not_flagged_sparse") if (fid in ("F02", "F03") and ar_3) else r3.get("N_not_flagged_sparse")
             cmp_rows.append({
                 "F_id": fid,
                 "primary_track": r3.get("primary_track"),
@@ -781,11 +813,19 @@ def render_all_deliverables(
                 "n_unresolved_or_na": c.get("n_unresolved_or_na"),
                 "jaccard": c.get("jaccard"),
                 "weighted_jaccard": c.get("weighted_jaccard"),
+                "n_both_applicable": c.get("n_both_applicable"),
+                "jaccard_common_applicable": c.get("jaccard_common_applicable"),
+                "weighted_jaccard_common_applicable": c.get("weighted_jaccard_common_applicable"),
             })
     _write_csv(
         tables_dir / "cooccurrence_matrix.csv",
         co_rows,
-        ["unit", "weighting", "F_a", "F_b", "n_both_assessed", "n_cooccur", "n_either_pos", "n_unresolved_or_na", "jaccard", "weighted_jaccard"],
+        [
+            "unit", "weighting", "F_a", "F_b",
+            "n_both_assessed", "n_cooccur", "n_either_pos", "n_unresolved_or_na",
+            "jaccard", "weighted_jaccard",
+            "n_both_applicable", "jaccard_common_applicable", "weighted_jaccard_common_applicable",
+        ],
     )
 
     co_qp_rows = metrics_bundle.get("cooccur_query_pool_rows", [])
@@ -866,6 +906,13 @@ def render_all_deliverables(
         card = def_cards[fid]
         rw = rw_by_fid[fid]
         exs = examples_by_fid[fid]
+        ar_card = ai_rep_map.get(fid)
+        if r["primary_track"] == "track_2_ai_representative_weighted" and ar_card and fid != "F19":
+            n_app_detail = f"`{r['N_applicable']}` (`n_applicable_known={ar_card.get('n_applicable_known_slots', 0)}`, `n_not_applicable={ar_card.get('n_not_applicable_slots', 0)}`)"
+        else:
+            n_app_detail = f"`{r['N_applicable']}`"
+        aff_m_disp = r["affected_models_count"] if r["affected_models_count"] is not None else "NA"
+        eval_m_disp = r["evaluated_models_count"] if r["evaluated_models_count"] is not None else "NA"
         lines = [
             f"# {fid}: {r['title']}",
             "",
@@ -879,11 +926,11 @@ def render_all_deliverables(
             f"- **Điều kiện áp dụng:** {card['applicability_rule']}",
             "",
             "## 2. Số liệu đo đạc & Độ bất định",
-            f"- `N_total`: `{r['N_total']}` | `N_applicable`: `{r['N_applicable']}` | `N_assessed`: `{r['N_assessed']}` | `N_known`: `{r['N_known']}` | `N_not_flagged_sparse`: `{r['N_not_flagged_sparse']}` | `N_uncertain`: `{r['N_uncertain']}`",
+            f"- `N_total`: `{r['N_total']}` | `N_applicable`: {n_app_detail} | `N_assessed`: `{r['N_assessed']}` | `N_known`: `{r['N_known']}` | `N_not_flagged_sparse`: `{r['N_not_flagged_sparse']}` | `N_uncertain`: `{r['N_uncertain']}`",
             f"- **Tỷ lệ phổ biến (trên mẫu số tương ứng):** `{_fmt_pct(r['prevalence_rate'])}`",
             f"- **Observed Burden & 95% CI:** `{_fmt_pct(r['observed_burden'])}` `{_fmt_ci(r['observed_burden_ci_low'], r['observed_burden_ci_high'])}` *(đồng xuất hiện sai & biểu hiện, KHÔNG phải mức thu hồi nhân quả)*",
             f"- **Tỷ lệ trên tổng ca sai (`error_share`):** `{_fmt_pct(r['error_share'])}` (`n_err_and_man = {r['error_and_manifested_count'] if r['error_and_manifested_count'] is not None else 'NA'}`)",
-            f"- **Độ rộng:** `{r['affected_models_count']}/{r['evaluated_models_count']}` models | Datasets: `{r['evaluated_datasets']}`",
+            f"- **Độ rộng:** `{aff_m_disp}/{eval_m_disp}` models | Datasets: `{r['evaluated_datasets']}`",
             f"- **Độ dai dẳng ở cohort mạnh:** {r['strong_cohort_persistence']}",
             f"- **Chồng lấp:** `unique_observed_within_assessed = {r['unique_observed_within_assessed'] if r['unique_observed_within_assessed'] is not None else 'NA'}` (TB `{r['mean_other_unassessed_failures'] if r['mean_other_unassessed_failures'] is not None else 'NA'}` failure khác chưa được đánh giá cùng trên ca đó)",
             f"- **Track 1 (Deterministic full-corpus):** `{_fmt_pct(r['track1_det_burden'])}` | **Track 2 AI HT (strict / exp-incl / miss-upper):** `{_fmt_pct(r['track2_ai_ht_burden_strict'])}` / `{_fmt_pct(r.get('track2_ai_ht_burden_explicit_inclusive'))}` / `{_fmt_pct(r['track2_ai_ht_burden_inclusive'])}` | **Diag-120 in-cohort:** `{_fmt_pct(r['track2_diag120_in_cohort_rate'])}`",
@@ -949,6 +996,7 @@ def _render_static_html(
     embedded = {
         "master": master_rows,
         "track2_19": metrics_bundle.get("track2_19_table", []),
+        "track2_19_overlap": metrics_bundle.get("track2_19_overlap_analysis", []),
         "det_cells": det_cells,
         "cooccur": co_rows,
         "unique": uniq_rows,
@@ -1129,10 +1177,18 @@ def _render_static_html(
   </div>
 
   <div id="tab-cooccur" class="panel">
-    <p style="font-size:0.86rem;color:var(--muted);">Chú ý: Không cộng tỷ lệ 29 failure thành 100%. "Unique-within-assessed" chỉ đếm ca chỉ gắn một failure TRONG CÁC FAILURE ĐÃ ĐÁNH GIÁ CHUNG (luôn ghi số failure khác còn unknown).</p>
+    <p style="font-size:0.86rem;color:var(--muted);">Chú ý: Không cộng tỷ lệ 29 failure thành 100%. Phân rã <strong>Marginal / Shared / Residual / Unique observed burden</strong> bên dưới chỉ mô tả đồng xuất hiện trên 569 wrong slots của 19 mã Track 2 — <strong>KHÔNG phải hiệu ứng nhân quả hay mức Recall có thể thu hồi</strong>.</p>
+    <h3 style="margin:8px 0 6px 0;font-size:0.95rem;">Phân tích chồng lấp có hướng (19 Track 2 Model Failures)</h3>
+    <div class="scroll-x" style="margin-bottom:16px;">
+      <table id="tbl-t2-overlap">
+        <thead><tr><th>F_id</th><th>Tên</th><th class="num">Marginal Burden</th><th class="num">#Wrong+P</th><th>Top Co-F</th><th class="num">P(j|i,E) Unw / Wt</th><th class="num">Shared Burden</th><th class="num">Residual (excl Top)</th><th class="num">Unique w/in 19 (Burden / #Obs / #Conf)</th><th class="num">Exact RefCopy%</th><th class="num">Unres (Top / Any18)</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <h3 style="margin:8px 0 6px 0;font-size:0.95rem;">Unique-within-assessed (bao gồm cả Track 1 F14/F28/F29)</h3>
     <div class="scroll-x">
       <table id="tbl-unique">
-        <thead><tr><th>F_id</th><th class="num">Số ca hiện diện (300-query pool)</th><th class="num">Unique within assessed</th><th class="num">TB failure khác chưa đánh giá cùng</th></tr></thead>
+        <thead><tr><th>F_id</th><th class="num">Số ca hiện diện (rep180 wrong slots)</th><th class="num">Unique within assessed</th><th class="num">TB failure khác chưa đánh giá cùng</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -1295,7 +1351,7 @@ const fidSel = document.getElementById('sg-fid');
 }});
 document.querySelector('#tbl-t2-19 tbody').innerHTML = (DATA.track2_19 || []).map(r => `<tr>
   <td><strong>${{r.F_id}}</strong></td><td>${{r.title}}</td>
-  <td>${{r.t2_point_rank_strict ? '#' + r.t2_point_rank_strict + ' (' + r.t2_sampling_rank_band + ' / ' + r.t2_missingness_ident_band + ')' : 'zero_strict (ident ' + r.t2_missingness_ident_band + ')'}}</td>
+  <td>${{r.t2_point_rank_strict ? '#' + r.t2_point_rank_strict + ' (' + r.t2_sampling_rank_band + ' / ' + r.t2_missingness_ident_band + ')' : 'zero_strict (samp ' + (r.t2_sampling_rank_band ?? 'NA') + ' / ident ' + r.t2_missingness_ident_band + ')'}}</td>
   <td class="num">${{pct(r.ht_prevalence_strict)}}</td>
   <td class="num"><strong>${{pct(r.ht_burden_strict)}}</strong>${{ci(r.ht_burden_strict_ci_low, r.ht_burden_strict_ci_high)}}</td>
   <td class="num">${{pct(r.ht_burden_exp_incl)}}</td>
@@ -1303,6 +1359,18 @@ document.querySelector('#tbl-t2-19 tbody').innerHTML = (DATA.track2_19 || []).ma
   <td class="num">${{pct(r.ht_p_error_given_manifested)}}</td>
   <td class="num">${{pct(r.ht_burden_pp_raw_only)}} → ${{pct(r.ht_burden_pp_noref_only)}}</td>
   <td><code>${{r.breadth_ai_cohort_gt1pct ?? 'NA'}}</code> / <code>${{r.breadth_ai_cohort_gt0 ?? 'NA'}}</code></td>
+</tr>`).join('');
+document.querySelector('#tbl-t2-overlap tbody').innerHTML = (DATA.track2_19_overlap || []).map(r => `<tr>
+  <td><strong>${{r.F_id}}</strong></td><td>${{r.title}}</td>
+  <td class="num"><strong>${{pct(r.marginal_observed_burden)}}</strong></td>
+  <td class="num">${{r.n_wrong_manifested_slots}}</td>
+  <td>${{r.top_cooccurring_failure ? r.top_cooccurring_failure + ' (' + r.top_cooccur_wrong_slots + ')' : 'NA'}}${{r.second_cooccurring_failure ? '<br><span style="font-size:0.72rem;color:#475569">2nd: ' + r.second_cooccurring_failure + ' (' + r.second_cooccur_wrong_slots + ', ' + pct(r.second_directed_overlap_weighted) + ')</span>' : ''}}</td>
+  <td class="num">${{pct(r.directed_overlap_unweighted)}} / ${{pct(r.directed_overlap_weighted)}}</td>
+  <td class="num">${{pct(r.shared_observed_burden)}}</td>
+  <td class="num">${{pct(r.residual_observed_burden_excl_top)}}</td>
+  <td class="num">${{pct(r.unique_observed_burden_within_19)}} (${{r.unique_observed_slots_within_19}} / ${{r.unique_confirmed_slots_within_19}})</td>
+  <td class="num">${{pct(r.exact_ref_copy_share_of_fi)}}</td>
+  <td class="num">${{r.n_unresolved_top_cooccur_on_fi}} / ${{r.n_unresolved_any_other18_on_fi}}</td>
 </tr>`).join('');
 document.querySelector('#tbl-unique tbody').innerHTML = DATA.unique.map(r => `<tr>
   <td><strong>${{r.F_id}}</strong></td><td class="num">${{r.n_positive_slots ?? r.n_present_in_300 ?? 'NA'}}</td>
@@ -1373,11 +1441,13 @@ def _render_report_vi(
         "|---|---|---|---|---:|---|---:|---|---|---|---|",
     ]
     for r in master_rows:
+        aff_m_disp = r["affected_models_count"] if r["affected_models_count"] is not None else "NA"
+        eval_m_disp = r["evaluated_models_count"] if r["evaluated_models_count"] is not None else "NA"
         lines.append(
             f"| [`{r['F_id']}`]({r['evidence_link']}) | {r['title']} | `{r['rank_status']}` | `{r['v4_evidence_status']}` | "
             f"{_fmt_pct(r['prevalence_rate'])} | **{_fmt_pct(r['observed_burden'])}** {_fmt_ci(r['observed_burden_ci_low'], r['observed_burden_ci_high'])} | "
             f"{_fmt_pct(r['error_share'])} | {r['strong_cohort_persistence']} | "
-            f"{r['affected_models_count']}/{r['evaluated_models_count']} ({r['evaluated_datasets']}) | `{r['feasibility_tier']}` | `{r['label_source']}` |"
+            f"{aff_m_disp}/{eval_m_disp} ({r['evaluated_datasets']}) | `{r['feasibility_tier']}` | `{r['label_source']}` |"
         )
 
     lines.extend([
@@ -1424,8 +1494,9 @@ def _render_report_vi(
             rk_id = b_id.get(fid, {}).get("rank_band", "NA")
             rk_str = f"#{rk_s} / {rk_sb} / {rk_id}"
         elif t2:
+            rk_sb = b_st.get(fid, {}).get("rank_band", "NA")
             rk_id = b_id.get(fid, {}).get("rank_band", "NA")
-            rk_str = f"zero_strict / NA / {rk_id}"
+            rk_str = f"zero_strict / {rk_sb} / {rk_id}"
         else:
             rk_str = "T1-only"
         lines.append(
@@ -1452,7 +1523,7 @@ def _render_report_vi(
             rk_txt = (
                 f"#{x['t2_point_rank_strict']} ({x['t2_sampling_rank_band']} / {x['t2_missingness_ident_band']})"
                 if x["t2_point_rank_strict"] is not None
-                else f"zero_strict (ident {x['t2_missingness_ident_band']})"
+                else f"zero_strict (samp {x['t2_sampling_rank_band']} / ident {x['t2_missingness_ident_band']})"
             )
             counts_s = f"{x['n_present']}/{x['n_absent']}/{x['n_not_applicable']}/{x['n_uncertain']}/{x['n_not_flagged_sparse']}"
             lines.append(
@@ -1461,6 +1532,36 @@ def _render_report_vi(
                 f"{_fmt_pct(x['ht_burden_exp_incl'])} | {_fmt_pct(x['ht_burden_miss_upper'])} | {_fmt_pct(x['ht_p_error_given_manifested'])} | "
                 f"{_fmt_pct(x['ht_burden_pp_raw_only'])} → {_fmt_pct(x['ht_burden_pp_noref_only'])} | "
                 f"`{x['breadth_ai_cohort_gt1pct']}` / `{x['breadth_ai_cohort_gt0']}` |"
+            )
+
+    t2_ov = metrics_bundle.get("track2_19_overlap_analysis", [])
+    if t2_ov:
+        lines.extend([
+            "",
+            "## 3e. Phân tích chồng lấp có hướng & Phân rã Burden (19 Track 2 Model Failures)",
+            "*Tính trực tiếp từ 569 wrong slots trên cohort `rep180` (`Hit@1_raw`, trọng số HT macro `1/3` mỗi dataset; file đầy đủ: [`tables/track2_19_overlap_analysis.csv`](tables/track2_19_overlap_analysis.csv)).*",
+            "- **Phân biệt 4 đại lượng (chỉ là đồng xuất hiện quan sát, KHÔNG phải causal effect hay mức Recall thu hồi được):** "
+            "(1) `Marginal observed burden` $= \\widehat{P}(E, F_i)$; "
+            "(2) `Shared observed burden` $= \\widehat{P}(E, F_i, F_{j^*})$ với $F_{j^*}$ là failure đồng xuất hiện có trọng số lớn nhất; "
+            "(3) `Residual observed burden` $= \\widehat{P}(E, F_i, \\neg F_{j^*})$ tính trực tiếp trên từng slot; "
+            "(4) `Unique observed burden` (trong 19 mã Track 2) $= \\widehat{P}(E, F_i, \\forall k\\neq i: \\neg F_k)$.",
+            "- **Nguồn gốc overlap cao:** (i) *Bao hàm logic theo định nghĩa/rubric* (`F02 ⊂ F03` 161/161, `F06 ⊂ F04` 75/75, `F12 ⊂ F03` 39/39); "
+            "(ii) *Hiệu ứng dây chuyền exact ref-copy dưới giao thức `raw`* (`top1_id == ref_id` đồng kích hoạt mọi mã có điều kiện edit không được thực thi, đặc biệt `F21` 95/127, `F13` 63/75, `F10` 64/123, `F07` 46/79); "
+            "(iii) *Ghép tiền điều kiện theo loại query* (`F12–F13` trên PinPoint Complement/Explore); và (iv) *Đồng xuất hiện thực nghiệm* (`F04` với `F10`/`F07`/`F08`/`F01`).",
+            "",
+            "| F_id | Marginal Burden | #Wrong+P | Top Co-F (#) | P(j\\|i,E) Unw / Wt | Shared Burden | Residual (excl Top) | Unique w/in 19 (Burden / #Obs / #Conf) | Exact RefCopy% | Unres (Top / Any18) |",
+            "|---|---:|---:|---|---:|---:|---:|---|---:|---:|",
+        ])
+        for o in t2_ov:
+            top_s = f"`{o['top_cooccurring_failure']}` ({o['top_cooccur_wrong_slots']})" if o["top_cooccurring_failure"] else "NA"
+            if o.get("second_cooccurring_failure") and o["F_id"] == "F04":
+                top_s += f" *(2nd: `{o['second_cooccurring_failure']}` {o['second_cooccur_wrong_slots']}, {_fmt_pct(o['second_directed_overlap_weighted'])})*"
+            lines.append(
+                f"| `{o['F_id']}` | **{_fmt_pct(o['marginal_observed_burden'])}** | {o['n_wrong_manifested_slots']} | {top_s} | "
+                f"{_fmt_pct(o['directed_overlap_unweighted'])} / {_fmt_pct(o['directed_overlap_weighted'])} | "
+                f"{_fmt_pct(o['shared_observed_burden'])} | {_fmt_pct(o['residual_observed_burden_excl_top'])} | "
+                f"{_fmt_pct(o['unique_observed_burden_within_19'])} ({o['unique_observed_slots_within_19']} / {o['unique_confirmed_slots_within_19']}) | "
+                f"{_fmt_pct(o['exact_ref_copy_share_of_fi'])} | {o['n_unresolved_top_cooccur_on_fi']} / {o['n_unresolved_any_other18_on_fi']} |"
             )
 
     lines.extend([
@@ -1500,7 +1601,7 @@ def _render_report_vi(
             f"### {fid} — {r['title']} ([Evidence Card]({r['evidence_link']}))",
             f"- **Định nghĩa quan sát & đơn vị:** {r['observable_description']} *(Loại: `{r['issue_type']}`, Đơn vị: `{r['measurement_unit']}`)*.",
             f"- **Phổ biến & Liên quan ca sai:** `N_app/N_tot = {r['N_applicable']}/{r['N_total']}` (`N_kno/N_sp/N_unc = {r['N_known']}/{r['N_not_flagged_sparse']}/{r['N_uncertain']}`), `prevalence = {_fmt_pct(r['prevalence_rate'])}`, {burden_frag}, `error_share = {_fmt_pct(r['error_share'])}` (Track 3: `{r['track3_specialized_metric'] or 'NA'}`; Diag-120: `{_fmt_pct(r['track2_diag120_in_cohort_rate'])}`).",
-            f"- **Độ dai dẳng & Độ rộng:** {r['strong_cohort_persistence']} | `{r['affected_models_count']}/{r['evaluated_models_count']}` models trên `{r['evaluated_datasets']}` | `unique_within_assessed = {uniq_disp}`.",
+            f"- **Độ dai dẳng & Độ rộng:** {r['strong_cohort_persistence']} | `{r['affected_models_count'] if r['affected_models_count'] is not None else 'NA'}/{r['evaluated_models_count'] if r['evaluated_models_count'] is not None else 'NA'}` models trên `{r['evaluated_datasets']}` | `unique_within_assessed = {uniq_disp}`.",
             f"- **Khoảng trống & Khả thi (`{r['feasibility_tier']}`):** {rw['supported_gaps']} *Khả thi:* {rw['feasibility_measured_facts']}",
             "",
         ])

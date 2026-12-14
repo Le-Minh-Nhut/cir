@@ -1,7 +1,7 @@
 F_id,primary_track,state3_mode,s1_burden,s1_inclusive_upper,s1_not_flagged_sparse,s1_rank_band,s2_burden,s2_inclusive_upper,s2_not_flagged_sparse,s2_t2_19_rank,s3_burden,s3_exp_incl,s3_inclusive_upper,s3_not_flagged_sparse,s3_t2_19_rank,delta_code_fix_s2_minus_s1,delta_dense_s3_minus_s2,s3_pp_raw_only,s3_pp_noref_only,delta_protocol_pp_noref_minus_raw
 F01,track_2_ai_representative_weighted,dense_v2,0.0424,0.7335,522,1-19,0.0424,0.7335,522,5,0.0543,0.0771,0.0771,0,10,0.0,0.0119,0.0678,0.0443,-0.0235
-F02,track_1_deterministic_full_corpus,dense_v2,0.1993,0.7347,599,PP#1,0.1993,0.7347,599,1,0.206,0.2208,0.2208,0,3,0.0,0.0067,0.3976,0.0138,-0.3838
-F03,track_1_deterministic_full_corpus,dense_v2,0.0715,0.7347,680,2,0.0715,0.7347,680,3,0.2886,0.3285,0.3285,0,1,0.0,0.2171,0.4685,0.1743,-0.2942
+F02,track_1_deterministic_full_corpus,dense_v2,0.1993,0.7347,396,PP#1,0.1993,0.7347,396,1,0.206,0.2208,0.2208,0,3,0.0,0.0067,0.3976,0.0138,-0.3838
+F03,track_1_deterministic_full_corpus,dense_v2,0.0715,0.7347,479,2,0.0715,0.7347,479,3,0.2886,0.3285,0.3285,0,1,0.0,0.2171,0.4685,0.1743,-0.2942
 F04,track_2_ai_representative_weighted,dense_v2,0.1828,0.7323,373,1-19,0.1828,0.7323,373,2,0.2428,0.331,0.331,0,2,0.0,0.06,0.2519,0.1467,-0.1052
 F05,track_2_ai_representative_weighted,dense_v2,0.0018,0.7347,557,1-19,0.0018,0.7347,557,15,0.0098,0.032,0.032,0,14,0.0,0.008,0.0069,0.0175,0.0106
 F06,track_2_ai_representative_weighted,dense_v2,0.0074,0.7347,553,1-19,0.0074,0.7347,553,12,0.0996,0.1495,0.1495,0,7,0.0,0.0922,0.0693,0.0498,-0.0195

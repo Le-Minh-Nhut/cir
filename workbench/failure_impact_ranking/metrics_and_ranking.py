@@ -352,6 +352,16 @@ def _load_v4_evidence_exports(
             out["v2_e06_fiq_specialists"] = fiq_e06
             meta["v2_e06_fiq_specialists"] = {"path": str(fiq_dir), "sha256": "multi_file_v2_e06"}
 
+        pp_e03: Dict[str, Any] = {}
+        if pp_dir.is_dir():
+            for mdir in sorted(pp_dir.iterdir()):
+                fp = mdir / "e03_v2.json"
+                if fp.is_file():
+                    pp_e03[mdir.name] = json.loads(fp.read_text(encoding="utf-8"))
+        if pp_e03:
+            out["v2_e03_pinpoint_specialists"] = pp_e03
+            meta["v2_e03_pinpoint_specialists"] = {"path": str(pp_dir), "sha256": "multi_file_v2_e03"}
+
     if meta:
         out["_source_meta"] = meta
     return out
@@ -907,6 +917,7 @@ def compute_all_metrics_and_ranking(
                     "prev_strict": prev_s,
                     "prev_explicit_inc": prev_i,
                     "prev_inclusive": prev_i,
+                    "app_known_rate": 0.0 if is_unc else 1.0,
                     "wrg_rate": wrg_rate,
                     "burden_strict": wrg_rate * prev_s,
                     "burden_explicit_inc": wrg_rate * prev_i,
@@ -926,7 +937,7 @@ def compute_all_metrics_and_ranking(
                 }
 
             # Model-retrieved top1 attribution over the fixed dataset cohort (slot-level granularity)
-            cov_prev_s, cov_prev_ei, cov_prev_up = [], [], []
+            cov_prev_s, cov_prev_ei, cov_prev_up, cov_app_kno = [], [], [], []
             cov_bur_s, cov_bur_ei, cov_bur_up, cov_bur_st = [], [], [], []
             cov_bur_noref, cov_bur_h10 = [], []
             slot_buckets: List[str] = []
@@ -938,6 +949,7 @@ def compute_all_metrics_and_ranking(
                 cov_prev_s.append(res_s["prev_s"])
                 cov_prev_ei.append(res_s["prev_exp_i"])
                 cov_prev_up.append(res_s["prev_upper"])
+                cov_app_kno.append(1.0 if res_s["is_applicable_resolved"] else 0.0)
                 cov_bur_s.append(res_s["bur_s"])
                 cov_bur_ei.append(res_s["bur_exp_i"])
                 cov_bur_up.append(res_s["bur_upper"])
@@ -961,6 +973,7 @@ def compute_all_metrics_and_ranking(
                 "prev_strict": float(np.mean(cov_prev_s)),
                 "prev_explicit_inc": float(np.mean(cov_prev_ei)),
                 "prev_inclusive": float(np.mean(cov_prev_up)),
+                "app_known_rate": float(np.mean(cov_app_kno)),
                 "wrg_rate": wrg_rate,
                 "burden_strict": float(np.mean(cov_bur_s)),
                 "burden_explicit_inc": float(np.mean(cov_bur_ei)),
@@ -987,7 +1000,7 @@ def compute_all_metrics_and_ranking(
         }
         rep_annotation_mode = sorted(rep_ann_modes)[0] if len(rep_ann_modes) == 1 else ("mixed:" + ",".join(sorted(rep_ann_modes)))
         for fid in JUDGE_OBSERVABLE_FIDS:
-            s_vals, ei_prev_vals, up_prev_vals, wrg_vals = [], [], [], []
+            s_vals, ei_prev_vals, up_prev_vals, app_kno_vals, wrg_vals = [], [], [], [], []
             b_s_vals, b_ei_vals, b_up_vals, b_st_vals = [], [], [], []
             b_nr_vals, nr_wts, nr_sts, nr_gids = [], [], [], []
             pp_raw_vals, pp_raw_wts, pp_raw_sts, pp_raw_gids = [], [], [], []
@@ -1035,6 +1048,7 @@ def compute_all_metrics_and_ranking(
                 s_vals.append(attr["prev_strict"])
                 ei_prev_vals.append(attr["prev_explicit_inc"])
                 up_prev_vals.append(attr["prev_inclusive"])
+                app_kno_vals.append(attr["app_known_rate"])
                 wrg_vals.append(attr["wrg_rate"])
                 b_s_vals.append(attr["burden_strict"])
                 b_ei_vals.append(attr["burden_explicit_inc"])
@@ -1084,7 +1098,12 @@ def compute_all_metrics_and_ranking(
             )
             raw_p_e_given_m = (raw_wrg_man_slots_sum / raw_man_slots_sum) if raw_man_slots_sum > 0 else None
             n_app_kno = int(lbl_counts["present"] + lbl_counts["absent"])
-            prev_on_app_kno = (lbl_counts["present"] / n_app_kno) if n_app_kno > 0 else None
+            # Horvitz-Thompson (Hajek) domain ratio on equal-1/3-dataset-mixture applicable_known slots:
+            # sum(w_slot_mac * I[present]) / sum(w_slot_mac * I[present or absent])
+            w_arr_mac = np.asarray(wts_macro, dtype=np.float64)
+            w_pres_mac = float(np.sum(w_arr_mac * np.asarray(s_vals, dtype=np.float64))) if s_vals else 0.0
+            w_app_kno_mac = float(np.sum(w_arr_mac * np.asarray(app_kno_vals, dtype=np.float64))) if app_kno_vals else 0.0
+            prev_on_app_kno = min(1.0, w_pres_mac / w_app_kno_mac) if w_app_kno_mac > 1e-12 else None
 
             ai_rep_summary[fid] = {
                 "F_id": fid,
@@ -1213,7 +1232,7 @@ def compute_all_metrics_and_ranking(
             ds_rep_pools = [p for p in rep_pools if p["dataset"] == ds]
             for mk in ds_models:
                 for fid in JUDGE_OBSERVABLE_FIDS:
-                    s_vals, s_ei_vals, s_up_vals = [], [], []
+                    s_vals, s_ei_vals, s_up_vals, app_kno_m_vals = [], [], [], []
                     b_vals, b_ei_vals, b_up_vals, wrg_vals = [], [], [], []
                     wts_ds, sts, gids = [], [], []
                     in_vals, out_vals = [], []
@@ -1249,7 +1268,8 @@ def compute_all_metrics_and_ranking(
                             tgt_ambig = any(crec["candidates"].get(t, {}).get("relevance") in unc_rels for t in tgt_set if t in crec["candidates"])
                             nontgt_ambig = any(cinfo.get("relevance") in unc_rels for cid, cinfo in crec["candidates"].items() if cid not in tgt_set)
                             man = (tgt_irrel or nontgt_rel)
-                            is_res_neg = (not man) and (not (tgt_ambig or nontgt_ambig))
+                            is_abs_neg = (not man) and (not (tgt_ambig or nontgt_ambig))
+                            is_app_kno_m = man or is_abs_neg
                             p_ei_v = 1.0 if (man or tgt_ambig or nontgt_ambig) else 0.0
                             p_up_v = p_ei_v
                             b_ei_v = 1.0 if (wrg and p_ei_v > 0.0) else 0.0
@@ -1257,7 +1277,7 @@ def compute_all_metrics_and_ranking(
                             if man:
                                 n_known_m += 1
                                 lbl_c_m["present"] += 1
-                            elif is_res_neg:
+                            elif is_abs_neg:
                                 n_known_m += 1
                                 lbl_c_m["absent"] += 1
                             else:
@@ -1267,7 +1287,9 @@ def compute_all_metrics_and_ranking(
                             sl = _slot_obs_tuple(crec, cand_id, fid, wrg)
                             assert sl is not None
                             man = sl["raw_man"]  # True even on hits when AI marks present!
-                            is_res_neg = sl["is_resolved_negative"]
+                            # Strictly exclude not_applicable from negative control (matching Track 1 `a and not m`)
+                            is_abs_neg = sl["label_status"] == "absent"
+                            is_app_kno_m = sl["is_applicable_resolved"]
                             p_ei_v = sl["prev_exp_i"]
                             p_up_v = sl["prev_upper"]
                             b_ei_v = sl["bur_exp_i"]
@@ -1286,14 +1308,15 @@ def compute_all_metrics_and_ranking(
                         if man:
                             n_man += 1
                             in_vals.append(1.0 if is_hit else 0.0)
-                        elif is_res_neg:
-                            # ONLY resolved negative cases enter outside-manifested control group (NEVER unknown/sparse!)
+                        elif is_abs_neg:
+                            # ONLY explicitly absent (applicable & resolved negative) cases enter outside-manifested control!
                             out_vals.append(1.0 if is_hit else 0.0)
                         if wrg and man:
                             n_wrg_man += 1
                         s_vals.append(1.0 if man else 0.0)
                         s_ei_vals.append(p_ei_v)
                         s_up_vals.append(p_up_v)
+                        app_kno_m_vals.append(1.0 if is_app_kno_m else 0.0)
                         b_vals.append(1.0 if (wrg and man) else 0.0)
                         b_ei_vals.append(b_ei_v)
                         b_up_vals.append(b_up_v)
@@ -1309,7 +1332,12 @@ def compute_all_metrics_and_ranking(
                         ht_b = stratified_cluster_ht_ci(b_vals, wts_ds, sts, gids, n_boot=500, seed=SEED)
                         ht_b_ei = stratified_cluster_ht_ci(b_ei_vals, wts_ds, sts, gids, n_boot=200, seed=SEED)
                         ht_b_up = stratified_cluster_ht_ci(b_up_vals, wts_ds, sts, gids, n_boot=200, seed=SEED)
-                        ht_err = float(np.sum(np.asarray(wts_ds) * np.asarray(wrg_vals)) / max(np.sum(wts_ds), 1e-12))
+                        w_ds_arr = np.asarray(wts_ds, dtype=np.float64)
+                        ht_err = float(np.sum(w_ds_arr * np.asarray(wrg_vals, dtype=np.float64)) / max(float(np.sum(w_ds_arr)), 1e-12))
+                        w_pres_m = float(np.sum(w_ds_arr * np.asarray(s_vals, dtype=np.float64)))
+                        w_app_kno_m = float(np.sum(w_ds_arr * np.asarray(app_kno_m_vals, dtype=np.float64)))
+                        ht_prev_app_kno_m = min(1.0, w_pres_m / w_app_kno_m) if w_app_kno_m > 1e-12 else None
+                        n_app_m = n_cov - int(lbl_c_m["not_applicable"])
                         err_sh = min(1.0, float(ht_b["mean"]) / ht_err) if (ht_err > 0 and ht_b["mean"] is not None) else None
                         p_e_g_m = (
                             min(1.0, float(ht_b["mean"]) / float(ht_prev["mean"]))
@@ -1325,7 +1353,7 @@ def compute_all_metrics_and_ranking(
                             "F_id": fid,
                             "label_source": LABEL_SOURCE_CODEX,
                             "N_total": pop_n,
-                            "N_applicable": len(ds_rep_pools),
+                            "N_applicable": n_app_m,
                             "N_assessed": n_cov,
                             "N_missing_candidate": n_missing_cand,
                             "N_known": n_known_m,
@@ -1338,8 +1366,8 @@ def compute_all_metrics_and_ranking(
                             "n_applicable_known": n_app_kno_m,
                             "coverage": round(n_cov / max(len(ds_rep_pools), 1), 4),
                             "manifested_count": n_man,
-                            "prevalence_on_applicable": ht_prev["mean"],
-                            "prevalence_on_applicable_known": (lbl_c_m["present"] / n_app_kno_m) if n_app_kno_m > 0 else None,
+                            "prevalence_on_applicable": ht_prev_app_kno_m,
+                            "prevalence_on_applicable_known": ht_prev_app_kno_m,
                             "prevalence_explicit_inclusive": ht_prev_ei["mean"],
                             "prevalence_inclusive": ht_prev_up["mean"],
                             "prevalence_on_total": ht_prev["mean"],
@@ -1406,11 +1434,16 @@ def compute_all_metrics_and_ranking(
     cooccur_matrix: Dict[str, Dict[str, Any]] = defaultdict(dict)
     cooccur_query_pool_rows: List[Dict[str, Any]] = []
     unique_within_assessed: Dict[str, Dict[str, Any]] = {}
+    track2_19_overlap_analysis: List[Dict[str, Any]] = []
 
     if codex_available:
         # C1. Primary Slot-Level Co-occurrence on rep180 cohort wrong retrieval slots (compatible model-retrieval failures ONLY!)
+        # Track BOTH population occurrence state (smap_occ: not_applicable -> False) AND
+        # common-applicable resolved state (smap_app: not_applicable -> None) consistently across AI & deterministic codes.
         comparable_slot_fids = [f for f in JUDGE_OBSERVABLE_FIDS if f != "F19"] + ["F14", "F28", "F29"]
-        slot_records: List[Tuple[float, Dict[str, Optional[bool]]]] = []
+        t2_19_fids_co = [f for f in JUDGE_OBSERVABLE_FIDS if f != "F19"]
+        slot_records: List[Tuple[float, Dict[str, Optional[bool]], Dict[str, Optional[bool]], bool]] = []
+        tot_w_mac_all_slots = 0.0
         for p in rep_pools:
             ck = p["canonical_query_key"]
             crec = codex_rows_by_ckey.get(ck)
@@ -1421,39 +1454,65 @@ def compute_all_metrics_and_ranking(
             w_slot = (float(p["weight"]) / ds_pop_n[ds]) / len(cohort)
             for mk in cohort:
                 qm = qm_by_cq_model.get((ck, mk))
-                if qm is None or _model_is_hit_top1_raw(qm):
+                if qm is None:
+                    continue
+                tot_w_mac_all_slots += w_slot
+                if _model_is_hit_top1_raw(qm):
                     continue  # Wrong retrieval slots only for failure co-occurrence on misses
                 cand_id = qm.get("top1_id")
-                smap: Dict[str, Optional[bool]] = {fid: None for fid in ALL_29_FIDS}
+                is_exact_ref_copy = bool(qm.get("ref_copy_at_1"))
+                smap_occ: Dict[str, Optional[bool]] = {fid: None for fid in ALL_29_FIDS}
+                smap_app: Dict[str, Optional[bool]] = {fid: None for fid in ALL_29_FIDS}
                 for fid in comparable_slot_fids:
                     if fid in JUDGE_OBSERVABLE_FIDS:
                         sl = _slot_obs_tuple(crec, cand_id, fid, True)
                         if sl is None:
-                            smap[fid] = None
+                            smap_occ[fid] = None
+                            smap_app[fid] = None
                         elif sl["label_status"] == "present":
-                            smap[fid] = True
-                        elif sl["label_status"] in ("absent", "not_applicable"):
-                            smap[fid] = False
+                            smap_occ[fid] = True
+                            smap_app[fid] = True
+                        elif sl["label_status"] == "absent":
+                            smap_occ[fid] = False
+                            smap_app[fid] = False
+                        elif sl["label_status"] == "not_applicable":
+                            # Population occurrence: genuinely did not occur (False);
+                            # Common-applicable support: precondition does not apply (None).
+                            smap_occ[fid] = False
+                            smap_app[fid] = None
                         else:
                             # not_flagged, uncertain, missing_label -> unresolved (NEVER False!)
-                            smap[fid] = None
+                            smap_occ[fid] = None
+                            smap_app[fid] = None
                     elif fid == "F29":
                         if qm.get("rank_adddev") is not None:
-                            smap[fid] = bool(qm.get("f29_fus_worse_than_adddev")) or bool(qm.get("f29_cond_i_pos_t_pos_f_neg"))
+                            val29 = bool(qm.get("f29_fus_worse_than_adddev")) or bool(qm.get("f29_cond_i_pos_t_pos_f_neg"))
+                            smap_occ[fid] = val29
+                            smap_app[fid] = val29
                         else:
-                            smap[fid] = None
+                            # Genuine missingness (decomposition not run on non-e05 FIQ), NOT non-applicability
+                            smap_occ[fid] = None
+                            smap_app[fid] = None
                     elif fid == "F28":
                         c_qm = qm_by_cq_model.get((ck, "clip4cir"))
                         if ds in ("edir", "pinpoint") and MODEL_FAMILIES[mk] in ("blip2_evag", "blip2_vitl") and c_qm is not None:
-                            smap[fid] = bool(c_qm["hit_at_1_raw"]) and (not bool(qm["hit_at_1_raw"]))
+                            val28 = bool(c_qm["hit_at_1_raw"]) and (not bool(qm["hit_at_1_raw"]))
+                            smap_occ[fid] = val28
+                            smap_app[fid] = val28
                         else:
-                            smap[fid] = None
+                            # Structurally not applicable outside BLIP-2 EDIR/PinPoint cohort
+                            smap_occ[fid] = False
+                            smap_app[fid] = None
                     elif fid == "F14":
                         if ds == "edir" and qm.get("fws_hit_at_1") is not None:
-                            smap[fid] = bool(qm["scene_at_1"]) and (qm.get("fws_hit_at_1") is False)
+                            val14 = bool(qm["scene_at_1"]) and (qm.get("fws_hit_at_1") is False)
+                            smap_occ[fid] = val14
+                            smap_app[fid] = val14
                         else:
-                            smap[fid] = None
-                slot_records.append((w_slot, smap))
+                            # Structurally EDIR-only (not applicable on PinPoint/FashionIQ)
+                            smap_occ[fid] = False
+                            smap_app[fid] = None
+                slot_records.append((w_slot, smap_occ, smap_app, is_exact_ref_copy))
 
         n_wrong_slots_tot = len(slot_records)
         for fa in ALL_29_FIDS:
@@ -1462,7 +1521,7 @@ def compute_all_metrics_and_ranking(
             n_uniq_observed = 0
             n_other_unass_list: List[int] = []
             if fa in comparable_slot_fids:
-                for _, smap in slot_records:
+                for _, smap, _, _ in slot_records:
                     if smap[fa] is True:
                         n_pos_a += 1
                         other_fids = [fb for fb in comparable_slot_fids if fb != fa]
@@ -1516,6 +1575,9 @@ def compute_all_metrics_and_ranking(
                         "n_unresolved_or_na": n_wrong_slots_tot,
                         "jaccard": None,
                         "weighted_jaccard": None,
+                        "n_both_applicable": 0,
+                        "jaccard_common_applicable": None,
+                        "weighted_jaccard_common_applicable": None,
                     }
                     continue
                 both_known = 0
@@ -1523,18 +1585,32 @@ def compute_all_metrics_and_ranking(
                 either_pos = 0
                 w_both_pos = 0.0
                 w_either_pos = 0.0
-                for w_sl, smap in slot_records:
+                both_app = 0
+                both_pos_app = 0
+                either_pos_app = 0
+                w_both_pos_app = 0.0
+                w_either_pos_app = 0.0
+                for w_sl, smap, smap_a, _ in slot_records:
                     va = smap[fa]
                     vb = smap[fb]
-                    if va is None or vb is None:
-                        continue
-                    both_known += 1
-                    if va and vb:
-                        both_pos += 1
-                        w_both_pos += w_sl
-                    if va or vb:
-                        either_pos += 1
-                        w_either_pos += w_sl
+                    if va is not None and vb is not None:
+                        both_known += 1
+                        if va and vb:
+                            both_pos += 1
+                            w_both_pos += w_sl
+                        if va or vb:
+                            either_pos += 1
+                            w_either_pos += w_sl
+                    aa = smap_a[fa]
+                    ab = smap_a[fb]
+                    if aa is not None and ab is not None:
+                        both_app += 1
+                        if aa and ab:
+                            both_pos_app += 1
+                            w_both_pos_app += w_sl
+                        if aa or ab:
+                            either_pos_app += 1
+                            w_either_pos_app += w_sl
                 cooccur_matrix[fa][fb] = {
                     "unit": "rep180_cohort_wrong_slot",
                     "weighting": "unweighted_and_ht_macro",
@@ -1544,7 +1620,83 @@ def compute_all_metrics_and_ranking(
                     "n_unresolved_or_na": n_wrong_slots_tot - both_known,
                     "jaccard": round(both_pos / either_pos, 4) if either_pos > 0 else None,
                     "weighted_jaccard": round(w_both_pos / w_either_pos, 4) if w_either_pos > 1e-12 else None,
+                    "n_both_applicable": both_app,
+                    "jaccard_common_applicable": round(both_pos_app / either_pos_app, 4) if (both_app > 0 and either_pos_app > 0) else None,
+                    "weighted_jaccard_common_applicable": round(w_both_pos_app / w_either_pos_app, 4) if (both_app > 0 and w_either_pos_app > 1e-12) else None,
                 }
+
+        # C3. Directed Overlap & Marginal/Shared/Residual/Unique Decomposition for the 19 Track 2 Model Failures
+        # All quantities computed DIRECTLY from slot indicators (NEVER by subtracting rounded figures!).
+        if tot_w_mac_all_slots > 1e-12:
+            for fi in sorted(t2_19_fids_co, key=lambda f: (-(ai_rep_summary.get(f, {}).get("ht_burden_strict") or 0.0), f)):
+                pos_i = [rec for rec in slot_records if rec[1][fi] is True]
+                n_i = len(pos_i)
+                w_i = sum(rec[0] for rec in pos_i)
+                marg_b = w_i / tot_w_mac_all_slots
+                if n_i == 0:
+                    track2_19_overlap_analysis.append({
+                        "F_id": fi,
+                        "title": def_cards[fi]["title"],
+                        "marginal_observed_burden": round(marg_b, 4),
+                        "n_wrong_manifested_slots": 0,
+                        "top_cooccurring_failure": None,
+                        "top_cooccur_wrong_slots": 0,
+                        "directed_overlap_unweighted": None,
+                        "directed_overlap_weighted": None,
+                        "shared_observed_burden": 0.0,
+                        "residual_observed_burden_excl_top": 0.0,
+                        "second_cooccurring_failure": None,
+                        "second_cooccur_wrong_slots": 0,
+                        "second_directed_overlap_weighted": None,
+                        "unique_observed_slots_within_19": 0,
+                        "unique_observed_burden_within_19": 0.0,
+                        "unique_confirmed_slots_within_19": 0,
+                        "n_unresolved_top_cooccur_on_fi": 0,
+                        "n_unresolved_any_other18_on_fi": 0,
+                        "exact_ref_copy_wrong_slots": 0,
+                        "exact_ref_copy_share_of_fi": None,
+                    })
+                    continue
+                pair_stats = []
+                for fj in t2_19_fids_co:
+                    if fj == fi:
+                        continue
+                    both_ij = [rec for rec in pos_i if rec[1][fj] is True]
+                    w_ij = sum(rec[0] for rec in both_ij)
+                    pair_stats.append((w_ij, len(both_ij), fj))
+                pair_stats.sort(key=lambda t: (-t[0], -t[1], t[2]))
+                best_w_ij, best_cnt, best_j = pair_stats[0]
+                sec_w_ij, sec_cnt, sec_j = pair_stats[1] if len(pair_stats) > 1 and pair_stats[1][1] > 0 else (0.0, 0, None)
+                # Direct slot sum for residual burden (F_i present AND top F_j NOT present on wrong slots)
+                w_resid = sum(rec[0] for rec in pos_i if rec[1][best_j] is not True)
+                unres_top = sum(1 for rec in pos_i if rec[1][best_j] is None)
+                other_18 = [fk for fk in t2_19_fids_co if fk != fi]
+                uniq_obs = [rec for rec in pos_i if not any(rec[1][fk] is True for fk in other_18)]
+                uniq_cnf = [rec for rec in uniq_obs if all(rec[1][fk] is False for fk in other_18)]
+                unres_any18 = sum(1 for rec in pos_i if any(rec[1][fk] is None for fk in other_18))
+                n_ref_copy_i = sum(1 for rec in pos_i if rec[3])
+                track2_19_overlap_analysis.append({
+                    "F_id": fi,
+                    "title": def_cards[fi]["title"],
+                    "marginal_observed_burden": round(marg_b, 4),
+                    "n_wrong_manifested_slots": n_i,
+                    "top_cooccurring_failure": best_j if best_cnt > 0 else None,
+                    "top_cooccur_wrong_slots": best_cnt,
+                    "directed_overlap_unweighted": round(best_cnt / n_i, 4) if best_cnt > 0 else 0.0,
+                    "directed_overlap_weighted": round(best_w_ij / w_i, 4) if (w_i > 1e-12 and best_cnt > 0) else 0.0,
+                    "shared_observed_burden": round(best_w_ij / tot_w_mac_all_slots, 4),
+                    "residual_observed_burden_excl_top": round(w_resid / tot_w_mac_all_slots, 4),
+                    "second_cooccurring_failure": sec_j,
+                    "second_cooccur_wrong_slots": sec_cnt,
+                    "second_directed_overlap_weighted": round(sec_w_ij / w_i, 4) if (w_i > 1e-12 and sec_j is not None) else None,
+                    "unique_observed_slots_within_19": len(uniq_obs),
+                    "unique_observed_burden_within_19": round(sum(rec[0] for rec in uniq_obs) / tot_w_mac_all_slots, 4),
+                    "unique_confirmed_slots_within_19": len(uniq_cnf),
+                    "n_unresolved_top_cooccur_on_fi": unres_top,
+                    "n_unresolved_any_other18_on_fi": unres_any18,
+                    "exact_ref_copy_wrong_slots": n_ref_copy_i,
+                    "exact_ref_copy_share_of_fi": round(n_ref_copy_i / n_i, 4),
+                })
 
         # C2. Separate Query-Level Pool Any-Candidate Co-occurrence (strictly split rep180 vs diag120; NEVER not_flagged -> False!)
         for design_lbl, sub_p_list in (("representative_prob", rep_pools), ("diagnostic_purposive", diag_pools)):
@@ -1749,7 +1901,37 @@ def compute_all_metrics_and_ranking(
     t2_bands_inc = compute_rank_uncertainty_bands(t2_items_inc, "score", "ci_low", "ci_high")
 
     # 3. Track 3: Specialized / Non-binary / Controlled-cohort evidence summary from v2 & v4
-    track3_evidence = _summarize_track3_v4_evidence(v4_ev)
+    # Compute PinPoint known-positive rarity strata directly from canonical table (covers GME-2B + all 16 specialists on raw & noref!)
+    pp_rarity_extra: Dict[str, Dict[str, Any]] = {}
+    for mk in ALL_17_BASE_MODELS:
+        pp_m_rows = qm_by_ds_model.get(("pinpoint", mk), [])
+        b12, bgt5 = [], []
+        for r in pp_m_rows:
+            q_rec = q_by_ckey.get(r["canonical_query_key"], {})
+            npos = q_rec.get("n_positives")
+            if npos is None:
+                continue
+            item = (
+                1.0 if bool(r["hit_at_1_raw"]) else 0.0,
+                1.0 if bool(r["hit_at_1_noref"]) else 0.0,
+                float(r["ap_at_10_noref"]),
+            )
+            if int(npos) <= 2:
+                b12.append(item)
+            elif int(npos) > 5:
+                bgt5.append(item)
+        if b12 and bgt5:
+            pp_rarity_extra[mk] = {
+                "n_1_2": len(b12),
+                "n_gt5": len(bgt5),
+                "r1_raw_1_2": float(np.mean([x[0] for x in b12])),
+                "r1_raw_gt5": float(np.mean([x[0] for x in bgt5])),
+                "r1_noref_1_2": float(np.mean([x[1] for x in b12])),
+                "r1_noref_gt5": float(np.mean([x[1] for x in bgt5])),
+                "map10_noref_1_2": float(np.mean([x[2] for x in b12])),
+                "map10_noref_gt5": float(np.mean([x[2] for x in bgt5])),
+            }
+    track3_evidence = _summarize_track3_v4_evidence(v4_ev, pp_rarity_extra=pp_rarity_extra or None)
 
     # Assemble 29-row Master Table
     master_rows: List[Dict[str, Any]] = []
@@ -1902,7 +2084,8 @@ def compute_all_metrics_and_ranking(
             prim_eval_ds = sorted(set(r["dataset"] for r in det_cells_f))
         elif t2:
             n_tot = 8356 if fid == "F19" else 29748
-            n_app = t2["N_assessed"]
+            # Post-assessment applicability screening: exclude slots ruled not_applicable (0 on F23, 5 on F24, 780 on F03, 180 on F19)
+            n_app = int(t2["N_assessed"]) - int(t2.get("n_not_applicable_slots", 0))
             n_ass = t2["N_assessed"]
             n_kno = t2["N_known"]
             n_sparse = t2["N_not_flagged_sparse"]
@@ -1937,8 +2120,8 @@ def compute_all_metrics_and_ranking(
             lbl_src = t3.get("label_source", "missing_evidence") if t3 else "missing_evidence"
             prim_aff_models = t3.get("affected_models") if t3 else None
             prim_eval_models = t3.get("evaluated_models") if t3 else None
-            prim_aff_ds = [d for d in str(t3.get("datasets", "")).split(",") if d] if t3 else []
-            prim_eval_ds = list(prim_aff_ds)
+            prim_eval_ds = [d for d in str(t3.get("datasets", "")).split(",") if d] if t3 else []
+            prim_aff_ds = [d for d in str(t3.get("affected_datasets", t3.get("datasets", ""))).split(",") if d] if t3 else []
 
         master_rows.append({
             "F_id": fid,
@@ -2062,6 +2245,7 @@ def compute_all_metrics_and_ranking(
     return {
         "master_rows": master_rows,
         "track2_19_table": track2_19_table,
+        "track2_19_overlap_analysis": track2_19_overlap_analysis,
         "det_cell_rows": det_cell_rows,
         "ai_rep_summary": ai_rep_summary,
         "ai_diag_summary": ai_diag_summary,
@@ -2069,9 +2253,6 @@ def compute_all_metrics_and_ranking(
         "official_vs_ai_summary": official_vs_ai_summary,
         "cooccur_matrix": cooccur_matrix,
         "cooccur_query_pool_rows": cooccur_query_pool_rows,
-        "unique_within_assessed": unique_within_assessed,
-        "official_vs_ai_summary": official_vs_ai_summary,
-        "cooccur_matrix": cooccur_matrix,
         "unique_within_assessed": unique_within_assessed,
         "track1_summary": track1_summary,
         "track1_bands": t1_bands,
@@ -2084,7 +2265,10 @@ def compute_all_metrics_and_ranking(
     }
 
 
-def _summarize_track3_v4_evidence(v4_ev: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+def _summarize_track3_v4_evidence(
+    v4_ev: Dict[str, Any],
+    pp_rarity_extra: Optional[Dict[str, Dict[str, Any]]] = None,
+) -> Dict[str, Dict[str, Any]]:
     """Compute EVERY Track 3 metric, range, model count, and provenance dynamically from evidence JSONs (zero hardcoding)."""
     out: Dict[str, Dict[str, Any]] = {}
     src_meta = v4_ev.get("_source_meta", {})
@@ -2131,6 +2315,7 @@ def _summarize_track3_v4_evidence(v4_ev: Dict[str, Any]) -> Dict[str, Dict[str, 
     v2_e14 = v4_ev.get("v2_e14_specialists")
     v2_e12 = v4_ev.get("v2_e12_pinpoint_specialists")
     v2_e06 = v4_ev.get("v2_e06_fiq_specialists")
+    v2_e03_pp = v4_ev.get("v2_e03_pinpoint_specialists")
 
     # F05: Attribute Misbinding (J08 f05_binding)
     if isinstance(j08, dict) and isinstance(j08.get("f05_binding"), dict) and j08["f05_binding"]:
@@ -2262,22 +2447,27 @@ def _summarize_track3_v4_evidence(v4_ev: Dict[str, Any]) -> Dict[str, Dict[str, 
         prov_keys = ["j08_aggregate_summary.json"]
         if isinstance(v2_e06, dict) and v2_e06:
             prov_keys.append("v2_e06_fiq_specialists")
-            flip_vals = [
-                float(d["disjoint_1step_ladder"]["multimodal"]["valid_forced_flip_80_vs_40"])
-                for d in v2_e06.values()
-                if isinstance(d.get("disjoint_1step_ladder"), dict) and "multimodal" in d["disjoint_1step_ladder"]
-            ]
-            if flip_vals:
+            flip_by_m: Dict[str, float] = {}
+            for mk_e06, d_e06 in sorted(v2_e06.items()):
+                if isinstance(d_e06.get("disjoint_1step_ladder"), dict) and "multimodal" in d_e06["disjoint_1step_ladder"]:
+                    flip_by_m[mk_e06] = float(d_e06["disjoint_1step_ladder"]["multimodal"]["valid_forced_flip_80_vs_40"])
+                elif isinstance(d_e06.get("by_category"), dict):
+                    cat_flips = [
+                        float(cd["disjoint_1step_ladder"]["multimodal"]["valid_forced_flip_80_vs_40"])
+                        for cd in d_e06["by_category"].values()
+                        if isinstance(cd, dict)
+                        and isinstance(cd.get("disjoint_1step_ladder"), dict)
+                        and "multimodal" in cd["disjoint_1step_ladder"]
+                    ]
+                    if cat_flips:
+                        flip_by_m[mk_e06] = float(np.mean(cat_flips))
+            if flip_by_m:
+                flip_vals = list(flip_by_m.values())
                 e06_note = f"; v2 E06 1-step ladder (n=120, {len(flip_vals)} spec) valid_forced_flip={100*min(flip_vals):.1f}%..{100*max(flip_vals):.1f}%"
-                eval_m_f07 = len(set(v2_e06.keys()) | set(models_f07))
+                eval_m_f07 = len(set(flip_by_m.keys()) | set(models_f07))
                 aff_m_f07 = len(
-                    set(
-                        k for k, v in v2_e06.items()
-                        if isinstance(v.get("disjoint_1step_ladder"), dict)
-                        and "multimodal" in v["disjoint_1step_ladder"]
-                        and float(v["disjoint_1step_ladder"]["multimodal"]["valid_forced_flip_80_vs_40"]) < 0.25
-                    )
-                    | set(mk for mk, d in zip(models_f07, pat_drops) if d < -0.05)
+                    {k for k, v in flip_by_m.items() if v < 0.25}
+                    | {mk for mk, d in zip(models_f07, pat_drops) if d < -0.05}
                 )
         out["F07"] = {
             "F_id": "F07",
@@ -2363,7 +2553,9 @@ def _summarize_track3_v4_evidence(v4_ev: Dict[str, Any]) -> Dict[str, Dict[str, 
     else:
         out["F11"] = _missing_entry("F11", "PinPoint paraphrase groups", ["j03_gme_summary.json:e12_paraphrase_266"], "pinpoint")
 
-    # F15: Large-Scale Retrieval Degradation (E03 all 16 specialists R@1 + v3 GME PP 109.6k mAP@10/R@1)
+    # F15: Large-Scale Retrieval Degradation — strictly separate Construct A (within-query gallery-size scaling)
+    # from Construct B (between-query known-positive rarity at fixed 109.6k); NEVER unconditionally increment aff_m_f15
+    # and NEVER overwrite effect_value with an absolute single-scale accuracy metric!
     if isinstance(e03, dict) and isinstance(e03.get("strata"), dict) and e03["strata"]:
         strata = e03["strata"]
         sp_models = sorted(strata.keys())
@@ -2373,121 +2565,313 @@ def _summarize_track3_v4_evidence(v4_ev: Dict[str, Any]) -> Dict[str, Dict[str, 
         max_12_m, max_12_v = max(r1_12.items(), key=lambda kv: kv[1])
         min_gt5_m, min_gt5_v = min(r1_gt5.items(), key=lambda kv: kv[1])
         max_gt5_m, max_gt5_v = max(r1_gt5.items(), key=lambda kv: kv[1])
-        aff_sp = sum(1 for m in sp_models if r1_12[m] < r1_gt5[m])
-        gme_note = ""
-        eval_m_f15 = len(sp_models)
-        aff_m_f15 = aff_sp
-        eff_f15 = round(float(np.mean([r1_gt5[m] - r1_12[m] for m in sp_models])), 4)
+        aff_sp_rarity_raw = sum(1 for m in sp_models if r1_12[m] < r1_gt5[m])
+
         prov_keys = ["e03_rarity_nesting.json"]
+        json_paths_f15 = [
+            "strata.<model>.known_pos_1_2.mean",
+            "strata.<model>.known_pos_gt5.mean",
+        ]
         n_pp = 1337
+
+        # Construct A1: 16-specialist prefix-nested gallery scaling (1k -> 109.6k, noref) from v2_e03_pinpoint_specialists
+        scaling_parts: List[str] = []
+        sp_scale_drops: Dict[str, float] = {}
+        sp_scale_r1k: List[float] = []
+        sp_scale_rfull: List[float] = []
+        sp_scale_zp1k: List[float] = []
+        sp_scale_zpfull: List[float] = []
+        if isinstance(v2_e03_pp, dict) and v2_e03_pp:
+            prov_keys.append("v2_e03_pinpoint_specialists")
+            json_paths_f15.append("v2_e03_pinpoint_specialists.<model>.by_mode.random.{1000,109598}.{R@1,ZeroPos@10,null_a_gap_ZeroPos10}")
+            for mk_s, md_s in sorted(v2_e03_pp.items()):
+                rand_m = (md_s.get("by_mode") or {}).get("random") or {}
+                if "1000" in rand_m and "109598" in rand_m:
+                    v1k = float(rand_m["1000"]["R@1"])
+                    vfull = float(rand_m["109598"]["R@1"])
+                    sp_scale_drops[mk_s] = vfull - v1k
+                    sp_scale_r1k.append(v1k)
+                    sp_scale_rfull.append(vfull)
+                    sp_scale_zp1k.append(float(rand_m["1000"]["ZeroPos@10"]))
+                    sp_scale_zpfull.append(float(rand_m["109598"]["ZeroPos@10"]))
+            if sp_scale_drops:
+                n_sp_drop = sum(1 for d in sp_scale_drops.values() if d < 0.0)
+                scaling_parts.append(
+                    f"[Scaling A] {len(sp_scale_drops)} spec PP prefix-nested 1k->109.6k (n=450, noref): "
+                    f"med R@1 {100*float(np.median(sp_scale_r1k)):.2f}%->{100*float(np.median(sp_scale_rfull)):.2f}% "
+                    f"(ΔR@1 {100*min(sp_scale_drops.values()):+.2f}pp..{100*max(sp_scale_drops.values()):+.2f}pp, {n_sp_drop}/{len(sp_scale_drops)} drop; "
+                    f"med ZeroPos@10 {100*float(np.median(sp_scale_zp1k)):.2f}%->{100*float(np.median(sp_scale_zpfull)):.2f}%; "
+                    f"Null A exact hypergeometric gap ~0.00pp = combinatorial tail dilution)"
+                )
+
+        # Construct A2: GME-2B 2-point scaling (corpus_test_parity 8.6k -> corpus_full 109.6k, separate protocol, no Null A/B)
+        eval_m_f15 = len(sp_scale_drops) if sp_scale_drops else len(sp_models)
+        aff_m_f15 = sum(1 for d in sp_scale_drops.values() if d < 0.0) if sp_scale_drops else aff_sp_rarity_raw
+        gme_scale_note = ""
+        gme_scale_checked = False
+        gme_scale_dropped = False
         if isinstance(v3_pp, dict) and isinstance(v3_pp.get("gallery_metrics_corpus_full"), dict):
             prov_keys.append("v3_gme_pinpoint_full_summary.json")
             gm = v3_pp["gallery_metrics_corpus_full"]["multimodal"]
             n_pp = int(v3_pp.get("n_test_queries", 1337))
-            nr_map = float(gm["noref_mAP@10"]["mean"])
-            raw_map = float(gm["raw_mAP@10"]["mean"])
-            nr_r1 = float(gm["noref_R@1"]["mean"])
-            raw_r1 = float(gm["raw_R@1"]["mean"])
-            gme_note = f"; GME-2B 109.6k noref mAP@10={100*nr_map:.2f}% (R@1={100*nr_r1:.2f}%), raw mAP@10={100*raw_map:.2f}% (R@1={100*raw_r1:.2f}%)"
-            eval_m_f15 += 1
-            aff_m_f15 += 1
-            eff_f15 = round(nr_map, 4)
+            nr_map_full = float(gm["noref_mAP@10"]["mean"])
+            nr_r1_full = float(gm["noref_R@1"]["mean"])
+            raw_r1_full = float(gm["raw_R@1"]["mean"])
+            ctp_mm = ((v3_pp.get("corpus_test_parity") or {}).get("v3_metrics") or {}).get("multimodal")
+            if isinstance(ctp_mm, dict) and "noref_mAP@10" in ctp_mm and "noref_R@1" in ctp_mm:
+                json_paths_f15.append("corpus_test_parity.v3_metrics.multimodal.{noref_mAP@10,noref_R@1,raw_R@1}")
+                json_paths_f15.append("gallery_metrics_corpus_full.multimodal.{noref_mAP@10,noref_R@1,raw_R@1}.mean")
+                nr_map_8k = float(ctp_mm["noref_mAP@10"])
+                nr_r1_8k = float(ctp_mm["noref_R@1"])
+                raw_r1_8k = float(ctp_mm.get("raw_R@1", raw_r1_full))
+                d_nr_map = nr_map_full - nr_map_8k
+                d_nr_r1 = nr_r1_full - nr_r1_8k
+                d_raw_r1 = raw_r1_full - raw_r1_8k
+                gme_scale_checked = True
+                # Strictly data-driven check: GME-2B counted affected on scaling ONLY if both noref mAP@10 and noref R@1 drop!
+                gme_scale_dropped = (d_nr_map < 0.0) and (d_nr_r1 < 0.0)
+                eval_m_f15 += 1
+                if gme_scale_dropped:
+                    aff_m_f15 += 1
+                gme_scale_note = (
+                    f"; GME-2B 2-point scaling 8.6k->109.6k (n={n_pp}, separate protocol, no Null A/B): "
+                    f"noref mAP@10 {100*nr_map_8k:.2f}%->{100*nr_map_full:.2f}% ({100*d_nr_map:+.2f}pp), "
+                    f"noref R@1 {100*nr_r1_8k:.2f}%->{100*nr_r1_full:.2f}% ({100*d_nr_r1:+.2f}pp), "
+                    f"raw R@1 {100*raw_r1_8k:.2f}%->{100*raw_r1_full:.2f}% ({100*d_raw_r1:+.2f}pp)"
+                )
+            else:
+                json_paths_f15.append("gallery_metrics_corpus_full.multimodal.{noref_mAP@10,noref_R@1,raw_R@1}.mean")
+                gme_scale_note = (
+                    f"; GME-2B 109.6k single-scale only (no 8.6k baseline -> not added to scaling affected count): "
+                    f"noref mAP@10={100*nr_map_full:.2f}%, noref R@1={100*nr_r1_full:.2f}%"
+                )
+
+        # Construct B: Between-query known-positive rarity at fixed 109.6k (separate observational stratification, confounded!)
+        rarity_gme_txt = ""
+        rarity_noref_note = ""
+        if isinstance(pp_rarity_extra, dict):
+            g_rar = pp_rarity_extra.get("v07_gme_2b")
+            if g_rar:
+                rarity_gme_txt = (
+                    f"; GME-2B 109.6k rarity (n={g_rar['n_1_2']} vs {g_rar['n_gt5']}): "
+                    f"raw R@1 {100*g_rar['r1_raw_1_2']:.2f}% vs {100*g_rar['r1_raw_gt5']:.2f}%, "
+                    f"noref R@1 {100*g_rar['r1_noref_1_2']:.2f}% vs {100*g_rar['r1_noref_gt5']:.2f}%, "
+                    f"noref mAP@10 {100*g_rar['map10_noref_1_2']:.2f}% vs {100*g_rar['map10_noref_gt5']:.2f}%"
+                )
+            n_m_nr_lower = sum(1 for v in pp_rarity_extra.values() if v["map10_noref_1_2"] < v["map10_noref_gt5"])
+            rarity_noref_note = f" (under noref mAP@10, {n_m_nr_lower}/{len(pp_rarity_extra)} models lower on 1-2 pos; confounded by 8.5x positive multiplicity, raw RefCopy@1, category mix & incomplete qrels)"
+
+        rarity_txt = (
+            f"[Rarity B, fixed 109.6k observational] {len(sp_models)} spec E03 R@1_raw: "
+            f"known_pos_1_2={100*min_12_v:.2f}%..{100*max_12_v:.2f}% ({min_12_m}..{max_12_m}) vs "
+            f"known_pos_gt5={100*min_gt5_v:.2f}%..{100*max_gt5_v:.2f}% ({min_gt5_m}={100*min_gt5_v:.2f}%"
+            + (f", dcnet={100*r1_gt5['dcnet']:.2f}%" if "dcnet" in r1_gt5 else "")
+            + f"..{max_gt5_m}={100*max_gt5_v:.2f}%){rarity_gme_txt}{rarity_noref_note}"
+        )
+
+        # Invariant effect_value (negative = degradation): NEVER overwritten by GME absolute accuracy!
+        if sp_scale_drops:
+            eff_f15 = round(float(np.mean(list(sp_scale_drops.values()))), 4)
+            eff_metric_f15 = "specialist_mean_delta_R@1_noref_1k_to_109k"
+            summary_f15 = f"{'; '.join(scaling_parts)}{gme_scale_note}; {rarity_txt}"
+        else:
+            eff_f15 = round(float(np.mean([r1_12[m] - r1_gt5[m] for m in sp_models])), 4)
+            eff_metric_f15 = "specialist_mean_delta_R@1_raw_rarity_1_2_minus_gt5"
+            summary_f15 = f"{rarity_txt}{gme_scale_note}"
+
+        if sp_scale_drops:
+            strong_note_f15 = (
+                f"Gallery scaling: {sum(1 for d in sp_scale_drops.values() if d < 0)}/{len(sp_scale_drops)} spec drop 1k->109.6k noref (tracks Null A tail dilution)"
+                + (
+                    f" + GME-2B {'drops' if gme_scale_dropped else 'does NOT drop'} 8.6k->109.6k noref (2-point protocol)"
+                    if gme_scale_checked else ""
+                )
+                + f"; Rarity separated ({aff_sp_rarity_raw}/{len(sp_models)} spec R@1_raw; multi-positive & incomplete-qrel confounds)"
+            )
+        else:
+            strong_note_f15 = (
+                f"{aff_sp_rarity_raw}/{len(sp_models)} spec lower R@1_raw on 1-2 pos vs >5 pos (multi-positive & incomplete-qrel confounds)"
+                + (
+                    f"; GME-2B {'drops' if gme_scale_dropped else 'does NOT drop'} 8.6k->109.6k noref (2-point protocol)"
+                    if gme_scale_checked else ""
+                )
+            )
+
         out["F15"] = {
             "F_id": "F15",
             "evidence_status": "available",
             "missing_sources": [],
-            "rank_status": f"not_comparable_unit (corpus scaling & rarity 109.6k, {eval_m_f15} models)",
+            "rank_status": f"not_comparable_unit (gallery scaling & rarity separated, {eval_m_f15} models)",
             "N_total": n_pp, "N_applicable": n_pp, "N_assessed": n_pp,
             "effect_value": eff_f15,
-            "summary_str": (
-                f"PP 109.6k E03 ({len(sp_models)} spec, R@1_raw): known_pos_1_2={100*min_12_v:.2f}%..{100*max_12_v:.2f}% "
-                f"({min_12_m}..{max_12_m}) vs known_pos_gt5={100*min_gt5_v:.2f}%..{100*max_gt5_v:.2f}% "
-                f"({min_gt5_m}={100*min_gt5_v:.2f}%"
-                + (f", dcnet={100*r1_gt5['dcnet']:.2f}%" if "dcnet" in r1_gt5 else "")
-                + f"..{max_gt5_m}={100*max_gt5_v:.2f}%){gme_note}"
-            ),
-            "strong_cohort_note": f"{aff_sp}/{len(sp_models)} specialists score lower R@1 on 1-2 pos vs >5 pos; R@1 and mAP@10 reported separately",
+            "summary_str": summary_f15,
+            "strong_cohort_note": strong_note_f15,
             "evaluated_models": eval_m_f15,
             "affected_models": aff_m_f15,
             "datasets": "pinpoint",
-            "label_source": "v4_e03_and_v3_gme_pp_full" if gme_note else "v4_e03_rarity_nesting",
+            "affected_datasets": "pinpoint" if aff_m_f15 > 0 else "",
+            "label_source": "v2_e03_v4_rarity_and_v3_gme_scaling" if (sp_scale_drops and gme_scale_checked) else ("v4_e03_and_v3_gme_pp_full" if gme_scale_note else "v4_e03_rarity_nesting"),
             "evidence_provenance": _prov_entry(
                 prov_keys,
-                ["strata.<model>.known_pos_1_2.mean", "strata.<model>.known_pos_gt5.mean", "gallery_metrics_corpus_full.multimodal.{noref_mAP@10,raw_mAP@10,noref_R@1,raw_R@1}.mean"],
-                "R@1_by_known_positive_rarity_and_GME_mAP@10",
+                json_paths_f15,
+                eff_metric_f15,
                 f"pinpoint_test_n{n_pp}_gallery109598",
-                "pinpoint_corpus_full_raw_and_noref_separated",
-                "exact_min_max_across_all_16_specialists_plus_GME",
+                "scaling_1k_and_8.6k_to_109.6k_separated_from_fixed_109.6k_rarity",
+                "separate_16_specialists_and_GME_no_metric_conflation",
             ),
         }
     else:
         out["F15"] = _missing_entry("F15", "PinPoint 109.6k scaling & rarity", ["e03_rarity_nesting.json"], "pinpoint")
 
-    # F16: Embedding Hubness (f16_gme_csls.json separated by dataset & raw/noref + v2 e14 specialists w/ transductive scope!)
+    # F16: Embedding Hubness & CSLS — parse actual schema ("csls_nontransductive" + FashionIQ per-category by_category),
+    # report strictly separated by dataset, metric, and protocol; NEVER conflate hubness incidence with uncalibrated CSLS delta
+    # into a single bogus 0/17 or 16/17 breadth count!
     if isinstance(f16, dict) and "edir" in f16 and "pinpoint" in f16:
         g_ed = f16["edir"]["delta_R@1_csls_minus_cos"]
         g_pp_raw = f16["pinpoint"]["raw"]["delta_R@1_csls_minus_cos"]
         g_pp_nr = f16["pinpoint"]["noref"]["delta_R@1_csls_minus_cos"]
+        g_pp_nr_map = f16["pinpoint"]["noref"].get("delta_mAP@10_csls_minus_cos")
         n_tot_f16 = int(f16["edir"]["n_test_queries"]) + int(f16["pinpoint"]["raw"]["n_test_queries"])
-        sp_parts = []
+        sp_parts: List[str] = []
+        sp_short_notes: List[str] = []
         eval_m_f16 = 1
-        aff_m_f16 = 0  # GME is slightly hurt by CSLS (negative delta)
         prov_keys = ["f16_gme_csls.json"]
         ds_list_f16 = ["edir", "pinpoint"]
         if isinstance(v2_e14, dict) and v2_e14:
             prov_keys.append("v2_e14_specialists")
             sp_models_set: Set[str] = set()
-            sp_gain_set: Set[str] = set()
             for ds_k in ("edir", "pinpoint", "fashioniq"):
                 m_map = v2_e14.get(ds_k, {})
                 if not m_map:
                     continue
                 if ds_k not in ds_list_f16:
                     ds_list_f16.append(ds_k)
-                deltas = []
-                scopes = set()
+                dr1_list: List[float] = []
+                dr10_list: List[float] = []
+                dmap_list: List[float] = []
+                dhub_list: List[float] = []
+                dgini_list: List[float] = []
+                scopes: Set[str] = set()
+                n_per_cat = 0
                 for mk, md in sorted(m_map.items()):
                     sp_models_set.add(mk)
-                    scopes.add(str(md.get("transductive_scope", "unknown")))
-                    meths = md.get("methods", {})
-                    if "raw" in meths and "csls_k10" in meths:
-                        d_v = float(meths["csls_k10"]["R@1"]) - float(meths["raw"]["R@1"])
-                        deltas.append(d_v)
-                        if d_v > 0.0:
-                            sp_gain_set.add(mk)
-                if deltas:
-                    n_pos = sum(1 for d in deltas if d > 0.0)
-                    sp_parts.append(
-                        f"spec {ds_k} ({','.join(sorted(scopes))}): mean {100*float(np.mean(deltas)):+.2f}pp ({n_pos}/{len(deltas)} gain)"
-                    )
+                    if "methods" in md and isinstance(md["methods"], dict):
+                        scopes.add(str(md.get("transductive_scope", "unknown")))
+                        meths = md["methods"]
+                        if "raw" in meths and "csls_nontransductive" in meths:
+                            raw_m = meths["raw"]
+                            csls_m = meths["csls_nontransductive"]
+                            dr1_list.append(float(csls_m["R@1"]) - float(raw_m["R@1"]))
+                            dr10_list.append(float(csls_m["R@10"]) - float(raw_m["R@10"]))
+                            dmap_list.append(float(csls_m["mAP@10"]) - float(raw_m["mAP@10"]))
+                            if "fixed_dev_hub_share" in raw_m and "fixed_dev_hub_share" in csls_m:
+                                dhub_list.append(float(csls_m["fixed_dev_hub_share"]) - float(raw_m["fixed_dev_hub_share"]))
+                            if "k10_occurrence_gini" in raw_m and "k10_occurrence_gini" in csls_m:
+                                dgini_list.append(float(csls_m["k10_occurrence_gini"]) - float(raw_m["k10_occurrence_gini"]))
+                    elif isinstance(md.get("by_category"), dict):
+                        n_per_cat += 1
+                        cat_w, c_dr1, c_dr10, c_dmap, c_dhub, c_dgini = [], [], [], [], [], []
+                        for cd in md["by_category"].values():
+                            if not isinstance(cd, dict):
+                                continue
+                            scopes.add(str(cd.get("transductive_scope", "unknown")))
+                            meths = cd.get("methods", {})
+                            if "raw" in meths and "csls_nontransductive" in meths:
+                                w_q = float(cd.get("n_eval_queries", 1))
+                                raw_m = meths["raw"]
+                                csls_m = meths["csls_nontransductive"]
+                                cat_w.append(w_q)
+                                c_dr1.append(float(csls_m["R@1"]) - float(raw_m["R@1"]))
+                                c_dr10.append(float(csls_m["R@10"]) - float(raw_m["R@10"]))
+                                c_dmap.append(float(csls_m["mAP@10"]) - float(raw_m["mAP@10"]))
+                                if "fixed_dev_hub_share" in raw_m and "fixed_dev_hub_share" in csls_m:
+                                    c_dhub.append(float(csls_m["fixed_dev_hub_share"]) - float(raw_m["fixed_dev_hub_share"]))
+                                if "k10_occurrence_gini" in raw_m and "k10_occurrence_gini" in csls_m:
+                                    c_dgini.append(float(csls_m["k10_occurrence_gini"]) - float(raw_m["k10_occurrence_gini"]))
+                        if cat_w:
+                            w_arr_c = np.asarray(cat_w, dtype=np.float64)
+                            w_sum_c = float(np.sum(w_arr_c))
+                            dr1_list.append(float(np.sum(w_arr_c * np.asarray(c_dr1)) / w_sum_c))
+                            dr10_list.append(float(np.sum(w_arr_c * np.asarray(c_dr10)) / w_sum_c))
+                            dmap_list.append(float(np.sum(w_arr_c * np.asarray(c_dmap)) / w_sum_c))
+                            if len(c_dhub) == len(cat_w):
+                                dhub_list.append(float(np.sum(w_arr_c * np.asarray(c_dhub)) / w_sum_c))
+                            if len(c_dgini) == len(cat_w):
+                                dgini_list.append(float(np.sum(w_arr_c * np.asarray(c_dgini)) / w_sum_c))
+                if dr1_list:
+                    n_m_ds = len(dr1_list)
+                    n_r1_pos = sum(1 for d in dr1_list if d > 0.0)
+                    n_r10_pos = sum(1 for d in dr10_list if d > 0.0)
+                    n_map_pos = sum(1 for d in dmap_list if d > 0.0)
+                    n_hub_dn = sum(1 for d in dhub_list if d < 0.0)
+                    n_gini_dn = sum(1 for d in dgini_list if d < 0.0)
+                    scope_s = ",".join(sorted(scopes)) if scopes else "unknown"
+                    if ds_k == "fashioniq":
+                        cat_note = f", {n_per_cat} per-cat ckpt" if n_per_cat else ""
+                        sp_parts.append(
+                            f"spec FIQ ({scope_s}, strict_nontransductive=False, n={n_m_ds}{cat_note}, no GME, no CIs): "
+                            f"ΔR@10 med {100*float(np.median(dr10_list)):+.2f}pp ({n_r10_pos}/{n_m_ds} >0), "
+                            f"ΔR@1 med {100*float(np.median(dr1_list)):+.2f}pp ({n_r1_pos}/{n_m_ds} >0), "
+                            f"ΔmAP@10 med {100*float(np.median(dmap_list)):+.2f}pp ({n_map_pos}/{n_m_ds} >0), "
+                            f"Gini↓ {n_gini_dn}/{len(dgini_list)} & fixed_dev_hub↓ {n_hub_dn}/{len(dhub_list)}"
+                        )
+                        sp_short_notes.append(f"FIQ {scope_s} ({n_r10_pos}/{n_m_ds} ΔR@10>0, {n_gini_dn}/{len(dgini_list)} Gini↓)")
+                    elif ds_k == "pinpoint":
+                        sp_parts.append(
+                            f"spec PP raw ({scope_s}, n={n_m_ds}, raw only, no CIs): "
+                            f"ΔR@1 med {100*float(np.median(dr1_list)):+.2f}pp / mean {100*float(np.mean(dr1_list)):+.2f}pp ({n_r1_pos}/{n_m_ds} >0), "
+                            f"ΔmAP@10 med {100*float(np.median(dmap_list)):+.2f}pp ({n_map_pos}/{n_m_ds} >0), "
+                            f"fixed_dev_hub↓ {n_hub_dn}/{len(dhub_list)}"
+                        )
+                        sp_short_notes.append(f"PP raw ({n_r1_pos}/{n_m_ds} ΔR@1>0, {n_map_pos}/{n_m_ds} ΔmAP@10>0; noref untested)")
+                    else:
+                        sp_parts.append(
+                            f"spec EDIR ({scope_s}, n={n_m_ds}, no CIs): "
+                            f"ΔR@1 med {100*float(np.median(dr1_list)):+.2f}pp / mean {100*float(np.mean(dr1_list)):+.2f}pp ({n_r1_pos}/{n_m_ds} >0), "
+                            f"fixed_dev_hub↓ {n_hub_dn}/{len(dhub_list)}"
+                        )
+                        sp_short_notes.append(f"EDIR ({n_r1_pos}/{n_m_ds} ΔR@1>0)")
             eval_m_f16 = 1 + len(sp_models_set)
-            aff_m_f16 = len(sp_gain_set)
         sp_txt = ("; " + "; ".join(sp_parts)) if sp_parts else ""
+        sp_short_txt = ("; specialists: " + "; ".join(sp_short_notes)) if sp_short_notes else "; specialists not loaded"
+        g_nr_map_txt = (
+            f" (ΔmAP@10 {100*float(g_pp_nr_map['mean']):+.2f}pp, p={float(g_pp_nr_map['p_value_two_sided']):.4f})"
+            if isinstance(g_pp_nr_map, dict)
+            else ""
+        )
         out["F16"] = {
             "F_id": "F16",
             "evidence_status": "available",
             "missing_sources": [],
-            "rank_status": "not_comparable_unit (corpus hubness & CSLS k=10)",
+            "rank_status": "not_comparable_unit (hubness & CSLS k=10 split by dataset/protocol)",
             "N_total": n_tot_f16, "N_applicable": n_tot_f16, "N_assessed": n_tot_f16,
             "effect_value": round(float(g_ed["mean"]), 4),
             "summary_str": (
-                f"GME-2B strict non-transductive CSLS k=10 ΔR@1: "
+                f"GME-2B strict non-transductive CSLS k=10 ΔR@1 (no FIQ): "
                 f"EDIR {100*float(g_ed['mean']):+.2f}pp (p={float(g_ed['p_value_two_sided']):.4f}), "
                 f"PP raw {100*float(g_pp_raw['mean']):+.2f}pp (p={float(g_pp_raw['p_value_two_sided']):.4f}), "
-                f"PP noref {100*float(g_pp_nr['mean']):+.2f}pp (p={float(g_pp_nr['p_value_two_sided']):.4f}){sp_txt}"
+                f"PP noref {100*float(g_pp_nr['mean']):+.2f}pp (p={float(g_pp_nr['p_value_two_sided']):.4f}){g_nr_map_txt}{sp_txt}"
             ),
-            "strong_cohort_note": "GME-2B shows slight non-significant ΔR@1 drop under strict non-transductive CSLS; specialist FIQ CSLS uses transductive_val_gallery",
+            "strong_cohort_note": (
+                "Protocol-split (no single pooled X/17 affected count: CSLS gain != hubness incidence & specialist deltas lack p-values): "
+                f"GME-2B shows non-sig ΔR@1 drops on EDIR/PP (FIQ untested){sp_short_txt}"
+            ),
             "evaluated_models": eval_m_f16,
-            "affected_models": aff_m_f16,
+            "affected_models": None,
             "datasets": ",".join(ds_list_f16),
+            "affected_datasets": "",
             "label_source": "v4_f16_gme_csls_and_v2_e14" if sp_parts else "v4_f16_gme_csls",
             "evidence_provenance": _prov_entry(
                 prov_keys,
-                ["edir.delta_R@1_csls_minus_cos", "pinpoint.{raw,noref}.delta_R@1_csls_minus_cos", "v2_e14_specialists.<ds>.<model>.methods.{raw,csls_k10}.R@1"],
-                "delta_R@1_csls_k10_minus_cosine",
-                "edir_1003_pinpoint_1337_fiq_4169",
-                "separate_strict_nontransductive_vs_transductive_val_gallery",
-                "per_dataset_and_protocol_exact",
+                [
+                    "edir.delta_R@1_csls_minus_cos",
+                    "pinpoint.{raw,noref}.delta_{R@1,mAP@10}_csls_minus_cos",
+                    "v2_e14_specialists.<ds>.<model>.{methods,by_category.<cat>.methods}.{raw,csls_nontransductive}.{R@1,R@10,mAP@10,fixed_dev_hub_share,k10_occurrence_gini}",
+                ],
+                "delta_csls_nontransductive_minus_raw_and_hubness_split_by_protocol",
+                "edir_1003_pinpoint_1337_fiq_4169_separated",
+                "strict_nontransductive_EDIR_PP_vs_transductive_val_gallery_FIQ",
+                "per_dataset_metric_and_protocol_no_pooled_affected_count",
             ),
         }
     else:
